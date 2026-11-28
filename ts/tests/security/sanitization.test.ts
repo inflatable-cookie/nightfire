@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import cases from "../fixtures/security/malicious-markdown-v1.json";
+import golden from "../fixtures/security/sanitization-golden.json";
 import { renderSafeMarkdownPreview } from "../../src/markup/markdown-preview";
-import { sanitizeEmbedHtml, sanitizeSvgHtml } from "../../src/html";
+import { sanitizeEmbedHtml, sanitizeHtml, sanitizeSvgHtml } from "../../src/html";
 import {
   registerRichTextInlineNodeRenderer,
   renderRichTextHtml,
@@ -171,4 +172,17 @@ describe(`svg sanitization (${runtime})`, () => {
     expect(html).toContain('d="M0 0L10 10"');
     expect(html).toContain('stroke-width="2"');
   });
+});
+
+// Outputs recorded with isomorphic-dompurify 3.23 / DOMPurify 3.4.14.
+describe(`sanitizer golden output (${runtime})`, () => {
+  const sanitizers = { html: sanitizeHtml, embed: sanitizeEmbedHtml, svg: sanitizeSvgHtml };
+  for (const [index, fixture] of golden.entries()) {
+    it(`preserves ${fixture.path} output for case ${index + 1}`, () => {
+      if (fixture.path !== "html" && fixture.path !== "embed" && fixture.path !== "svg") {
+        throw new Error(`Unknown sanitizer: ${fixture.path}`);
+      }
+      expect(sanitizers[fixture.path](fixture.input)).toBe(fixture.expected);
+    });
+  }
 });
