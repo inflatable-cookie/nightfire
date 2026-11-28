@@ -19,7 +19,6 @@ immutable.
 
 - `check:renderer-consumer` exposes JSDOM's `customElements`, required by Svelte 5.59.
 
-
 ## [0.6.0] - 2026-11-21
 
 **Breaking:** under `0.x` the minor is the breaking boundary, so
