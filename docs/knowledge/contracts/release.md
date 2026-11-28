@@ -22,6 +22,10 @@ and never rebuilds on publish.
   publication at `a0b20645f1919b33c160fa04602b488cb7d8c952` on
   2026-11-21 (candidate run `44952064946`, publish run `44952201371`).
   That approval does not include consumer notifications or adoption.
+- **`0.7.0` is a breaking minor release** (Operator, 2026-11-28). The
+  dependency sweep raises the Rust MSRV to 1.97.1 and updates the Bun,
+  TypeScript, Poodle and sanitizer dependencies. Under `0.x` the minor is
+  the breaking boundary. Tagging and publication await operator approval.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the

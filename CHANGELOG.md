@@ -6,6 +6,20 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-28
+
+### Changed
+
+- **Breaking:** the Rust workspace MSRV rises from 1.95 to 1.97.1. Rust consumers need rustc 1.97.1 or newer; edition 2021 is unchanged.
+- The optional Poodle peer accepts `>=0.4.4 <0.6`; the dev pin moves to 0.5.0.
+- Runtime dependencies move to isomorphic-dompurify 4.9.0 and marked 18.3.0. Sanitizer output remains unchanged, pinned by a golden test; DOMPurify resolves to 3.5.0.
+- Dev tools move to jsdom 31.0.1, oxlint-config 0.2.0, oxfmt 0.80.0, TypeScript 6.0.3 and Bun 1.4.5. `tsrs` is an explicit dev dependency. Other dependencies and Cargo.lock are refreshed within compatible ranges.
+
+### Fixed
+
+- `check:renderer-consumer` exposes JSDOM's `customElements`, required by Svelte 5.59.
+
+
 ## [0.6.0] - 2026-11-21
 
 **Breaking:** under `0.x` the minor is the breaking boundary, so
