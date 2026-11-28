@@ -1,0 +1,37 @@
+[
+  {
+    "path": "html",
+    "input": "<p class=\"lead\" title=\"A &amp; B\">Hello <strong>world</strong> &lt;safe&gt; &#169;</p>",
+    "expected": "<p class=\"lead\" title=\"A &amp; B\">Hello <strong>world</strong> &lt;safe&gt; ©</p>"
+  },
+  {
+    "path": "html",
+    "input": "<div onclick=\"alert(1)\"><script>alert(1)</script><a href=\"javascript:alert(1)\" onmouseover=\"x\">bad</a><img src=\"x\" onerror=\"x\"><iframe src=\"https://example.com\"></iframe></div>",
+    "expected": "<div><a>bad</a><img src=\"x\"></div>"
+  },
+  {
+    "path": "html",
+    "input": "<a href=\"https://example.com/?a=1&amp;b=2\" target=\"_blank\" data-x=\"ok\">Link</a><style>body{color:red}</style><form><input value=\"x\"></form>",
+    "expected": "<a href=\"https://example.com/?a=1&amp;b=2\" data-x=\"ok\">Link</a><style>body{color:red}</style><form><input value=\"x\"></form>"
+  },
+  {
+    "path": "embed",
+    "input": "<iframe src=\"https://www.youtube.com/embed/x\" title=\"A &amp; B\" width=\"640\" height=\"360\" allow=\"fullscreen\" allowfullscreen loading=\"lazy\"></iframe><video controls poster=\"https://example.com/p.png\"><source src=\"https://example.com/v.mp4\" type=\"video/mp4\"></video>",
+    "expected": "<iframe src=\"https://www.youtube.com/embed/x\" title=\"A &amp; B\" width=\"640\" height=\"360\" allow=\"fullscreen\" allowfullscreen=\"\" loading=\"lazy\"></iframe><video controls=\"\" poster=\"https://example.com/p.png\"><source src=\"https://example.com/v.mp4\" type=\"video/mp4\"></video>"
+  },
+  {
+    "path": "embed",
+    "input": "<iframe src=\"javascript:alert(1)\" onload=\"x\" srcdoc=\"<script>x</script>\" style=\"color:red\"></iframe><embed src=\"https://example.com/x\"><object data=\"x\">fallback</object><script>x</script><b>text &amp; more</b>",
+    "expected": "<iframe></iframe>fallbacktext &amp; more"
+  },
+  {
+    "path": "svg",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0 0L10 10\" fill=\"none\" stroke=\"red\" stroke-width=\"2\"></path><text>A &amp; B</text></svg>",
+    "expected": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><path d=\"M0 0L10 10\" fill=\"none\" stroke=\"red\" stroke-width=\"2\"></path><text>A &amp; B</text></svg>"
+  },
+  {
+    "path": "svg",
+    "input": "<svg onload=\"x\"><script>alert(1)</script><foreignObject><div>bad</div></foreignObject><style>body{display:none}</style><a href=\"javascript:alert(1)\"><text>ok</text></a><circle r=\"2\" style=\"fill:red\" onclick=\"x\"></circle></svg>",
+    "expected": "<svg><a><text>ok</text></a><circle r=\"2\"></circle></svg>"
+  }
+]
