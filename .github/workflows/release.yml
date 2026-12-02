@@ -39,9 +39,8 @@ jobs:
   npm:
     name: npm release (${{ inputs.mode }})
     runs-on: ubuntu-latest
-    # Hard ten-minute ceiling. An over-budget npm run is a process failure, not a
-    # reason to wait.
-    timeout-minutes: 10
+    # Includes building pinned Effigy from source plus the release steps.
+    timeout-minutes: 20
     permissions:
       contents: read
       # Mints the OIDC token npm exchanges for publish rights.
@@ -102,11 +101,19 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # The v0.16.0 tag predates task and suite platform support.
+      # The v0.16.0 tag predates task and suite platform support. Install the
+      # pinned source archive to avoid fetching its unneeded Git submodules.
       - name: Install Effigy from pinned source
+        env:
+          EFFIGY_SOURCE_COMMIT: 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
         run: |
           rustup toolchain install 1.100.0 --profile minimal
-          cargo +1.100.0 install --locked --git https://github.com/inflatable-cookie/effigy.git --rev 651d102a8c4e1fd34cbeca378c36bb42f7a6497a effigy
+          archive="$RUNNER_TEMP/effigy-$EFFIGY_SOURCE_COMMIT.tar.gz"
+          source="$RUNNER_TEMP/effigy-source"
+          curl -fsSL "https://github.com/inflatable-cookie/effigy/archive/$EFFIGY_SOURCE_COMMIT.tar.gz" -o "$archive"
+          mkdir -p "$source"
+          tar -xzf "$archive" --strip-components=1 -C "$source"
+          cargo +1.100.0 install --locked --path "$source"
 
       # Candidate mode: admission then archive. It builds and packs exactly once
       # and writes the candidate identity manifest into the archive directory.

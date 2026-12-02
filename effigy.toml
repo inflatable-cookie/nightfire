@@ -2,6 +2,8 @@
 alias = "nightfire"
 
 [manifest]
+# Minimum engine version only; the pinned source commit in CI and release
+# provides platform-field support before a compatible tagged release exists.
 minimum_effigy_version = "0.16.0"
 
 [package_manager]

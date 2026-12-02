@@ -58,13 +58,20 @@ jobs:
             ~/.cargo/git/db
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
 
-      # The v0.16.0 tag predates task and suite platform support. Build the
-      # pinned source revision with the development toolchain; the release gate
-      # below still overrides it to exercise Nightfire's 1.97.1 MSRV.
+      # The v0.16.0 tag predates task and suite platform support. Install the
+      # pinned source archive to avoid fetching its unneeded Git submodules; the
+      # release gate below still uses 1.97.1 to exercise Nightfire's MSRV.
       - name: Install Effigy from pinned source
+        env:
+          EFFIGY_SOURCE_COMMIT: 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
         run: |
           rustup toolchain install 1.100.0 --profile minimal
-          cargo +1.100.0 install --locked --git https://github.com/inflatable-cookie/effigy.git --rev 651d102a8c4e1fd34cbeca378c36bb42f7a6497a effigy
+          archive="$RUNNER_TEMP/effigy-$EFFIGY_SOURCE_COMMIT.tar.gz"
+          source="$RUNNER_TEMP/effigy-source"
+          curl -fsSL "https://github.com/inflatable-cookie/effigy/archive/$EFFIGY_SOURCE_COMMIT.tar.gz" -o "$archive"
+          mkdir -p "$source"
+          tar -xzf "$archive" --strip-components=1 -C "$source"
+          cargo +1.100.0 install --locked --path "$source"
 
       - name: Install dependencies
         run: effigy bootstrap:deps
