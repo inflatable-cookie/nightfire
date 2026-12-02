@@ -39,8 +39,9 @@ jobs:
   npm:
     name: npm release (${{ inputs.mode }})
     runs-on: ubuntu-latest
-    # Includes building pinned Effigy from source plus the release steps.
-    timeout-minutes: 20
+    # Hard ten-minute ceiling. Keep it while installing pinned Effigy in the
+    # faster dev profile; an over-budget release run is a process failure.
+    timeout-minutes: 10
     permissions:
       contents: read
       # Mints the OIDC token npm exchanges for publish rights.
@@ -113,7 +114,7 @@ jobs:
           curl -fsSL "https://github.com/inflatable-cookie/effigy/archive/$EFFIGY_SOURCE_COMMIT.tar.gz" -o "$archive"
           mkdir -p "$source"
           tar -xzf "$archive" --strip-components=1 -C "$source"
-          cargo +1.100.0 install --locked --path "$source"
+          cargo +1.100.0 install --debug --locked --path "$source"
 
       # Candidate mode: admission then archive. It builds and packs exactly once
       # and writes the candidate identity manifest into the archive directory.
