@@ -58,11 +58,13 @@ jobs:
             ~/.cargo/git/db
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
 
-      # Effigy runs the repository's own tasks; the version must satisfy
-      # `minimum_effigy_version` in effigy.toml.
-      - uses: inflatable-cookie/setup-effigy@987fd556617ea2c3e0ab5cef6b47b250817f50c8 # v1.0.0
-        with:
-          version: "0.12.1"
+      # The v0.16.0 tag predates task and suite platform support. Build the
+      # pinned source revision with the development toolchain; the release gate
+      # below still overrides it to exercise Nightfire's 1.97.1 MSRV.
+      - name: Install Effigy from pinned source
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 install --locked --git https://github.com/inflatable-cookie/effigy.git --rev 651d102a8c4e1fd34cbeca378c36bb42f7a6497a effigy
 
       - name: Install dependencies
         run: effigy bootstrap:deps
