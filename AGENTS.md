@@ -20,6 +20,17 @@ Commands go through Effigy: `effigy tasks` for the task list, `effigy doctor`
 when health or routing is unclear, and `effigy test --plan` before choosing test
 scope.
 
+Internal task selectors remain runnable by name but stay out of the default
+list. Human-facing selectors stay public:
+
+- Setup: `bootstrap:deps`
+- Checks: `check`, `check:types`, `check:lint`, `check:fmt`,
+  `check:dead-code`, `check:rust`, `check:version-sync`, `health`, `validate`
+- QA: `qa`, `qa:docs`
+- Release: `check:release-candidate`, `release:npm-admission`,
+  `release:npm-certificate`
+- Tests: `test:components`, `test:rust`, `test:unit`
+
 ## Papercuts and leads
 
 File small, recurring friction in Nucleus with `papercut.add`, and unplanned

@@ -27,75 +27,227 @@ description = "Pack once and certify the npm archive set with its candidate iden
 [bootstrap]
 setup = ["bootstrap:deps"]
 
-[tasks]
-"bootstrap:deps" = "cd {repo} && bun install --frozen-lockfile"
-"release:npm-admission" = "cd {repo} && bun ts/scripts/npm-admission.ts"
-"release:npm-archive" = "cd {repo} && bun ts/scripts/npm-archive.ts"
-"release:npm-certificate" = [
+[tasks."bootstrap:deps"]
+run = "cd {repo} && bun install --frozen-lockfile"
+description = "Install the lockfile-pinned Bun dependencies."
+group = "Setup"
+visibility = "public"
+
+[tasks."release:npm-admission"]
+run = "cd {repo} && bun ts/scripts/npm-admission.ts"
+description = "Check release readiness before building the npm archive."
+group = "Release"
+visibility = "public"
+
+[tasks."release:npm-archive"]
+run = "cd {repo} && bun ts/scripts/npm-archive.ts"
+visibility = "internal"
+
+[tasks."release:npm-certificate"]
+run = [
   { task = "release:npm-admission" },
-  { task = "release:npm-archive" },
+  { task = "release:npm-archive" }
 ]
-"check:release-candidate" = "cd {repo} && bun ts/scripts/verify-npm-candidate.ts"
-"check:release-automation" = "cd {repo} && bun ts/scripts/check-release-automation.ts"
-check = "cd {repo} && bun x svelte-check --tsconfig ts/tsconfig.json --fail-on-warnings"
-"check:types" = [
+description = "Pack and certify the release candidate npm archives."
+group = "Release"
+visibility = "public"
+
+[tasks."check:release-candidate"]
+run = "cd {repo} && bun ts/scripts/verify-npm-candidate.ts"
+description = "Verify the npm candidate against its identity manifest."
+group = "Release"
+visibility = "public"
+
+[tasks."check:release-automation"]
+run = "cd {repo} && bun ts/scripts/check-release-automation.ts"
+visibility = "internal"
+
+[tasks."check"]
+run = "cd {repo} && bun x svelte-check --tsconfig ts/tsconfig.json --fail-on-warnings"
+description = "Check Svelte components and accessibility diagnostics."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:types"]
+run = [
   { task = "check:types:src" },
-  { task = "check:types:tooling" },
+  { task = "check:types:tooling" }
 ]
-"check:types:src" = "cd {repo} && bun x tsc --project ts/tsconfig.json --noEmit"
-"check:types:tooling" = "cd {repo} && bun x tsc --project ts/tsconfig.tooling.json --noEmit"
+description = "Type-check the package, scripts, and tests."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:types:src"]
+run = "cd {repo} && bun x tsc --project ts/tsconfig.json --noEmit"
+visibility = "internal"
+
+[tasks."check:types:tooling"]
+run = "cd {repo} && bun x tsc --project ts/tsconfig.tooling.json --noEmit"
+visibility = "internal"
+
 # Static gates. Formatting covers code and its JSON configs only: the docs are
 # hand-wrapped prose owned by docs/knowledge/contracts/writing-style.md, and the
 # wire fixtures and schemas are the committed conformance boundary, so a code
 # formatter does not reflow them.
-"check:lint" = "cd {repo} && bun x oxlint --type-aware"
-"check:fmt" = "cd {repo} && bun x oxfmt --check 'ts/**/*.ts' 'ts/**/*.svelte' 'ts/**/*.css' 'ts/**/*.json' package.json .oxfmtrc.json knip.json oxlint.config.ts"
-"check:dead-code" = "cd {repo} && bun x knip"
-"check:exports" = "cd {repo} && bun ts/scripts/check-exports.ts"
-"check:boundaries" = "cd {repo} && bun ts/scripts/check-boundaries.ts"
-"check:renderer-consumer" = "cd {repo} && bun --conditions=browser ts/scripts/check-renderer-consumer.ts"
-"check:colour-literals" = "cd {repo} && bun ts/scripts/check-colour-literals.ts"
-"check:pack" = "cd {repo} && bun ts/scripts/check-pack.ts"
-"check:schemas" = "cd {repo} && bun ts/scripts/check-schemas.ts"
-"check:version-sync" = "cd {repo} && bun ts/scripts/check-version-sync.ts"
-"check:rust:format" = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run fmt --all --check"
-"check:rust:package" = "cd {repo} && bun ts/scripts/check-rust-package.ts"
-"check:git-consumer:npm" = "cd {repo} && bun ts/scripts/check-git-consumer.ts npm"
-"check:git-consumer:cargo" = "cd {repo} && bun ts/scripts/check-git-consumer.ts cargo"
-"check:format" = "cd {repo} && git diff --check"
-"check:rust" = { run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run check --workspace --all-targets --locked", platform = "any" }
-"check:rust:clippy" = { run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run clippy --workspace --all-targets --locked -- -D warnings", platform = "any" }
-"test:rust" = { run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run test --workspace --locked", platform = "any" }
-"test:unit" = "cd {repo} && bun ts/scripts/run-test-files.ts ts/tests/nightfire ts/tests/wire ts/tests/tooling"
-"test:components" = "cd {repo} && NIGHTFIRE_COMPONENT_TESTS=1 bun ts/scripts/run-test-files.ts ts/tests/components ts/tests/patterns"
-"test:sanitization" = "cd {repo} && bun ts/scripts/check-sanitization.ts"
-"qa:docs:paths" = "cd {repo} && effigy docs check paths README.md AGENTS.md CLAUDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PROVENANCE.md .agents.local.env.example ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md rust/nightfire/README.md"
-"qa:docs:links" = "cd {repo} && effigy docs check links README.md CONTRIBUTING.md SECURITY.md PROVENANCE.md ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md rust/nightfire/README.md"
-"qa:docs:agent-defaults" = "cd {repo} && effigy docs check forbidden AGENTS.md README.md docs/README.md --forbid '--repo .'"
-"qa:docs:knowledge:local-paths" = "cd {repo} && effigy docs check forbidden docs/knowledge/*.md docs/knowledge/*/*.md --forbid '/Users/' --forbid '/home/'"
-"qa:docs" = [
+[tasks."check:lint"]
+run = "cd {repo} && bun x oxlint --type-aware"
+description = "Run type-aware Oxlint over TypeScript and Svelte sources."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:fmt"]
+run = "cd {repo} && bun x oxfmt --check 'ts/**/*.ts' 'ts/**/*.svelte' 'ts/**/*.css' 'ts/**/*.json' package.json .oxfmtrc.json knip.json oxlint.config.ts"
+description = "Check formatting across TypeScript, Svelte, CSS, JSON, and package config."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:dead-code"]
+run = "cd {repo} && bun x knip"
+description = "Find unused exports and dependencies with Knip."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:exports"]
+run = "cd {repo} && bun ts/scripts/check-exports.ts"
+visibility = "internal"
+
+[tasks."check:boundaries"]
+run = "cd {repo} && bun ts/scripts/check-boundaries.ts"
+visibility = "internal"
+
+[tasks."check:renderer-consumer"]
+run = "cd {repo} && bun --conditions=browser ts/scripts/check-renderer-consumer.ts"
+visibility = "internal"
+
+[tasks."check:colour-literals"]
+run = "cd {repo} && bun ts/scripts/check-colour-literals.ts"
+visibility = "internal"
+
+[tasks."check:pack"]
+run = "cd {repo} && bun ts/scripts/check-pack.ts"
+visibility = "internal"
+
+[tasks."check:schemas"]
+run = "cd {repo} && bun ts/scripts/check-schemas.ts"
+visibility = "internal"
+
+[tasks."check:version-sync"]
+run = "cd {repo} && bun ts/scripts/check-version-sync.ts"
+description = "Check package and Rust version metadata stays synchronized."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:rust:format"]
+run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run fmt --all --check"
+visibility = "internal"
+
+[tasks."check:rust:package"]
+run = "cd {repo} && bun ts/scripts/check-rust-package.ts"
+visibility = "internal"
+
+[tasks."check:git-consumer:npm"]
+run = "cd {repo} && bun ts/scripts/check-git-consumer.ts npm"
+visibility = "internal"
+
+[tasks."check:git-consumer:cargo"]
+run = "cd {repo} && bun ts/scripts/check-git-consumer.ts cargo"
+visibility = "internal"
+
+[tasks."check:format"]
+run = "cd {repo} && git diff --check"
+visibility = "internal"
+
+[tasks."check:rust"]
+run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run check --workspace --all-targets --locked"
+platform = "any"
+description = "Compile the Rust workspace and all targets."
+group = "Checks"
+visibility = "public"
+
+[tasks."check:rust:clippy"]
+run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run clippy --workspace --all-targets --locked -- -D warnings"
+platform = "any"
+visibility = "internal"
+
+[tasks."test:rust"]
+run = "cd {repo} && sh ts/scripts/oxide-rust-runner.sh run test --workspace --locked"
+platform = "any"
+description = "Run the Rust workspace tests."
+group = "Tests"
+visibility = "public"
+
+[tasks."test:unit"]
+run = "cd {repo} && bun ts/scripts/run-test-files.ts ts/tests/nightfire ts/tests/wire ts/tests/tooling"
+description = "Run package, wire, and tooling unit tests."
+group = "Tests"
+visibility = "public"
+
+[tasks."test:components"]
+run = "cd {repo} && NIGHTFIRE_COMPONENT_TESTS=1 bun ts/scripts/run-test-files.ts ts/tests/components ts/tests/patterns"
+description = "Run Svelte component and editor-pattern tests."
+group = "Tests"
+visibility = "public"
+
+[tasks."test:sanitization"]
+run = "cd {repo} && bun ts/scripts/check-sanitization.ts"
+visibility = "internal"
+
+[tasks."qa:docs:paths"]
+run = "cd {repo} && effigy docs check paths README.md AGENTS.md CLAUDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PROVENANCE.md .agents.local.env.example ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md rust/nightfire/README.md"
+visibility = "internal"
+
+[tasks."qa:docs:links"]
+run = "cd {repo} && effigy docs check links README.md CONTRIBUTING.md SECURITY.md PROVENANCE.md ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md rust/nightfire/README.md"
+visibility = "internal"
+
+[tasks."qa:docs:agent-defaults"]
+run = "cd {repo} && effigy docs check forbidden AGENTS.md README.md docs/README.md --forbid '--repo .'"
+visibility = "internal"
+
+[tasks."qa:docs:knowledge:local-paths"]
+run = "cd {repo} && effigy docs check forbidden docs/knowledge/*.md docs/knowledge/*/*.md --forbid '/Users/' --forbid '/home/'"
+visibility = "internal"
+
+[tasks."qa:docs"]
+run = [
   { task = "qa:docs:paths" },
   { task = "qa:docs:links" },
   { task = "qa:docs:agent-defaults" },
-  { task = "qa:docs:knowledge:local-paths" },
+  { task = "qa:docs:knowledge:local-paths" }
 ]
+description = "Check documentation paths, links, forbidden text, and knowledge paths."
+group = "QA"
+visibility = "public"
 
-"qa:northstar:agent-contract" = "cd {repo} && effigy docs check contains AGENTS.md --require 'effigy tasks' --require 'effigy test --plan' --require 'effigy qa' --require 'docs/README.md' --require 'docs/knowledge/README.md' --require 'plan.get'"
-"qa:northstar:front-door" = "cd {repo} && effigy docs check contains docs/README.md --require 'knowledge/README.md' --require 'plan is in Nucleus'"
-"qa:northstar" = [
+[tasks."qa:northstar:agent-contract"]
+run = "cd {repo} && effigy docs check contains AGENTS.md --require 'effigy tasks' --require 'effigy test --plan' --require 'effigy qa' --require 'docs/README.md' --require 'docs/knowledge/README.md' --require 'plan.get'"
+visibility = "internal"
+
+[tasks."qa:northstar:front-door"]
+run = "cd {repo} && effigy docs check contains docs/README.md --require 'knowledge/README.md' --require 'plan is in Nucleus'"
+visibility = "internal"
+
+[tasks."qa:northstar"]
+run = [
   { task = "qa:northstar:agent-contract" },
-  { task = "qa:northstar:front-door" },
+  { task = "qa:northstar:front-door" }
 ]
+visibility = "internal"
 
-health = [
+[tasks."health"]
+run = [
   { task = "check:exports" },
   { task = "check:boundaries" },
   { task = "check:schemas" },
   { task = "check:colour-literals" },
-  { task = "check:version-sync" },
+  { task = "check:version-sync" }
 ]
+description = "Run export, boundary, schema, style-literal, and version checks."
+group = "Checks"
+visibility = "public"
 
-validate = [
+[tasks."validate"]
+run = [
   { task = "health" },
   { task = "check" },
   { task = "check:types" },
@@ -107,10 +259,14 @@ validate = [
   { task = "check:rust:clippy" },
   { task = "test:unit" },
   { task = "test:components" },
-  { task = "test:rust" },
+  { task = "test:rust" }
 ]
+description = "Run type, lint, format, Rust, and configured test checks."
+group = "Checks"
+visibility = "public"
 
-qa = [
+[tasks."qa"]
+run = [
   { task = "validate" },
   { task = "test:sanitization" },
   { task = "check:pack" },
@@ -121,8 +277,11 @@ qa = [
   { task = "qa:docs" },
   { task = "qa:northstar" },
   { task = "check:format" },
-  { task = "check:release-automation" },
+  { task = "check:release-automation" }
 ]
+description = "Run validation, package, consumer, documentation, and release checks."
+group = "QA"
+visibility = "public"
 
 [test.suites]
 unit = "bun ts/scripts/run-test-files.ts ts/tests/nightfire ts/tests/wire ts/tests/tooling"
