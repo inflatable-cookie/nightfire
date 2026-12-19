@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
-    "@inflatable-cookie/poodle-svelte": "0.6.1",
+    "@inflatable-cookie/poodle-svelte": "0.6.2",
     "@testing-library/dom": "10.4.2",
     "@types/bun": "1.4.5",
     "jsdom": "31.0.1",
