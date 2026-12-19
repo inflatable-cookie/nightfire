@@ -123,31 +123,59 @@ function parseDurationSeconds(value: string): number | null {
   return total;
 }
 
+type ParsedStartTime =
+  | { state: "absent" }
+  | { state: "valid"; seconds: number }
+  | { state: "invalid" };
+
+function parseRawPageLink(decoded: string): { authority: string; path: string } | null {
+  const match = /^https:\/\/([^/?#\\]+)(\/[^?#\\]*)(?:[?#]|$)/.exec(decoded);
+  if (!match?.[1] || !match[2]) {
+    return null;
+  }
+  const authority = match[1];
+  const path = match[2];
+  // Reject any userinfo (including empty `@`) or explicit port (including `:443`).
+  if (authority.includes("@") || authority.includes(":")) {
+    return null;
+  }
+  return { authority, path };
+}
+
 function extractYoutubeStartSeconds(params: URLSearchParams): number | null {
+  let startSeconds: number | null = null;
   if (params.has("start")) {
     const startParam = getSingleParam(params, "start");
-    return startParam === null ? null : parseUnsignedIntegerSeconds(startParam);
+    startSeconds = startParam === null ? null : parseUnsignedIntegerSeconds(startParam);
+    if (startSeconds === null) {
+      return null;
+    }
   }
+  let timeSeconds: number | null = null;
   if (params.has("t")) {
     const timeParam = getSingleParam(params, "t");
-    return timeParam === null ? null : parseDurationSeconds(timeParam);
+    timeSeconds = timeParam === null ? null : parseDurationSeconds(timeParam);
+    if (timeSeconds === null) {
+      return null;
+    }
   }
-  return null;
+  return startSeconds ?? timeSeconds;
 }
 
 function isVimeoHash(value: string): boolean {
   return /^[0-9A-Za-z]{1,64}$/.test(value);
 }
 
-function extractVimeoStartSeconds(url: URL): number | null {
+function extractVimeoStartTime(url: URL): ParsedStartTime {
   if (!url.hash.startsWith("#")) {
-    return null;
+    return { state: "absent" };
   }
   const fragment = url.hash.slice(1);
   if (!fragment.startsWith("t=") && !fragment.startsWith("T=")) {
-    return null;
+    return { state: "absent" };
   }
-  return parseDurationSeconds(fragment.slice(2));
+  const seconds = parseDurationSeconds(fragment.slice(2));
+  return seconds === null ? { state: "invalid" } : { state: "valid", seconds };
 }
 
 function youtubePageFrameUrl(id: string, url: URL): string | null {
@@ -200,16 +228,20 @@ function vimeoPageFrameUrl(id: string, url: URL): string | null {
     hash = queryHash;
   }
 
-  const startSeconds = extractVimeoStartSeconds(url);
+  const startTime = extractVimeoStartTime(url);
+  if (startTime.state === "invalid") {
+    return null;
+  }
   const base = `https://player.vimeo.com/video/${pathId}`;
   const withHash = hash ? `${base}?h=${hash}` : base;
-  return startSeconds === null ? withHash : `${withHash}#t=${startSeconds}s`;
+  return startTime.state === "valid" ? `${withHash}#t=${startTime.seconds}s` : withHash;
 }
 
 // A stored `originalUrl` is usable only as an https address with no credentials
 // or port, matching either that provider's embed host and path or a recognised
-// page link for the same stored id. Page links rebuild Nightfire's frame and
-// carry over only a validated start time or Vimeo hash.
+// page link for the same stored id. Page links validate authority and path
+// before URL normalization, rebuild Nightfire's frame, and carry over only a
+// validated start time or Vimeo hash.
 function providerFrameUrl(
   provider: string,
   id: string,
@@ -218,9 +250,10 @@ function providerFrameUrl(
   if (!originalUrl) {
     return null;
   }
+  const decoded = decodeAttributeEntities(originalUrl);
   let url: URL;
   try {
-    url = new URL(decodeAttributeEntities(originalUrl));
+    url = new URL(decoded);
   } catch {
     return null;
   }
@@ -232,6 +265,10 @@ function providerFrameUrl(
     isProviderEmbedPath(provider, url.pathname, id)
   ) {
     return url.href;
+  }
+  const rawPage = parseRawPageLink(decoded);
+  if (!rawPage || rawPage.authority !== url.host || rawPage.path !== url.pathname) {
+    return null;
   }
   switch (provider) {
     case "youtube":

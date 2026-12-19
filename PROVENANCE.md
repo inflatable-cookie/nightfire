@@ -82,11 +82,14 @@ that provider's embed host and path (confirmed against Poodle 0.4.4, 0.5.0,
 no credentials or port, Nightfire rebuilds its own frame from the encoded id and
 carries over only a validated start time or Vimeo unlisted hash — never the
 link's host, path or other parameters. Unlike Poodle 0.6.2, Nightfire rejects
-`http:`, protocol-relative URLs, mismatched ids, duplicate parameters, malformed
-`start` values (without falling back to `t`) and conflicting Vimeo path/query
-hashes, encodes arbitrary ids rather than returning `null`, drops `width` and
-`height`, emits Vimeo `#t=` canonically as `#t=<seconds>s`, and keeps existing
-embed-address query parameters. Entity decoding checks `Object.hasOwn` so
+`http:`, protocol-relative URLs, explicit ports (including `:443`), empty or
+non-empty userinfo, non-exact paths before normalization (such as dot
+segments), mismatched ids, duplicate `v`/`start`/`t`/`h` parameters, malformed
+`start` or `t` values (even when the other parameter is present), invalid Vimeo
+`#t=` fragments (even when a valid hash is present), and conflicting Vimeo
+path/query hashes, encodes arbitrary ids rather than returning `null`, drops
+`width` and `height`, emits Vimeo `#t=` canonically as `#t=<seconds>s`, and
+keeps existing embed-address query parameters. Entity decoding checks `Object.hasOwn` so
 inherited names are left alone. A stored provider is not proof of the host.
 `generic` and unknown providers keep the `originalEmbed` short-circuit.
 Provider detection stays in the Poodle editor; the renderer only validates the

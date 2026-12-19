@@ -608,6 +608,8 @@ describe("nightfire/video renderEmbed", () => {
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=42s",
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=bad&t=42",
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=42&start=99",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=42&t=1&t=2",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=42&t=-1",
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42&t=99",
       "https://youtu.be/dQw4w9WgXcQ?t=-5",
       "https://youtu.be/dQw4w9WgXcQ?t=4294967296",
@@ -619,13 +621,18 @@ describe("nightfire/video renderEmbed", () => {
       "https://www.youtube.com/WATCH?v=dQw4w9WgXcQ&t=42s",
       "https://www.youtube.com/%77atch?v=dQw4w9WgXcQ&t=42s",
       "https://www.youtube.com//watch?v=dQw4w9WgXcQ&t=42s",
+      "https://www.youtube.com/x/../watch?v=dQw4w9WgXcQ&t=42",
+      "https://www.youtube.com/./watch?v=dQw4w9WgXcQ&t=42",
+      String.raw`https://www.youtube.com\watch?v=dQw4w9WgXcQ&t=42`,
       "https://youtu.be/dQw4w9WgXcQ/extra?t=42",
       "https://vimeo.com/123456/abc123def",
-      // Lookalike hosts, credentials, ports, http and protocol-relative.
+      // Lookalike hosts, credentials (including empty userinfo), ports (including :443), http and protocol-relative.
       "https://www.youtube.com.evil.invalid/watch?v=dQw4w9WgXcQ&t=42s",
       "https://evil.youtu.be/dQw4w9WgXcQ?t=42",
       "https://user:pass@www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s",
+      "https://@www.youtube.com/watch?v=dQw4w9WgXcQ&t=42",
       "https://www.youtube.com@evil.invalid/watch?v=dQw4w9WgXcQ&t=42s",
+      "https://www.youtube.com:443/watch?v=dQw4w9WgXcQ&t=42",
       "https://www.youtube.com:8443/watch?v=dQw4w9WgXcQ&t=42s",
       "http://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s",
       "http://youtu.be/dQw4w9WgXcQ?t=42",
@@ -639,11 +646,14 @@ describe("nightfire/video renderEmbed", () => {
     }
 
     const rejectedVimeo = [
-      // Malformed, huge, negative and extra-carrying fragments.
+      // Malformed, huge, negative and extra-carrying fragments (including with a valid hash).
       "https://vimeo.com/123456#t=-10s",
       "https://vimeo.com/123456#t=bad",
       "https://vimeo.com/123456#t=4294967296",
       "https://vimeo.com/123456#t=30s&other=1",
+      "https://vimeo.com/123456/abc123def#t=-1",
+      "https://vimeo.com/123456/abc123def#t=bad",
+      "https://vimeo.com/123456?h=abc123def#t=-1",
       "https://vimeo.com/123456#other=30s",
       "https://vimeo.com/123456?t=30s",
       // Non-hash, overlong, duplicate and conflicting hashes.
@@ -659,13 +669,16 @@ describe("nightfire/video renderEmbed", () => {
       "https://vimeo.com/123456/abc123def/extra",
       "https://vimeo.com/123456/",
       "https://vimeo.com//123456/abc123def",
+      "https://vimeo.com/x/../123456/abc123def",
       "https://vimeo.com/123456%2Fabc123def",
       "https://www.youtube.com/watch?v=123456&t=42s",
-      // Lookalike hosts, credentials, ports, http and protocol-relative.
+      // Lookalike hosts, credentials (including empty userinfo), ports (including :443), http and protocol-relative.
       "https://vimeo.com.evil.invalid/123456/abc123def",
       "https://evil.vimeo.com/123456/abc123def",
       "https://user:pass@vimeo.com/123456/abc123def",
+      "https://@vimeo.com/123456/abc123def",
       "https://vimeo.com@evil.invalid/123456/abc123def",
+      "https://vimeo.com:443/123456/abc123def",
       "https://vimeo.com:8443/123456/abc123def",
       "http://vimeo.com/123456/abc123def",
       "//vimeo.com/123456/abc123def"
@@ -675,17 +688,6 @@ describe("nightfire/video renderEmbed", () => {
         plainVimeo
       );
     }
-
-    // A malformed fragment drops only the time and preserves a valid hash.
-    const hashOnly = iframeSrc(
-      renderEmbed({
-        provider: "vimeo",
-        id: "123456",
-        originalUrl: "https://vimeo.com/123456/abc123def#t=-5"
-      })
-    );
-    expect(Object.fromEntries(hashOnly.searchParams)).toEqual({ h: "abc123def" });
-    expect(hashOnly.hash).toBe("");
 
     // Audioboom page links keep the plain id-built frame.
     expect(
@@ -743,6 +745,8 @@ describe("nightfire/video renderEmbed", () => {
     for (const hostile of [
       "https://www.youtube.com&#64;evil.invalid/watch?v=dQw4w9WgXcQ&t=42s",
       "https://www.youtube.com&#x40;evil.invalid/embed/dQw4w9WgXcQ?start=42",
+      "https://&#64;www.youtube.com/watch?v=dQw4w9WgXcQ&t=42",
+      "https://www.youtube.com&#58;443/watch?v=dQw4w9WgXcQ&t=42",
       "https://www.youtube.com&#58;8443/watch?v=dQw4w9WgXcQ&t=42s",
       "http&#58;//www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s"
     ]) {
