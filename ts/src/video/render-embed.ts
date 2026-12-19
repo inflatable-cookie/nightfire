@@ -17,7 +17,7 @@ export type RenderableEmbed = {
   originalEmbed?: string;
 };
 
-// Embed hosts confirmed against Poodle 0.4.4, 0.5.0 and 0.6.1. YouTube's
+// Embed hosts confirmed against Poodle 0.4.4, 0.5.0, 0.6.1 and 0.6.2. YouTube's
 // parser recognises `youtube.com`; its renderer builds `www.youtube.com` and
 // its preview builds `www.youtube-nocookie.com`. Vimeo and Audioboom each have
 // one embed host. The list lives only here.
@@ -26,6 +26,20 @@ const EMBED_HOSTS: Record<string, ReadonlyArray<string>> = {
   vimeo: ["player.vimeo.com"],
   audioboom: ["embeds.audioboom.com"]
 };
+
+// Page-link hosts confirmed against Poodle 0.6.2. Unlike embed addresses, a
+// page link never supplies the frame's host, path or arbitrary parameters: it
+// only supplies a validated start time or Vimeo unlisted hash.
+const YOUTUBE_MAIN_PAGE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com"
+]);
+const YOUTUBE_SHORT_PAGE_HOSTS = new Set(["youtu.be", "www.youtu.be"]);
+const VIMEO_PAGE_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "m.vimeo.com"]);
+
+const MAX_TIME_SECONDS = 0xff_ff_ff_ff;
 
 function isProviderEmbedPath(provider: string, pathname: string, id: string): boolean {
   const pathId = encodeURIComponent(id);
@@ -67,13 +81,167 @@ function decodeAttributeEntities(value: string): string {
       }
       return String.fromCodePoint(code);
     }
-    return ATTRIBUTE_ENTITIES[entity.toLowerCase()] ?? match;
+    const key = entity.toLowerCase();
+    return Object.hasOwn(ATTRIBUTE_ENTITIES, key) ? (ATTRIBUTE_ENTITIES[key] ?? match) : match;
   });
 }
 
+function getSingleParam(params: URLSearchParams, name: string): string | null {
+  const values = params.getAll(name);
+  return values.length === 1 ? (values[0] ?? null) : null;
+}
+
+function parseUnsignedIntegerSeconds(value: string): number | null {
+  if (!/^[0-9]+$/.test(value)) {
+    return null;
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_TIME_SECONDS) {
+    return null;
+  }
+  return parsed;
+}
+
+function parseDurationSeconds(value: string): number | null {
+  if (!value) {
+    return null;
+  }
+  if (/^[0-9]+$/.test(value)) {
+    return parseUnsignedIntegerSeconds(value);
+  }
+  const match = /^(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s)?$/i.exec(value);
+  if (!match || (!match[1] && !match[2] && !match[3])) {
+    return null;
+  }
+  const hours = match[1] ? Number(match[1]) : 0;
+  const minutes = match[2] ? Number(match[2]) : 0;
+  const seconds = match[3] ? Number(match[3]) : 0;
+  const total = hours * 3600 + minutes * 60 + seconds;
+  if (!Number.isSafeInteger(total) || total < 0 || total > MAX_TIME_SECONDS) {
+    return null;
+  }
+  return total;
+}
+
+type ParsedStartTime =
+  | { state: "absent" }
+  | { state: "valid"; seconds: number }
+  | { state: "invalid" };
+
+function parseRawPageLink(decoded: string): { authority: string; path: string } | null {
+  const match = /^https:\/\/([^/?#\\]+)(\/[^?#\\]*)(?:[?#]|$)/.exec(decoded);
+  if (!match?.[1] || !match[2]) {
+    return null;
+  }
+  const authority = match[1];
+  const path = match[2];
+  // Reject any userinfo (including empty `@`) or explicit port (including `:443`).
+  if (authority.includes("@") || authority.includes(":")) {
+    return null;
+  }
+  return { authority, path };
+}
+
+function extractYoutubeStartSeconds(params: URLSearchParams): number | null {
+  let startSeconds: number | null = null;
+  if (params.has("start")) {
+    const startParam = getSingleParam(params, "start");
+    startSeconds = startParam === null ? null : parseUnsignedIntegerSeconds(startParam);
+    if (startSeconds === null) {
+      return null;
+    }
+  }
+  let timeSeconds: number | null = null;
+  if (params.has("t")) {
+    const timeParam = getSingleParam(params, "t");
+    timeSeconds = timeParam === null ? null : parseDurationSeconds(timeParam);
+    if (timeSeconds === null) {
+      return null;
+    }
+  }
+  return startSeconds ?? timeSeconds;
+}
+
+function isVimeoHash(value: string): boolean {
+  return /^[0-9A-Za-z]{1,64}$/.test(value);
+}
+
+function extractVimeoStartTime(url: URL): ParsedStartTime {
+  if (!url.hash.startsWith("#")) {
+    return { state: "absent" };
+  }
+  const fragment = url.hash.slice(1);
+  if (!fragment.startsWith("t=") && !fragment.startsWith("T=")) {
+    return { state: "absent" };
+  }
+  const seconds = parseDurationSeconds(fragment.slice(2));
+  return seconds === null ? { state: "invalid" } : { state: "valid", seconds };
+}
+
+function youtubePageFrameUrl(id: string, url: URL): string | null {
+  const pathId = encodeURIComponent(id);
+  const isWatch = YOUTUBE_MAIN_PAGE_HOSTS.has(url.host) && url.pathname === "/watch";
+  const isShort = YOUTUBE_SHORT_PAGE_HOSTS.has(url.host) && url.pathname === `/${pathId}`;
+  if (isWatch) {
+    if (getSingleParam(url.searchParams, "v") !== id) {
+      return null;
+    }
+  } else if (!isShort) {
+    return null;
+  }
+
+  const startSeconds = extractYoutubeStartSeconds(url.searchParams);
+  const base = `https://www.youtube.com/embed/${pathId}`;
+  return startSeconds === null ? base : `${base}?start=${startSeconds}`;
+}
+
+function vimeoPageFrameUrl(id: string, url: URL): string | null {
+  if (!VIMEO_PAGE_HOSTS.has(url.host) || !/^[0-9]+$/.test(id)) {
+    return null;
+  }
+  const pathId = encodeURIComponent(id);
+  const segments = url.pathname.split("/");
+  let pathHash: string | null;
+  if (segments.length === 2 && segments[0] === "" && segments[1] === pathId) {
+    pathHash = null;
+  } else if (
+    segments.length === 3 &&
+    segments[0] === "" &&
+    segments[1] === pathId &&
+    segments[2] !== undefined &&
+    isVimeoHash(segments[2])
+  ) {
+    pathHash = segments[2];
+  } else {
+    return null;
+  }
+
+  let hash: string | null = pathHash;
+  if (url.searchParams.has("h")) {
+    const queryHash = getSingleParam(url.searchParams, "h");
+    if (queryHash === null || !isVimeoHash(queryHash)) {
+      return null;
+    }
+    if (pathHash !== null && pathHash !== queryHash) {
+      return null;
+    }
+    hash = queryHash;
+  }
+
+  const startTime = extractVimeoStartTime(url);
+  if (startTime.state === "invalid") {
+    return null;
+  }
+  const base = `https://player.vimeo.com/video/${pathId}`;
+  const withHash = hash ? `${base}?h=${hash}` : base;
+  return startTime.state === "valid" ? `${withHash}#t=${startTime.seconds}s` : withHash;
+}
+
 // A stored `originalUrl` is usable only as an https address with no credentials
-// or port, on that provider's embed host and path. Anything else, including
-// older Poodle's whole-markup and watch URLs, falls back to the id-built frame.
+// or port, matching either that provider's embed host and path or a recognised
+// page link for the same stored id. Page links validate authority and path
+// before URL normalization, rebuild Nightfire's frame, and carry over only a
+// validated start time or Vimeo hash.
 function providerFrameUrl(
   provider: string,
   id: string,
@@ -82,22 +250,34 @@ function providerFrameUrl(
   if (!originalUrl) {
     return null;
   }
+  const decoded = decodeAttributeEntities(originalUrl);
   let url: URL;
   try {
-    url = new URL(decodeAttributeEntities(originalUrl));
+    url = new URL(decoded);
   } catch {
     return null;
   }
   if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.port !== "") {
     return null;
   }
-  if (!EMBED_HOSTS[provider]?.includes(url.host)) {
+  if (
+    EMBED_HOSTS[provider]?.includes(url.host) &&
+    isProviderEmbedPath(provider, url.pathname, id)
+  ) {
+    return url.href;
+  }
+  const rawPage = parseRawPageLink(decoded);
+  if (!rawPage || rawPage.authority !== url.host || rawPage.path !== url.pathname) {
     return null;
   }
-  if (!isProviderEmbedPath(provider, url.pathname, id)) {
-    return null;
+  switch (provider) {
+    case "youtube":
+      return youtubePageFrameUrl(id, url);
+    case "vimeo":
+      return vimeoPageFrameUrl(id, url);
+    default:
+      return null;
   }
-  return url.href;
 }
 
 function escapeAttribute(value: string): string {

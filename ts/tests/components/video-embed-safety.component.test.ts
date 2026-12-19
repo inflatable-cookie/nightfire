@@ -161,6 +161,71 @@ describe("nightfire/video embed safety", () => {
     }
   });
 
+  it("keeps validated start times and Vimeo hashes from pasted page links", () => {
+    const cases: Array<{
+      embed: Record<string, unknown>;
+      host: string;
+      pathname: string;
+      params: Record<string, string>;
+      hash: string;
+    }> = [
+      {
+        embed: {
+          provider: "youtube",
+          id: "dQw4w9WgXcQ",
+          originalUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m5s&list=PL123"
+        },
+        host: "www.youtube.com",
+        pathname: "/embed/dQw4w9WgXcQ",
+        params: { start: "65" },
+        hash: ""
+      },
+      {
+        embed: {
+          provider: "youtube",
+          id: "dQw4w9WgXcQ",
+          originalUrl: "https://youtu.be/dQw4w9WgXcQ?t=42"
+        },
+        host: "www.youtube.com",
+        pathname: "/embed/dQw4w9WgXcQ",
+        params: { start: "42" },
+        hash: ""
+      },
+      {
+        embed: {
+          provider: "vimeo",
+          id: "123456",
+          originalUrl: "https://vimeo.com/123456/abc123def?autoplay=1"
+        },
+        host: "player.vimeo.com",
+        pathname: "/video/123456",
+        params: { h: "abc123def" },
+        hash: ""
+      },
+      {
+        embed: {
+          provider: "vimeo",
+          id: "123456",
+          originalUrl: "https://vimeo.com/123456?h=abc123def#t=30s"
+        },
+        host: "player.vimeo.com",
+        pathname: "/video/123456",
+        params: { h: "abc123def" },
+        hash: "#t=30s"
+      }
+    ];
+    for (const { embed, host, pathname, params, hash } of cases) {
+      const view = render(VideoRenderer, { block: videoBlock(embed) });
+      const frame = view.container.querySelector("iframe")!;
+      const src = new URL(frame.getAttribute("src")!);
+      expect(src.protocol).toBe("https:");
+      expect(src.host).toBe(host);
+      expect(src.pathname).toBe(pathname);
+      expect(Object.fromEntries(src.searchParams)).toEqual(params);
+      expect(src.hash).toBe(hash);
+    }
+  });
+
   it("renders a provider embed ready, with its id encoded in the src", () => {
     const view = render(VideoRenderer, {
       block: videoBlock({ provider: "youtube", id: 'a" onload="x' })

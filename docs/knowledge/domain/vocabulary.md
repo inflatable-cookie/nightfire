@@ -58,10 +58,13 @@ ruling, 2026-09-18). Each replacement says what it is:
 - **`video`** is an embed. It carries Poodle's own `ParsedEmbed`. Authoring
   (paste parsing and provider preview) stays Poodle's `EmbedInput`. Rendering is
   Nightfire's own and needs no library and no Poodle at runtime: `youtube`,
-  `vimeo` and `audioboom` always get Nightfire's frame built from the id, or
-  from a stored `originalUrl` only when it is an https embed URL on that
-  provider's own host and path. The stored provider is not proof of the host.
-  `generic` and unknown providers sanitize the pasted `originalEmbed`.
+  `vimeo` and `audioboom` always get Nightfire's frame built from the id. A
+  stored `originalUrl` is kept only when it is an https embed URL on that
+  provider's own host and path; a recognised https page link for the same id
+  rebuilds Nightfire's frame and carries over only a validated start time or
+  Vimeo unlisted hash, never the link's host, path or other parameters. The
+  stored provider is not proof of the host. `generic` and unknown providers
+  sanitize the pasted `originalEmbed`.
 - **`download_card`** presents files the consumer manages, so it holds references and a resolver
   supplies the filename, size and URL. Each file carries an optional author-written title and an
   optional description, and the card itself carries an optional description. It is `image`'s sibling,

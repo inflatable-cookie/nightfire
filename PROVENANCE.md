@@ -73,13 +73,27 @@ dependencies. Svelte is a peer.
 `@inflatable-cookie/poodle-svelte` is an optional peer of editor entry points.
 `ts/src/video/render-embed.ts` starts from Poodle 0.4.4 `renderEmbed` in
 `packages/core/src/embed-input.ts`: the function and the
-youtube/vimeo/audioboom allow-list. It now differs from Poodle's port: known
-providers never return `originalEmbed`; Nightfire builds their iframe, and
-accepts a stored `originalUrl` only as an https URL with no credentials or port
-on that provider's embed host and path, confirmed against Poodle 0.4.4, 0.5.0
-and 0.6.1. A stored provider is not proof of the host. `generic` and unknown
-providers keep the `originalEmbed` short-circuit. Provider detection stays in
-the Poodle editor; the renderer only validates the stored address.
+youtube/vimeo/audioboom allow-list. It stays free of Poodle at runtime and
+differs from Poodle 0.6.2's `renderEmbed`: known providers never return
+`originalEmbed`; Nightfire always builds their iframe, keeping a stored
+`originalUrl` as-is only when it is an https URL with no credentials or port on
+that provider's embed host and path (confirmed against Poodle 0.4.4, 0.5.0,
+0.6.1 and 0.6.2). For recognised https page links matching the stored id, with
+no credentials or port, Nightfire rebuilds its own frame from the encoded id and
+carries over only a validated start time or Vimeo unlisted hash — never the
+link's host, path or other parameters. Unlike Poodle 0.6.2, Nightfire rejects
+`http:`, protocol-relative URLs, explicit ports (including `:443`), empty or
+non-empty userinfo, non-exact paths before normalization (such as dot
+segments), mismatched ids, duplicate `v`/`start`/`t`/`h` parameters, malformed
+`start` or `t` values (even when the other parameter is present), invalid Vimeo
+`#t=` fragments (even when a valid hash is present), and conflicting Vimeo
+path/query hashes, encodes arbitrary ids rather than returning `null`, drops
+`width` and `height`, emits Vimeo `#t=` canonically as `#t=<seconds>s`, and
+keeps existing embed-address query parameters. Entity decoding checks `Object.hasOwn` so
+inherited names are left alone. A stored provider is not proof of the host.
+`generic` and unknown providers keep the `originalEmbed` short-circuit.
+Provider detection stays in the Poodle editor; the renderer only validates the
+stored address.
 `ts/src/rich-text/render-document.ts` is locally authored: it serializes Poodle's
 stored ProseMirror JSON vocabulary to semantic HTML without TipTap or Poodle.
 Underlay, SvelteKit, Vite, bits-ui, lucide-svelte, zod, and smol-toml are not
