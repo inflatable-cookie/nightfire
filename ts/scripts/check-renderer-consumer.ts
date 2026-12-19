@@ -48,6 +48,16 @@ if (typeof svelteVersion !== "string" || svelteVersion.length === 0) {
   throw new Error("package.json must pin devDependencies.svelte for the renderer consumer proof");
 }
 
+// jsdom 31.1.0 and later, reached through isomorphic-dompurify, throws on Bun
+// older than 1.5.0, whose built-in undici has no interceptors.decompress:
+// https://github.com/oven-sh/bun/issues/50422. README.md tells consumers on those
+// releases to apply this same override; on 1.5.0 and later the proof installs
+// with none.
+const jsdomOverride = Bun.semver.order(Bun.version, "1.5.0") < 0 ? "31.0.1" : null;
+if (jsdomOverride) {
+  console.log(`Bun ${Bun.version} is older than 1.5.0: consumer overrides jsdom to ${jsdomOverride}`);
+}
+
 const destination = await mkdtemp(join(tmpdir(), "nightfire-renderer-consumer-"));
 try {
   const packed = Bun.spawnSync([
@@ -77,7 +87,8 @@ try {
         dependencies: {
           "@inflatable-cookie/nightfire": tarball,
           svelte: svelteVersion
-        }
+        },
+        ...(jsdomOverride ? { overrides: { jsdom: jsdomOverride } } : {})
       },
       null,
       2

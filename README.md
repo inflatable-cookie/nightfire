@@ -33,6 +33,13 @@ import { NightfireRenderer } from "@inflatable-cookie/nightfire/renderer";
 import "@inflatable-cookie/nightfire/render-registrations";
 ```
 
+Rendering on Bun older than 1.5.0 with `jsdom` 31.1.0 or later (installed
+through `isomorphic-dompurify`) throws
+`undiciInterceptors.decompress is not a function`
+([oven-sh/bun#50422](https://github.com/oven-sh/bun/issues/50422)). Use Bun
+1.5.0 or later, or add `"overrides": { "jsdom": "31.0.1" }` to your
+`package.json`. Node is unaffected.
+
 Consumers using the **editor** must add Poodle and load the default editor
 styling; renderers carry no appearance and need none of it:
 
