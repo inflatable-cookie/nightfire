@@ -29,6 +29,15 @@ and never rebuilds on publish.
   `6afcc3cf53633394e9f0f6a14cbbde50ecaf2edb` on 2026-11-29 (candidate run
   `46208617500`, publish run `46208658734`). That approval does not
   include consumer notifications or adoption.
+- **The planner may tag and publish once the gates pass** (Tom, 2026-12-19:
+  "You have my approval", then "You have approval to do whatever you need to
+  do"). No per-release approval is needed. Every gate in the sequence below
+  still applies, and the planner reports each release afterwards. The same
+  approval covers the workflow edits and consumer notices Nightfire work needs,
+  not changes in other repositories.
+- **`0.7.1` is an additive patch release.** It widens the optional Poodle peer
+  range to include 0.6, so consumers on `>=0.7.0 <0.8` take it without a range
+  change.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
@@ -66,7 +75,7 @@ and never rebuilds on publish.
    `effigy qa` in a clean checkout, so Bun uses the pinned local
    compilers rather than its global cache. Confirm the QA report passed
    at the commit you will tag.
-3. With operator authority, tag `v<version>` on that commit and push the tag.
+3. Under the standing approval above, tag `v<version>` on that commit and push the tag.
 4. Certify: dispatch `release.yml` with `mode: candidate` on the tag. It packs
    once and writes the candidate identity manifest binding the source commit and
    every tarball hash. Keep the run ID.

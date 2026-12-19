@@ -6,6 +6,27 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-19
+
+### Changed
+
+- The optional Poodle peer accepts `>=0.4.4 <0.7`; the dev pin moves to 0.6.1. `check:poodle-floor`, part of `validate`, covers the lowest supported Poodle.
+- On Poodle 0.6 a pasted YouTube, Vimeo or Audioboom `<iframe>` is stored under its provider with its `src` as `originalUrl`, plus `originalEmbed`, `width`, `height` and `embedType`. Earlier Poodle versions store YouTube and Audioboom markup whole as `originalUrl`, and Vimeo players as `generic`.
+- The video renderer always builds its own frame for `youtube`, `vimeo` and `audioboom`. Start times and the `h=` hash of unlisted Vimeo videos survive when the stored `originalUrl` is that provider's embed address. The pasted `width`, `height`, `allow`, `referrerpolicy` and `title` are dropped, so size the frame in consumer CSS and give the block a title for its accessible name. `generic` and unknown providers still render the pasted markup, sanitized.
+- The Effigy task catalog is grouped and described; internal helpers stay runnable by name.
+
+### Fixed
+
+- The video editor refills its input with the pasted embed markup, not the address inside it.
+
+### Security
+
+- An embed stored as `youtube`, `vimeo` or `audioboom` can no longer render a frame from another host. Poodle 0.6.1 can label a crafted `<iframe>` with one of those providers, and `0.7.0` renders its pasted markup. Scripts and `srcdoc` were already stripped.
+
+### Known issues
+
+- Rendering on Bun older than 1.5.0 with `jsdom` 31.1.0 or later throws `undiciInterceptors.decompress is not a function`. Use Bun 1.5.0 or later, or override `jsdom` to `31.0.1`. Node is unaffected. `0.7.0` is affected too.
+
 ## [0.7.0] - 2026-11-28
 
 ### Changed

@@ -45,8 +45,8 @@ ideas or observations with `lead.add` (see the Nucleus skill). There is no
 - Nucleus may merge approved work after its review and validation gates pass;
   no separate operator merge approval is needed. See
   `docs/knowledge/contracts/working-rules.md`.
-- Do not tag, publish, or notify consumers without explicit operator
-  approval. See `docs/knowledge/contracts/release.md`.
+- Only the planner tags, publishes or notifies consumers, and only once the
+  release gates pass. See `docs/knowledge/contracts/release.md`.
 - Keep `core` and `validation` free of framework runtime imports; keep Svelte
   imports in registry modules type-only; keep renderer imports free of editor
   modules and registration effects.
