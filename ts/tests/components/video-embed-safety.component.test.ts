@@ -116,6 +116,51 @@ describe("nightfire/video embed safety", () => {
     expect(view.container.innerHTML).not.toContain("evil.invalid");
   });
 
+  it("preserves query parameters from Poodle 0.6.1 entity-encoded stored frames", () => {
+    const stored: Array<{
+      embed: Record<string, unknown>;
+      host: string;
+      params: Record<string, string>;
+    }> = [
+      {
+        embed: {
+          provider: "youtube",
+          id: "dQw4w9WgXcQ",
+          originalUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42",
+          originalEmbed:
+            '<iframe width="560" height="315" src="https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42" allowfullscreen></iframe>',
+          width: 560,
+          height: 315,
+          embedType: "generic"
+        },
+        host: "www.youtube.com",
+        params: { si: "Ab12", start: "42" }
+      },
+      {
+        embed: {
+          provider: "vimeo",
+          id: "123456",
+          originalUrl: "https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def",
+          originalEmbed:
+            '<iframe src="https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def" width="640" height="360"></iframe>',
+          width: 640,
+          height: 360,
+          embedType: "video"
+        },
+        host: "player.vimeo.com",
+        params: { badge: "0", h: "abc123def" }
+      }
+    ];
+    for (const { embed, host, params } of stored) {
+      const view = render(VideoRenderer, { block: videoBlock(embed) });
+      const frame = view.container.querySelector("iframe")!;
+      const src = new URL(frame.getAttribute("src")!);
+      expect(src.protocol).toBe("https:");
+      expect(src.host).toBe(host);
+      expect(Object.fromEntries(src.searchParams)).toEqual(params);
+    }
+  });
+
   it("renders a provider embed ready, with its id encoded in the src", () => {
     const view = render(VideoRenderer, {
       block: videoBlock({ provider: "youtube", id: 'a" onload="x' })

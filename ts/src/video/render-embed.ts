@@ -41,6 +41,36 @@ function isProviderEmbedPath(provider: string, pathname: string, id: string): bo
   }
 }
 
+const ATTRIBUTE_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'"
+};
+
+// Poodle copies a pasted iframe's `src` attribute as source text, so a stored
+// `originalUrl` can carry HTML entities such as `&amp;`. Decode them once before
+// parsing, matching what the browser would have given the pasted frame.
+function decodeAttributeEntities(value: string): string {
+  return value.replaceAll(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (match, entity: string) => {
+    if (entity.startsWith("#")) {
+      const hexadecimal = entity[1] === "x" || entity[1] === "X";
+      const code = Number.parseInt(entity.slice(hexadecimal ? 2 : 1), hexadecimal ? 16 : 10);
+      if (
+        !Number.isFinite(code) ||
+        code <= 0 ||
+        code > 0x10_ff_ff ||
+        (code >= 0xd8_00 && code <= 0xdf_ff)
+      ) {
+        return match;
+      }
+      return String.fromCodePoint(code);
+    }
+    return ATTRIBUTE_ENTITIES[entity.toLowerCase()] ?? match;
+  });
+}
+
 // A stored `originalUrl` is usable only as an https address with no credentials
 // or port, on that provider's embed host and path. Anything else, including
 // older Poodle's whole-markup and watch URLs, falls back to the id-built frame.
@@ -54,7 +84,7 @@ function providerFrameUrl(
   }
   let url: URL;
   try {
-    url = new URL(originalUrl);
+    url = new URL(decodeAttributeEntities(originalUrl));
   } catch {
     return null;
   }
@@ -96,24 +126,23 @@ function frame(src: string, allowFullscreen: boolean): string {
 export function renderEmbed(
   embed: Pick<RenderableEmbed, "provider" | "id" | "originalUrl" | "originalEmbed">
 ): string | null {
-  const id = encodeURIComponent(embed.id);
   switch (embed.provider) {
     case "youtube": {
       const src =
         providerFrameUrl("youtube", embed.id, embed.originalUrl) ??
-        `https://www.youtube.com/embed/${id}`;
+        `https://www.youtube.com/embed/${encodeURIComponent(embed.id)}`;
       return frame(src, true);
     }
     case "vimeo": {
       const src =
         providerFrameUrl("vimeo", embed.id, embed.originalUrl) ??
-        `https://player.vimeo.com/video/${id}`;
+        `https://player.vimeo.com/video/${encodeURIComponent(embed.id)}`;
       return frame(src, true);
     }
     case "audioboom": {
       const src =
         providerFrameUrl("audioboom", embed.id, embed.originalUrl) ??
-        `https://embeds.audioboom.com/posts/${id}/embed/v5`;
+        `https://embeds.audioboom.com/posts/${encodeURIComponent(embed.id)}/embed/v5`;
       return frame(src, false);
     }
     default:

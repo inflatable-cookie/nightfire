@@ -87,6 +87,11 @@ describe("nightfire/video renderEmbed", () => {
   it("returns null for an unknown provider without pasted markup", () => {
     expect(renderEmbed({ provider: "generic", id: "https://example.com/foo" })).toBeNull();
   });
+  it("keeps generic and unknown providers unchanged even with a lone-surrogate id", () => {
+    const markup = '<iframe src="https://example.com/e"></iframe>';
+    expect(renderEmbed({ provider: "generic", id: "\ud800", originalEmbed: markup })).toBe(markup);
+    expect(renderEmbed({ provider: "unknown", id: "\ud800", originalEmbed: markup })).toBe(markup);
+  });
 
   it("ignores originalEmbed for known providers and builds the frame from the id", () => {
     for (const provider of PROVIDERS) {
@@ -191,6 +196,63 @@ describe("nightfire/video renderEmbed", () => {
     ).toBe(
       '<iframe src="https://embeds.audioboom.com/posts/99/embed/v5?theme=light" loading="lazy"></iframe>'
     );
+  });
+
+  it("decodes entity-encoded originalUrl queries before validating and escapes them once", () => {
+    const youtube = renderEmbed({
+      provider: "youtube",
+      id: "dQw4w9WgXcQ",
+      originalUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42"
+    });
+    expect(youtube).toBe(
+      '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42" loading="lazy" allowfullscreen></iframe>'
+    );
+    expect(youtube).not.toContain("&amp;amp;");
+    const vimeo = renderEmbed({
+      provider: "vimeo",
+      id: "123456",
+      originalUrl: "https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def"
+    });
+    expect(vimeo).toBe(
+      '<iframe src="https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def" loading="lazy" allowfullscreen></iframe>'
+    );
+    expect(vimeo).not.toContain("&amp;amp;");
+  });
+
+  it("renders the provider's frame from Poodle 0.6.1 entity-encoded stored frames", () => {
+    const storedFrames = [
+      {
+        stored: {
+          provider: "youtube",
+          id: "dQw4w9WgXcQ",
+          originalUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42",
+          originalEmbed:
+            '<iframe width="560" height="315" src="https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42" allowfullscreen></iframe>',
+          width: 560,
+          height: 315,
+          embedType: "generic"
+        },
+        src: "https://www.youtube.com/embed/dQw4w9WgXcQ?si=Ab12&amp;start=42"
+      },
+      {
+        stored: {
+          provider: "vimeo",
+          id: "123456",
+          originalUrl: "https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def",
+          originalEmbed:
+            '<iframe src="https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def" width="640" height="360"></iframe>',
+          width: 640,
+          height: 360,
+          embedType: "video"
+        },
+        src: "https://player.vimeo.com/video/123456?badge=0&amp;h=abc123def"
+      }
+    ];
+    for (const { stored, src } of storedFrames) {
+      const html = renderEmbed(stored);
+      expect(html).toContain(`iframe src="${src}"`);
+      expect(html).not.toContain("&amp;amp;");
+    }
   });
 
   it("accepts every confirmed YouTube embed host, bare and www", () => {
