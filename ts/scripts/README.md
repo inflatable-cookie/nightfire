@@ -8,6 +8,7 @@ Repository scripts are proof helpers invoked through Effigy.
 | `check-colour-literals.ts` | Refuses a colour literal in any `ts/src` component style block |
 | `check-renderer-consumer.ts` | Installs Nightfire without Poodle and renders every core block |
 | `check-exports.ts` | Proves declared package exports resolve |
+| `check-poodle-floor.ts` | Checks and tests against the lowest Poodle the peer range allows, in a temporary copy |
 | `check-pack.ts` | Proves the packed package contains the intended files |
 | `check-release-automation.ts` | Asserts the release workflow's structure and mutation guards as text |
 | `check-rust-package.ts` | Tests the freshly unpacked Cargo crate and its fixture |

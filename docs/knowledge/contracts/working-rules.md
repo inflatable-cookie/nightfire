@@ -59,6 +59,10 @@ verify and unsafe to coordinate.
 - `check:dead-code` is knip. Its entries are the Effigy-driven proof scripts and
   the tests; `oxfmt` and `svelte-check` are ignored dependencies because Effigy
   invokes them, not source imports.
+- `check:poodle-floor` repeats the Svelte, source type and component checks on
+  the lowest Poodle the peer range allows
+  ([package boundary](package-boundary.md#public-surface)). It needs the
+  registry or a warm Bun cache.
 - `health` runs the export, boundary, schema, colour-literal, and version-sync
   proofs; `qa` adds sanitization, pack, the Poodle-free renderer consumer,
   Git-consumer proofs, docs, and the release-automation guard.

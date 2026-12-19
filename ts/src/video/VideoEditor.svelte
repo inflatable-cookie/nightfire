@@ -71,10 +71,12 @@ import type { ParsedEmbed } from '@inflatable-cookie/poodle-svelte';
 
   function embedInputValue(value: ParsedEmbed | null): string {
     if (!value) {return "";}
-    if (typeof value.originalUrl === "string" && value.originalUrl.length > 0) {
-      return value.originalUrl;
+    // Pasted markup wins: the address beside it is only its `src`, and
+    // re-parsing that alone would drop the markup.
+    if (typeof value.originalEmbed === "string" && value.originalEmbed.length > 0) {
+      return value.originalEmbed;
     }
-    return typeof value.originalEmbed === "string" ? value.originalEmbed : "";
+    return typeof value.originalUrl === "string" ? value.originalUrl : "";
   }
 
   const initialEmbed = untrack(() => storedEmbed(block?.data?.embed));

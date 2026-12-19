@@ -25,7 +25,8 @@ list. Human-facing selectors stay public:
 
 - Setup: `bootstrap:deps`
 - Checks: `check`, `check:types`, `check:lint`, `check:fmt`,
-  `check:dead-code`, `check:rust`, `check:version-sync`, `health`, `validate`
+  `check:dead-code`, `check:poodle-floor`, `check:rust`, `check:version-sync`,
+  `health`, `validate`
 - QA: `qa`, `qa:docs`
 - Release: `check:release-candidate`, `release:npm-admission`,
   `release:npm-certificate`
