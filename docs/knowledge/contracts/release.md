@@ -40,7 +40,9 @@ and never rebuilds on publish.
   change. Published at `126eca93f6a39922ddb3e5061b2d1d22d0e2ab40` on 2026-12-19
   (candidate run `50506594432`, publish run `50506913792`).
 - **`0.7.2` is a patch release.** It fixes start times and unlisted Vimeo hashes
-  lost from pasted page links, under the standing approval above.
+  lost from pasted page links, under the standing approval above. Published at
+  `0ffc09ffd6379f89046a9e9b8ba5988f9f59812d` on 2026-12-19 (candidate run
+  `50514296339`, publish run `50514648750`).
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
