@@ -39,6 +39,8 @@ and never rebuilds on publish.
   range to include 0.6, so consumers on `>=0.7.0 <0.8` take it without a range
   change. Published at `126eca93f6a39922ddb3e5061b2d1d22d0e2ab40` on 2026-12-19
   (candidate run `50506594432`, publish run `50506913792`).
+- **`0.7.2` is a patch release.** It fixes start times and unlisted Vimeo hashes
+  lost from pasted page links, under the standing approval above.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
