@@ -87,9 +87,10 @@ Nucleus may merge approved work once its review and validation gates pass. No
 separate operator merge approval is needed (Tom, 2026-10-24). Task-specific
 holds and prerequisites still apply.
 
-Tagging, package publication, consumer notifications and consumer updates need
-explicit operator authority. Implementation approval alone does not authorize
-them. The release procedure is in [release](release.md).
+The planner may tag, publish and notify consumers once the release gates pass,
+under Tom's standing approval of 2026-12-19. Workers may not, and changes in
+consumer repositories still need explicit operator authority. The procedure and
+the approval are in [release](release.md).
 
 ## Definition of done
 
