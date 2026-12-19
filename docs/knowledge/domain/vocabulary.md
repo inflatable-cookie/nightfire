@@ -57,8 +57,11 @@ ruling, 2026-09-18). Each replacement says what it is:
   size and title come from the source that owns them. It carries alt text and opt-in sizing.
 - **`video`** is an embed. It carries Poodle's own `ParsedEmbed`. Authoring
   (paste parsing and provider preview) stays Poodle's `EmbedInput`. Rendering is
-  Nightfire's port of Poodle's `renderEmbed` and needs no library and no Poodle
-  at runtime.
+  Nightfire's own and needs no library and no Poodle at runtime: `youtube`,
+  `vimeo` and `audioboom` always get Nightfire's frame built from the id, or
+  from a stored `originalUrl` only when it is an https embed URL on that
+  provider's own host and path. The stored provider is not proof of the host.
+  `generic` and unknown providers sanitize the pasted `originalEmbed`.
 - **`download_card`** presents files the consumer manages, so it holds references and a resolver
   supplies the filename, size and URL. Each file carries an optional author-written title and an
   optional description, and the card itself carries an optional description. It is `image`'s sibling,

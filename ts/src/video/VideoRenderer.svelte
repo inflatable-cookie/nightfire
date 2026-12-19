@@ -1,13 +1,13 @@
 <script lang="ts">
   // Generic video renderer.
   //
-  // A video is an embed addressed by provider and id. `renderEmbed` is
-  // Nightfire's port of Poodle's function: it turns the stored embed back into
-  // markup, and that markup goes through the existing embed sanitizer before
-  // `{@html}` — contract 002, without exception. The verbatim
-  // `originalEmbed` a paste carries is the hostile path the sanitizer exists
-  // for. No editor module in this graph, and no media-source registry: an
-  // embed needs no library.
+  // A video is an embed addressed by provider and id. `renderEmbed` turns the
+  // stored embed back into markup: known providers get Nightfire's own frame
+  // after its host check, while generic and unknown providers keep pasted
+  // markup. Every path goes through the embed sanitizer before `{@html}` —
+  // contract 002, without exception. The verbatim `originalEmbed` a paste
+  // carries is the hostile path the sanitizer exists for. No editor module in
+  // this graph, and no media-source registry: an embed needs no library.
   //
   // The same styling rule as every other renderer applies: semantic markup, a
   // `data-nightfire-block` hook, data attributes for structure, no scoped
@@ -18,6 +18,7 @@
   type StoredEmbed = {
     provider: string;
     id: string;
+    originalUrl?: string;
     originalEmbed?: string;
   };
 
@@ -39,7 +40,12 @@
   // non-empty strings. Anything else renders nothing at all.
   function asEmbed(value: unknown): StoredEmbed | null {
     if (!value || typeof value !== "object" || Array.isArray(value)) {return null;}
-    const candidate = value as { provider?: unknown; id?: unknown; originalEmbed?: unknown };
+    const candidate = value as {
+      provider?: unknown;
+      id?: unknown;
+      originalUrl?: unknown;
+      originalEmbed?: unknown;
+    };
     if (typeof candidate.provider !== "string" || candidate.provider.length === 0) {
       return null;
     }
@@ -47,6 +53,9 @@
     return {
       provider: candidate.provider,
       id: candidate.id,
+      ...(typeof candidate.originalUrl === "string"
+        ? { originalUrl: candidate.originalUrl }
+        : {}),
       ...(typeof candidate.originalEmbed === "string"
         ? { originalEmbed: candidate.originalEmbed }
         : {}),

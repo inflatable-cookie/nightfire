@@ -8,11 +8,15 @@ const VideoRenderer = getBlockRenderer(undefined, "video") as any;
 
 const PASTED_FRAME = '<iframe src="https://example.com/e"></iframe>';
 
-function videoBlock(embed: Record<string, unknown>, title?: string) {
+function videoBlock(embed: Record<string, unknown>, title?: string, caption?: string) {
   return {
     type: "video",
     version: "initial",
-    data: title === undefined ? { embed } : { embed, title }
+    data: {
+      embed,
+      ...(title === undefined ? {} : { title }),
+      ...(caption === undefined ? {} : { caption })
+    }
   };
 }
 
@@ -74,6 +78,42 @@ describe("nightfire/video embed safety", () => {
     const root = view.container.querySelector('[data-nightfire-block="video"]')!;
     expect(root.getAttribute("data-embed-state")).toBe("inert");
     expect(root.querySelector("script")).toBeNull();
+  });
+
+  it("builds a known provider frame from its validated originalUrl and ignores hostile markup", () => {
+    const view = render(VideoRenderer, {
+      block: videoBlock(
+        {
+          provider: "youtube",
+          id: "dQw4w9WgXcQ",
+          originalUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?start=42",
+          originalEmbed: '<iframe src="https://evil.invalid/e"></iframe><script>evil()</script>'
+        },
+        "Block title",
+        "Kept caption"
+      )
+    });
+    const root = view.container.querySelector('[data-nightfire-block="video"]')!;
+    expect(root.getAttribute("data-embed-state")).toBe("ready");
+    const frame = root.querySelector("iframe")!;
+    expect(frame.getAttribute("src")).toBe("https://www.youtube.com/embed/dQw4w9WgXcQ?start=42");
+    expect(frame.getAttribute("title")).toBe("Block title");
+    expect(view.container.querySelector("script")).toBeNull();
+    expect(root.querySelector("[data-video-caption]")!.textContent).toBe("Kept caption");
+  });
+
+  it("falls back to the id-built frame when a known provider's originalUrl is a lookalike", () => {
+    const view = render(VideoRenderer, {
+      block: videoBlock({
+        provider: "vimeo",
+        id: "123456",
+        originalUrl: "https://player.vimeo.com@evil.invalid/video/123456?h=abc123def",
+        originalEmbed: '<iframe src="https://evil.invalid/e"></iframe>'
+      })
+    });
+    const frame = view.container.querySelector("iframe")!;
+    expect(frame.getAttribute("src")).toBe("https://player.vimeo.com/video/123456");
+    expect(view.container.innerHTML).not.toContain("evil.invalid");
   });
 
   it("renders a provider embed ready, with its id encoded in the src", () => {

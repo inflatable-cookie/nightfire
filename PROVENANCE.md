@@ -71,10 +71,15 @@ Runtime dependencies are recorded in [README.md](README.md). Rust retains only
 the source crate's `serde`, `serde_json`, `blake3`, `uuid`, and `thiserror`
 dependencies. Svelte is a peer.
 `@inflatable-cookie/poodle-svelte` is an optional peer of editor entry points.
-`ts/src/video/render-embed.ts` ports Poodle 0.4.4 `renderEmbed` from
-`packages/core/src/embed-input.ts`: the function, the youtube/vimeo/audioboom
-allow-list, and the `originalEmbed` short-circuit. URL parsing stays in the
-Poodle editor.
+`ts/src/video/render-embed.ts` starts from Poodle 0.4.4 `renderEmbed` in
+`packages/core/src/embed-input.ts`: the function and the
+youtube/vimeo/audioboom allow-list. It now differs from Poodle's port: known
+providers never return `originalEmbed`; Nightfire builds their iframe, and
+accepts a stored `originalUrl` only as an https URL with no credentials or port
+on that provider's embed host and path, confirmed against Poodle 0.4.4, 0.5.0
+and 0.6.1. A stored provider is not proof of the host. `generic` and unknown
+providers keep the `originalEmbed` short-circuit. Provider detection stays in
+the Poodle editor; the renderer only validates the stored address.
 `ts/src/rich-text/render-document.ts` is locally authored: it serializes Poodle's
 stored ProseMirror JSON vocabulary to semantic HTML without TipTap or Poodle.
 Underlay, SvelteKit, Vite, bits-ui, lucide-svelte, zod, and smol-toml are not

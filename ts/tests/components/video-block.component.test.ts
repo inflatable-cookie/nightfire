@@ -168,7 +168,7 @@ describe("nightfire/video block", () => {
     expect(hostileTitle === null || !hostileTitle.includes("<")).toBe(true);
   });
 
-  it("keeps URL parsing in the editor and the provider allow-list in renderEmbed", () => {
+  it("keeps provider detection in the editor and the provider allow-list in renderEmbed", () => {
     const dir = join(import.meta.dir, "../../src/video");
     const sources = Object.fromEntries(
       readdirSync(dir)
@@ -177,7 +177,7 @@ describe("nightfire/video block", () => {
     );
     expect(Object.keys(sources).length).toBeGreaterThan(0);
     for (const [name, source] of Object.entries(sources)) {
-      // URL parsing stays in Poodle's EmbedInput; Nightfire does not host a parser.
+      // Provider detection stays in Poodle's EmbedInput; Nightfire does not host a parser.
       expect(source, name).not.toMatch(/new RegExp|RegExp\(|detectParsedEmbed/);
     }
     expect(sources["VideoEditor.svelte"]).toContain("@inflatable-cookie/poodle-svelte");
