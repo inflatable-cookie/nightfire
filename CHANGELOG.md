@@ -6,6 +6,17 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-19
+
+### Changed
+
+- The Poodle dev pin moves to 0.6.2. The optional peer range stays `>=0.4.4 <0.7`.
+
+### Fixed
+
+- Videos pasted as a page link keep their start time (YouTube and Vimeo) and the hash an unlisted Vimeo video needs, for example `vimeo.com/ID/HASH`, `vimeo.com/ID#t=30s` and `youtube.com/watch?v=ID&t=1m5s`. Stored links are fixed when they render; no migration is needed. Nothing else from the link is carried over, and a link with a malformed time or hash, or a different id, renders the plain frame.
+- Named HTML entities in a stored embed address no longer match inherited property names such as `&constructor;`.
+
 ## [0.7.1] - 2026-12-19
 
 ### Changed
