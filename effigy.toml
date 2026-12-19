@@ -115,6 +115,12 @@ visibility = "internal"
 run = "cd {repo} && bun ts/scripts/check-boundaries.ts"
 visibility = "internal"
 
+[tasks."check:poodle-floor"]
+run = "cd {repo} && bun ts/scripts/check-poodle-floor.ts"
+description = "Check and test against the lowest Poodle the peer range allows."
+group = "Checks"
+visibility = "public"
+
 [tasks."check:renderer-consumer"]
 run = "cd {repo} && bun --conditions=browser ts/scripts/check-renderer-consumer.ts"
 visibility = "internal"
@@ -259,6 +265,7 @@ run = [
   { task = "check:rust:clippy" },
   { task = "test:unit" },
   { task = "test:components" },
+  { task = "check:poodle-floor" },
   { task = "test:rust" }
 ]
 description = "Run type, lint, format, Rust, and configured test checks."

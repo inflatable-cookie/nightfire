@@ -432,6 +432,28 @@ describe("nightfire/video block", () => {
     expect(next.data.caption).toBe("A new caption");
   });
 
+  it("reloads the pasted markup rather than the source address taken from it", () => {
+    // Newer Poodle releases store both for an iframe paste.
+    const iframeMarkup = `<iframe width="560" src="https://www.youtube.com/embed/${YOUTUBE_ID}"></iframe>`;
+    const view = render(EditorComponent as any, {
+      block: {
+        type: "video",
+        version: "initial",
+        data: {
+          embed: {
+            provider: "youtube",
+            id: YOUTUBE_ID,
+            originalUrl: `https://www.youtube.com/embed/${YOUTUBE_ID}`,
+            originalEmbed: iframeMarkup
+          }
+        }
+      },
+      onChange: () => {},
+      parseDebounce: 0
+    });
+    expect(urlInput(view.container).value).toBe(iframeMarkup);
+  });
+
   it("reloads originalEmbed when originalUrl is absent on mount and external updates", () => {
     const iframeMarkup = `<iframe src="https://www.youtube.com/embed/${YOUTUBE_ID}"></iframe>`;
     const reloaded = render(EditorComponent as any, {
