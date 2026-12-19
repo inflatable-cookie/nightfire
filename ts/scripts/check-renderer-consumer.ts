@@ -55,7 +55,9 @@ if (typeof svelteVersion !== "string" || svelteVersion.length === 0) {
 // with none.
 const jsdomOverride = Bun.semver.order(Bun.version, "1.5.0") < 0 ? "31.0.1" : null;
 if (jsdomOverride) {
-  console.log(`Bun ${Bun.version} is older than 1.5.0: consumer overrides jsdom to ${jsdomOverride}`);
+  console.log(
+    `Bun ${Bun.version} is older than 1.5.0: consumer overrides jsdom to ${jsdomOverride}`
+  );
 }
 
 const destination = await mkdtemp(join(tmpdir(), "nightfire-renderer-consumer-"));
