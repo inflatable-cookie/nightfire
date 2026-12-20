@@ -49,6 +49,9 @@ and never rebuilds on publish.
   2026-12-20 found none, so it is not a minor. Published at
   `3ac899b8ad43f1e1353487e04f99d6ad9d3f9598` on 2026-12-20 (candidate run
   `50649211201`, publish run `50649518485`).
+- **`0.7.4` is a patch release**, under the standing approval above. It fixes
+  slash palette and table focus behaviour, and carries the `serde_json` advisory
+  fix, Bun 1.5.0 and the Poodle 0.6.6 dev pin. No export is removed.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
