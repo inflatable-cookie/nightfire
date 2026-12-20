@@ -46,6 +46,9 @@ Install Poodle to use the editor components. Nightfire loads its editor styles
 automatically. The existing `@inflatable-cookie/nightfire/styles.css` import is
 optional.
 
+If you server-render editors under `vite dev`, use Poodle 0.6.6 or later.
+Earlier versions crash with a `Symbol(filename)` error.
+
 Nightfire editor colours follow the Poodle theme where the editor is mounted,
 including light and dark themes and custom themes applied to a wrapper. Use
 Poodle's token and theme styles and set `data-theme` on the page or wrapper.
