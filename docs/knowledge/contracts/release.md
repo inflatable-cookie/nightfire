@@ -54,6 +54,9 @@ and never rebuilds on publish.
   fix, Bun 1.5.0 and the Poodle 0.6.6 dev pin. No export is removed. Published at
   `90da6d0654106d22cecaeb8e3cb0ae4f21e5e033` on 2026-12-20 (candidate run
   `50665619756`, publish run `50665978975`).
+- **`0.7.5` is a patch release**, under the standing approval above. It widens
+  the optional Poodle peer to `<0.8` and changes no Rust code, so Underlay apps
+  keep their Rust tag.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the

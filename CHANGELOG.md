@@ -6,6 +6,12 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-20
+
+### Changed
+
+- The optional Poodle peer accepts `>=0.4.4 <0.8`, so apps can take Poodle 0.7. The dev pin moves to 0.7.0. Editors look the same on Poodle 0.6.6 and 0.7.0, in light and dark themes.
+
 ## [0.7.4] - 2026-12-20
 
 ### Changed
