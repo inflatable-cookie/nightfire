@@ -34,10 +34,13 @@
     selectedIndex = Math.max(0, Math.min(selectedIndex, commands.length - 1));
   });
 
+  function dismiss(event: PointerEvent) {
+    if (!event.composedPath().includes(palette)) {
+      onClose();
+    }
+  }
+
   onMount(() => {
-    const dismiss = (event: PointerEvent) => {
-      if (!event.composedPath().includes(palette)) onClose();
-    };
     document.addEventListener("pointerdown", dismiss, true);
     queryInput?.focus();
     queryInput?.select();
