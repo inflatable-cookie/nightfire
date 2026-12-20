@@ -42,7 +42,7 @@ standalone slash palette. Each chain uses the inherited public override first.
 Colour chains then use the local Poodle property. The final fallback is the
 built-in value. A wrapper with `data-theme` or an inline custom theme can
 therefore style an editor independently of the page. The mappings use
-properties available in Poodle 0.4.4 through 0.6.6.
+properties available in Poodle 0.4.4 through 0.7.0.
 
 `--_nf-palette-shadow-color` keeps the original translucent shadow on the
 slash palette. Border colours control borders and may be light in dark themes.
