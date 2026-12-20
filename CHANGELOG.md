@@ -6,6 +6,26 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-20
+
+### Changed
+
+- Nightfire builds on Bun 1.5.0. Consumers on older Bun still need the `jsdom` override documented in `README.md`.
+- The Poodle dev pin moves to 0.6.6. The optional peer range stays `>=0.4.4 <0.7`.
+- `SlashCommandPalette` also calls `onClose` on an outside press, and passes the reason, `"outside"` or `"escape"`. Handlers that take no argument still work.
+
+### Fixed
+
+- The slash command palette closes on an outside press, and its search field and long command names stay inside the panel.
+- Slash text dismissed with Escape or an outside press stays closed until it changes. A different slash command in the same block still opens the palette.
+- Cancelling a table row, column or merge confirmation returns focus to the control that opened it.
+- The Rust lockfile no longer pins yanked crates: `serde`, `serde_core` and `serde_derive` move to 1.0.230, and `pin-project-lite` to 0.2.19.
+- The Rust crate requires `serde_json` 1.0.157 or later, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
+
+### Known issues
+
+- Server-rendering editors under `vite dev` crashes on Poodle 0.4.16 to 0.6.5 with `Cannot read properties of undefined (reading 'Symbol(filename)')`. Use Poodle 0.6.6. Production builds are not affected.
+
 ## [0.7.3] - 2026-12-20
 
 ### Changed
