@@ -13,6 +13,6 @@ index names the one file that owns each topic.
 
 The plan is in Nucleus: its lanes, their documents and their order.
 
-`0.7.3` is published on npm and tagged `v0.7.3`; the Rust crate `nightfire` is
+`0.7.4` is published on npm and tagged `v0.7.4`; the Rust crate `nightfire` is
 tag-only at the same tag. Consumers repin from tags, so nothing on `main`
 reaches them until a release.
