@@ -6,6 +6,23 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-20
+
+### Changed
+
+- Editors take their colours from the Poodle theme where they sit, in light and dark mode, including a nested `[data-theme]` or custom theme. A `--nightfire-*` override still wins, and the previous values apply when no Poodle theme is loaded. Remove overrides that only matched Poodle's dark theme.
+- Editors load their own stylesheet. Importing `@inflatable-cookie/nightfire/styles.css` is now optional and harmless.
+- Nightfire no longer defines `--nightfire-*` values on `:root`. All 25 names still work as overrides. CSS of your own that reads one needs its own declaration or a fallback.
+- `--nightfire-color-border-strong` no longer recolours the slash palette shadow, which keeps its original colour.
+
+### Fixed
+
+- Editors are readable in dark Poodle themes, and in apps that never imported the stylesheet.
+
+### Known issues
+
+- Poodle 0.4.4's Iceberg theme gives validation text low contrast. Use Poodle 0.6.2, or set `--nightfire-color-danger`.
+
 ## [0.7.2] - 2026-12-19
 
 ### Changed
