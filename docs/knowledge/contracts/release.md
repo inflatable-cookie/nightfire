@@ -56,7 +56,8 @@ and never rebuilds on publish.
   `50665619756`, publish run `50665978975`).
 - **`0.7.5` is a patch release**, under the standing approval above. It widens
   the optional Poodle peer to `<0.8` and changes no Rust code, so Underlay apps
-  keep their Rust tag.
+  keep their Rust tag. Published at `a53ef2dd33368c054d1be06a44c876cdbbacda2a`
+  on 2026-12-20 (candidate run `50695934804`, publish run `50696262870`).
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
