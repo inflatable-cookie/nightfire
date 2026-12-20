@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { createStableId } from "../dom";
   // Generic image editor.
   //
@@ -139,7 +140,7 @@
   }
 </script>
 
-<div class="underlay-image-editor">
+<div data-nightfire-editor-tokens class="underlay-image-editor">
   <div class="underlay-image-editor__pick">
     {#if mediaId}
       <div class="underlay-image-editor__file-info">
@@ -200,47 +201,47 @@
 <style>
   .underlay-image-editor {
     display: grid;
-    gap: var(--nightfire-space-3);
+    gap: var(--_nf-space-3);
   }
 
   .underlay-image-editor__pick {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
     align-items: start;
   }
 
   .underlay-image-editor__file-info {
     display: flex;
     flex-direction: column;
-    gap: var(--nightfire-space-1);
+    gap: var(--_nf-space-1);
     min-width: 0;
   }
 
   .underlay-image-editor__file-name {
     font-weight: 600;
-    font-size: calc(1em * var(--nightfire-font-scale-sm));
+    font-size: calc(1em * var(--_nf-font-scale-sm));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .underlay-image-editor__file-id {
-    font-size: calc(1em * var(--nightfire-font-scale-xs));
-    color: var(--nightfire-color-text-muted);
+    font-size: calc(1em * var(--_nf-font-scale-xs));
+    color: var(--_nf-color-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--nightfire-font-mono);
+    font-family: var(--_nf-font-mono);
   }
 
   .underlay-image-editor__meta {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-image-editor__no-source {
     margin: 0;
-    font-size: calc(1em * var(--nightfire-font-scale-sm));
-    color: var(--nightfire-color-text-muted);
+    font-size: calc(1em * var(--_nf-font-scale-sm));
+    color: var(--_nf-color-text-muted);
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { createStableId } from "../dom";
   import { tick } from "svelte";
   import { Button, Select, TextInput } from "@inflatable-cookie/poodle-svelte";
@@ -381,7 +382,7 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
   }
 </script>
 
-<div class="underlay-table-editor" bind:this={rootElement}>
+<div data-nightfire-editor-tokens class="underlay-table-editor" bind:this={rootElement}>
   <TextInput
     id={`${inputId}-caption`}
     ariaLabel="Table caption (optional)"
@@ -606,7 +607,7 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
 <style>
   .underlay-table-editor {
     display: grid;
-    gap: var(--nightfire-space-3);
+    gap: var(--_nf-space-3);
   }
 
   .underlay-table-editor__scroller {
@@ -625,8 +626,8 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
 
   .underlay-table-editor__cell {
     min-width: 10rem;
-    padding: var(--nightfire-space-2);
-    border: 1px solid var(--nightfire-color-border-subtle);
+    padding: var(--_nf-space-2);
+    border: 1px solid var(--_nf-color-border-subtle);
     vertical-align: top;
     overflow-wrap: anywhere;
     cursor: text;
@@ -634,7 +635,7 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
 
   .underlay-table-editor__cell:focus,
   .underlay-table-editor__cell--active {
-    outline: 3px solid var(--nightfire-color-focus);
+    outline: 3px solid var(--_nf-color-focus);
     outline-offset: -3px;
   }
 
@@ -655,29 +656,29 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
   }
 
   .underlay-table-editor__empty-cell {
-    color: var(--nightfire-color-text-muted);
+    color: var(--_nf-color-text-muted);
     font-style: italic;
   }
 
   .underlay-table-editor__controls {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-table-editor__controls fieldset {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
     margin: 0;
-    padding: var(--nightfire-space-2);
-    border: 1px solid var(--nightfire-color-border-subtle);
+    padding: var(--_nf-space-2);
+    border: 1px solid var(--_nf-color-border-subtle);
   }
 
   .underlay-table-editor__confirmation {
     display: grid;
-    gap: var(--nightfire-space-2);
-    padding: var(--nightfire-space-3);
-    border: 1px solid var(--nightfire-color-danger);
+    gap: var(--_nf-space-2);
+    padding: var(--_nf-space-3);
+    border: 1px solid var(--_nf-color-danger);
   }
 
   .underlay-table-editor__confirmation p {
@@ -686,6 +687,6 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
 
   .underlay-table-editor__confirmation div {
     display: flex;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 </style>

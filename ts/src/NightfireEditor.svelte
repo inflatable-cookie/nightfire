@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "./styles.css";
   import { tick, untrack } from "svelte";
   import type { MarkdownEditorContext } from "./markup/markdown-editor-context";
   import type { NightfireValue } from "./types";
@@ -505,7 +506,7 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
   });
 </script>
 
-<div class="underlay-nightfire-field" bind:this={rootElement}>
+<div data-nightfire-editor-tokens class="underlay-nightfire-field" bind:this={rootElement}>
   <NightfireFieldBlockShell
     schema={schema}
     {isMulti}
@@ -540,13 +541,13 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
 <style>
   .underlay-nightfire-field {
     display: grid;
-    gap: var(--nightfire-space-2);
-    color: var(--nightfire-color-text);
+    gap: var(--_nf-space-2);
+    color: var(--_nf-color-text);
   }
 
   .underlay-nightfire-field__error {
-    margin-top: calc(var(--nightfire-space-2) * 0.8);
-    font-size: var(--nightfire-font-size-sm);
-    color: var(--nightfire-color-danger);
+    margin-top: calc(var(--_nf-space-2) * 0.8);
+    font-size: var(--_nf-font-size-sm);
+    color: var(--_nf-color-danger);
   }
 </style>

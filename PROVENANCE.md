@@ -9,13 +9,14 @@ primarily `ts/src/nightfire/`. Adjacent generic helpers came from:
 - `ts/src/utils/html.ts` for sanitizer behavior;
 - `ts/src/patterns/dom.ts` for stable DOM IDs;
 - `ts/src/patterns/media-types/enums.ts` for the retained media-kind type;
-- Underlay's Nightfire design-token values for `ts/src/styles.css`.
+- Underlay's Nightfire design-token values for the built-in fallbacks in `ts/src/styles.css`.
 
 Two tokens are **not** upstream. `--nightfire-color-focus` was added on 2026-09-18: the table editor
 referenced it while no declaration existed, so the token audit declared it. `--nightfire-color-selection`
 was added on 2026-09-18, when g01.018 replaced the slash palette's two literal selection alphas with one
 named token at the same alphas. Both values are locally authored rather than derived from Underlay, and
-they are the only entries in `ts/src/styles.css` with no upstream source.
+they are the only built-in fallback values in `ts/src/styles.css` with no upstream source.
+Nightfire maps its colour tokens to Poodle CSS properties ahead of these fallbacks.
 
 Tests were extracted from the corresponding Nightfire unit and component tests
 at the same source commit. Wire fixtures mirror the Rust assertions named in

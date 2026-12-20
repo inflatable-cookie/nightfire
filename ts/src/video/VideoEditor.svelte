@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { createStableId } from "../dom";
   import { untrack } from "svelte";
   // Generic video editor.
@@ -128,7 +129,7 @@ import type { ParsedEmbed } from '@inflatable-cookie/poodle-svelte';
   }
 </script>
 
-<div class="underlay-video-editor">
+<div data-nightfire-editor-tokens class="underlay-video-editor">
   <EmbedInput
     id={`${inputId}-url`}
     value={url}
@@ -167,11 +168,11 @@ import type { ParsedEmbed } from '@inflatable-cookie/poodle-svelte';
 <style>
   .underlay-video-editor {
     display: grid;
-    gap: var(--nightfire-space-3);
+    gap: var(--_nf-space-3);
   }
 
   .underlay-video-editor__meta {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import type { BlockTypeOption, SchemaDefinition } from "../editor-registry";
   import type { GroupedOptions } from "./grouped-options";
   import { default as NightfireBlockEditor } from "../NightfireBlockEditor.svelte";
@@ -34,6 +35,7 @@
 </script>
 
 <div
+  data-nightfire-editor-tokens
   class="underlay-nightfire-field__multi-item"
   data-nightfire-block-card
   data-block-index={index}
@@ -89,22 +91,22 @@
   .underlay-nightfire-field__multi-toolbar {
     display: flex;
     align-items: center;
-    gap: var(--nightfire-space-2);
-    padding-bottom: var(--nightfire-space-2);
-    margin-bottom: var(--nightfire-space-1);
-    border-bottom: 1px solid var(--nightfire-color-border-subtle);
+    gap: var(--_nf-space-2);
+    padding-bottom: var(--_nf-space-2);
+    margin-bottom: var(--_nf-space-1);
+    border-bottom: 1px solid var(--_nf-color-border-subtle);
   }
 
   .underlay-nightfire-field__multi-item {
-    border-radius: var(--nightfire-radius-control);
+    border-radius: var(--_nf-radius-control);
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-nightfire-field__multi-controls {
     display: flex;
     align-items: center;
-    gap: var(--nightfire-space-1);
+    gap: var(--_nf-space-1);
   }
 
   .underlay-nightfire-field__multi-icon-btn {
@@ -114,16 +116,16 @@
     width: 1.75rem;
     height: 1.75rem;
     padding: 0;
-    border-radius: var(--nightfire-radius-sm);
-    border: 1px solid var(--nightfire-color-border-subtle);
+    border-radius: var(--_nf-radius-sm);
+    border: 1px solid var(--_nf-color-border-subtle);
     background: transparent;
-    color: var(--nightfire-color-text-muted);
+    color: var(--_nf-color-text-muted);
     cursor: pointer;
   }
 
   .underlay-nightfire-field__multi-icon-btn:hover:not([disabled]) {
-    background: var(--nightfire-color-field-bg);
-    color: var(--nightfire-color-text);
+    background: var(--_nf-color-field-bg);
+    color: var(--_nf-color-text);
   }
 
   .underlay-nightfire-field__multi-icon-btn[disabled] {
@@ -132,9 +134,9 @@
   }
 
   .underlay-nightfire-field__multi-icon-btn--danger:hover:not([disabled]) {
-    background: color-mix(in srgb, var(--nightfire-color-danger) 15%, transparent);
-    color: var(--nightfire-color-danger);
-    border-color: color-mix(in srgb, var(--nightfire-color-danger) 40%, transparent);
+    background: color-mix(in srgb, var(--_nf-color-danger) 15%, transparent);
+    color: var(--_nf-color-danger);
+    border-color: color-mix(in srgb, var(--_nf-color-danger) 40%, transparent);
   }
 
   .underlay-nightfire-field__multi-icon-btn svg {

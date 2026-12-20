@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "./styles.css";
   import type { MarkdownEditorContext } from "./markup/markdown-editor-context";
   import { getBlockEditor } from "./editor-registry";
   import "./editor-registrations";
@@ -83,7 +84,7 @@
   }
 </script>
 
-<div class="underlay-nightfire-editor underlay-nightfire-editor--single">
+<div data-nightfire-editor-tokens class="underlay-nightfire-editor underlay-nightfire-editor--single">
   {#if BlockEditor}
     {#key editorKey()}
       {@const EditorComponent = BlockEditor}
@@ -106,6 +107,6 @@
 <style>
   .underlay-nightfire-editor {
     display: grid;
-    gap: var(--nightfire-density-gap);
+    gap: var(--_nf-density-gap);
   }
 </style>

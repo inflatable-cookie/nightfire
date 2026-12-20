@@ -2,8 +2,8 @@
 //
 // The g01.011 audit swept `var(--nightfire-*)` references, so it could not see
 // values written directly, and a dark palette survived inside the shipped light
-// defaults. This check reads every `ts/src/**/*.svelte` style block and fails on
-// a colour literal, so the next one cannot land.
+// defaults. This check reads Svelte style blocks and standalone source CSS.
+// Only styles.css, where editor token defaults live, may hold colour literals.
 //
 // Exception list, deliberately tiny: `transparent`, `currentColor` and
 // `inherit` are keywords, not colours.
@@ -185,7 +185,7 @@ const NAMED_COLOURS = new Set([
 // A declaration, not a selector: the property is the last word before the colon,
 // and the value stops at the closing brace or semicolon. `.item:hover {` cannot
 // match because `hover` is followed by `{`, not `:`.
-const DECLARATION = /([a-zA-Z-]+)\s*:\s*([^;{}]+)[;}]/g;
+const DECLARATION = /([\w-]+)\s*:\s*([^;{}]+)[;}]/g;
 
 export interface ColourLiteral {
   path: string;
@@ -254,9 +254,13 @@ export function styleBlocks(source: string): Array<string> {
 
 export function colourLiterals(source: string, path = "<source>"): Array<ColourLiteral> {
   const findings: Array<ColourLiteral> = [];
-  for (const match of source.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/g)) {
-    const block = match[1] ?? "";
-    const offset = match.index + match[0].indexOf(block);
+  const blocks = path.endsWith(".css")
+    ? [{ block: source, offset: 0 }]
+    : Array.from(source.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/g), (match) => ({
+        block: match[1] ?? "",
+        offset: match.index + match[0].indexOf(">") + 1
+      }));
+  for (const { block, offset } of blocks) {
     const css = stripComments(block);
     for (const declaration of css.matchAll(DECLARATION)) {
       const value = declaration[2];
@@ -282,8 +286,10 @@ export function colourLiterals(source: string, path = "<source>"): Array<ColourL
 
 export async function checkRepository(root = "ts/src"): Promise<Array<ColourLiteral>> {
   const files: Array<string> = [];
-  for await (const path of new Bun.Glob("**/*.svelte").scan({ cwd: root, onlyFiles: true })) {
-    files.push(`${root}/${path}`);
+  for await (const path of new Bun.Glob("**/*.{svelte,css}").scan({ cwd: root, onlyFiles: true })) {
+    if (path !== "styles.css") {
+      files.push(`${root}/${path}`);
+    }
   }
   files.sort();
 
@@ -303,10 +309,10 @@ if (import.meta.main) {
       );
     }
     throw new Error(
-      `component styles hold ${findings.length} colour literal(s); reference a --nightfire-* token from ts/src/styles.css instead`
+      `source styles hold ${findings.length} colour literal(s); reference an editor token from ts/src/styles.css instead`
     );
   }
   console.log(
-    "colour literal proof passed: no colour literal in any ts/src/**/*.svelte style block"
+    "colour literal proof passed: source styles keep colour literals in ts/src/styles.css"
   );
 }

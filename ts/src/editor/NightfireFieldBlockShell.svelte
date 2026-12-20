@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { BlockEditor } from "@inflatable-cookie/poodle-svelte";
   import { toBlockTypeGroups, toBlockTypes, toEditorBlocks } from "./poodle-block-editor";
   import { createStableId } from "../dom";
@@ -208,7 +209,7 @@
 </script>
 
 {#if isMulti && shellBlocks.length === 0}
-  <div class="underlay-nightfire-field__empty">
+  <div data-nightfire-editor-tokens class="underlay-nightfire-field__empty">
     <button
       type="button"
       class="underlay-nightfire-field__multi-add"
@@ -238,6 +239,7 @@
 
     {#snippet block({ block, index })}
       <div
+        data-nightfire-editor-tokens
         class="underlay-nightfire-field__block-content"
         data-nightfire-block-card
         data-block-index={index}
@@ -270,7 +272,7 @@
 <style>
   .underlay-nightfire-field__block-content {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-nightfire-field__empty {
@@ -279,15 +281,15 @@
   }
 
   .underlay-nightfire-field__multi-slash-palette {
-    margin-top: var(--nightfire-space-2);
+    margin-top: var(--_nf-space-2);
   }
 
   .underlay-nightfire-field__multi-add {
-    font-size: calc(1em * var(--nightfire-font-scale-xxs));
-    padding: var(--nightfire-button-chip-padding-block)
-      var(--nightfire-button-chip-padding-inline);
-    border-radius: var(--nightfire-radius-pill);
-    border: 1px solid var(--nightfire-color-border-strong);
+    font-size: calc(1em * var(--_nf-font-scale-xxs));
+    padding: var(--_nf-button-chip-padding-block)
+      var(--_nf-button-chip-padding-inline);
+    border-radius: var(--_nf-radius-pill);
+    border: 1px solid var(--_nf-color-border-strong);
     background: transparent;
     color: inherit;
     cursor: pointer;

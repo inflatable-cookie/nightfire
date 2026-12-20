@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { colourLiterals } from "../../scripts/check-colour-literals";
 
+it("flags colour literals in standalone stylesheets", () => {
+  const findings = colourLiterals(".probe {\n  --_nf-probe: red;\n}", "probe.css");
+  expect(findings.map(({ property, line, literal }) => ({ property, line, literal }))).toEqual([
+    { property: "--_nf-probe", line: 2, literal: "red" }
+  ]);
+});
+
 // The guard reads a style block for a colour written directly. A token
 // reference names a value; a custom property whose name contains a colour word
 // is not a colour, and a colour function that mixes literals is one.

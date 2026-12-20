@@ -25,47 +25,36 @@ Renderers carry no appearance. Editor chrome ships overridable defaults.
    the consumer may style in its own stylesheet. Nightfire ships no maths
    markup, MathML or SVG ([vocabulary](../domain/vocabulary.md#consumer-inline-nodes)).
 
-## The editor stylesheet
+## Editor themes
 
-`ts/src/styles.css` defines 25 `--nightfire-*` values. Every one is consumed,
-and only by editor surfaces: `NightfireEditor`, `NightfireBlockEditor`,
-`SlashCommandPalette`, the field shell, the multi-block item, and the markdown,
-image, download-card, video, item-list and table editors. No renderer references
-a token.
+Editor components load `ts/src/styles.css` themselves. The public
+`./styles.css` export stays available and is optional for consumers. Renderers
+carry no tokens or Poodle dependency.
 
-So the stylesheet is the **editors' default appearance layer**, not a theme
-surface for rendered content. It stays, and the `./styles.css` subpath is public
-API. A consumer that loads it gets the shipped light palette; a consumer that
-does not must provide its own editor styling.
+The 25 public `--nightfire-*` names are editor overrides. Set them on any
+ancestor, including `:root`. Nightfire leaves them unset, so loading the
+stylesheet before or after an override has the same result. Consumer CSS that
+reads one of these properties needs its own declaration or fallback.
 
-- **Names are public API; values are not.** Every value is an overridable
-  default, so values can change freely. A consumer's override binds to a name,
-  so renaming or removing one breaks every mapping and nothing fails to compile.
-- **The six app-shaped names stay:** `color-surface`, `color-surface-secondary`,
-  `color-danger`, `color-field-bg`, `button-chip-padding-block` and
-  `button-chip-padding-inline`. They are ordinary editor-chrome concepts, and
-  renaming them is a break that buys vocabulary tidiness, not capability.
-- **One declared value per token.** Editor chrome carries no inline
-  `var(--nightfire-*, fallback)`; the stylesheet value or a consumer override is
-  the only declared theme value. `styles.css` is the only place a colour value is
-  declared.
-- The table editor's `--nightfire-table-columns` is per-instance layout state
-  set inline, not a theme token. The `--nightfire-*` prefix alone is not a
-  promise that a name is public.
-- Most values are copied from Underlay's application stylesheet; `PROVENANCE.md`
-  traces them and records the locally authored ones (`color-focus`,
-  `color-selection`). The upstream relationship is provenance, not tracking.
-- The Poodle mapping is a consumer recipe in `README.md`, not a dependency.
-  Poodle's token package is private and unpublished. It can become an optional
-  stylesheet later without changing any Nightfire token name.
+Each override has one fallback chain in `ts/src/styles.css`. The stylesheet
+resolves private `--_nf-*` values at each editor surface, including the
+standalone slash palette. Each chain uses the inherited public override first.
+Colour chains then use the local Poodle property. The final fallback is the
+built-in value. A wrapper with `data-theme` or an inline custom theme can
+therefore style an editor independently of the page. The mappings use
+properties available in Poodle 0.4.4 through 0.6.2.
+
+`PROVENANCE.md` traces the built-in values. The table editor's
+`--nightfire-table-columns` is per-instance layout state set inline.
 
 ## Proof
 
 `ts/scripts/check-colour-literals.ts` (`check:colour-literals`, in `health`) fails
-on a colour literal in any `ts/src/**/*.svelte` style block; the exceptions are
-`transparent`, `currentColor` and `inherit`.
-`ts/tests/nightfire/colour-literals.test.ts` asserts that no renderer references
-a token and that the token count here matches `styles.css`.
+on a colour literal in an editor or renderer style block or a standalone source
+stylesheet other than `ts/src/styles.css`. The keywords `transparent`,
+`currentColor` and `inherit` are allowed.
+`ts/tests/nightfire/colour-literals.test.ts` checks every fallback chain and
+its uses and keeps renderers token-free.
 
 The guard covers colours only, by decision (operator ruling, 2026-09-26). Radii,
 spacing and font literals are not tokenised: each new token name would be public
