@@ -9,7 +9,7 @@
     query?: string;
     onQueryChange?: (query: string) => void;
     onSelect: (command: NightfireSlashCommand) => void;
-    onClose?: () => void;
+    onClose?: (reason: "outside" | "escape") => void;
   }
 
   let {
@@ -36,7 +36,7 @@
 
   function dismiss(event: PointerEvent) {
     if (!event.composedPath().includes(palette)) {
-      onClose();
+      onClose("outside");
     }
   }
 
@@ -87,7 +87,7 @@
 
     if (event.key === "Escape") {
       event.preventDefault();
-      onClose();
+      onClose("escape");
     }
   }
 </script>

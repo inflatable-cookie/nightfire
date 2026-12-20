@@ -31,6 +31,30 @@ describe("nightfire/NightfireEditor slash commands", () => {
     target.remove();
   });
 
+  it("keeps a dismissed match closed until its text changes", async () => {
+    const view = render(NightfireEditorHarness, {
+      modeOverride: "multi",
+      slashCommands: { enabled: true }
+    });
+    async function input(value: string) {
+      const textarea = view.container.querySelector("textarea") as HTMLTextAreaElement;
+      textarea.value = value;
+      textarea.selectionStart = textarea.selectionEnd = value.length;
+      await fireEvent.input(textarea);
+    }
+    await input("/download");
+    const dialog = await screen.findByRole("dialog", { name: "Slash commands" });
+    await fireEvent.keyDown(within(dialog).getByLabelText("Filter commands"), { key: "Escape" });
+    await input("/download");
+    expect(screen.queryByRole("dialog", { name: "Slash commands" })).toBeNull();
+    await input("/heading");
+    expect(await screen.findByRole("dialog", { name: "Slash commands" })).toBeTruthy();
+    await fireEvent.pointerDown(document.body);
+    await input("");
+    await input("/heading");
+    expect(await screen.findByRole("dialog", { name: "Slash commands" })).toBeTruthy();
+  });
+
   it("stays inert by default", async () => {
     const view = render(NightfireEditorHarness);
     const textarea = view.container.querySelector("textarea") as HTMLTextAreaElement;

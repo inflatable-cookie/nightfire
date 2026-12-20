@@ -250,7 +250,9 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
     start: number;
     end: number;
     query: string;
+    slashText: string;
   } | null>(null);
+  let dismissedSlash: { blockIndex: number; blockId: string | undefined; start: number; text: string } | null = null;
   const filteredSlashCommands = $derived(
     slashState
       ? filterNightfireSlashCommands(availableSlashCommands, slashState.query)
@@ -279,6 +281,10 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
   // are closed by the handlers below; this is the backstop for a value that
   // arrives without one, so a stale index can never keep the palette open.
   $effect(() => {
+    if (dismissedSlash) {
+      const dismissedBlock = blocks[dismissedSlash.blockIndex] as { id?: string; type?: string } | undefined;
+      if (dismissedBlock?.type !== "markdown" || dismissedBlock.id !== dismissedSlash.blockId) { dismissedSlash = null; }
+    }
     const state = slashState;
     if (!state) {
       return;
@@ -308,6 +314,7 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
   }
 
   function handleTypeChange(index: number, nextType: string) {
+    dismissedSlash = null;
     // A retyped block is no longer the markdown block the palette points at.
     closeSlashPalette();
     handleBlockChange(index, changeBlockType(blocks[index], nextType));
@@ -318,6 +325,7 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
     // palette; a plain content edit does not, because the slash text the user
     // is still typing lives in that same change.
     if (isStructuralChange(nextBlocks, blocks)) {
+      dismissedSlash = null;
       closeSlashPalette();
     }
 
@@ -396,6 +404,15 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
       return;
     }
 
+    if (dismissedSlash) {
+      const dismissed = dismissedSlash;
+      const sameBlock = dismissed.blockIndex === index && dismissed.blockId === (block as { id?: string }).id;
+      const sameText = context.value.slice(dismissed.start, dismissed.start + dismissed.text.length) === dismissed.text;
+      const nextChar = context.value[dismissed.start + dismissed.text.length];
+      if (sameBlock && sameText && (!nextChar || /[\s/]/.test(nextChar))) { return; }
+      dismissedSlash = null;
+    }
+
     const match = findNightfireSlashMatch(context);
     if (!match) {
       if (slashState?.blockIndex === index) {
@@ -408,7 +425,8 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
       blockIndex: index,
       start: match.start,
       end: match.end,
-      query: match.query
+      query: match.query,
+      slashText: context.value.slice(match.start, match.end)
     };
   }
 
@@ -524,9 +542,11 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
     onBlockContextChange={handleSlashContextChange}
     onSlashQueryChange={handleSlashQueryChange}
     onSlashCommandSelect={handleSlashCommandSelect}
-    onCloseSlashPalette={() => {
+    onCloseSlashPalette={(reason) => {
       if (slashState) {
-        focusBlockCard(slashState.blockIndex);
+        const block = blocks[slashState.blockIndex] as { id?: string; data?: { text?: string } } | undefined;
+        dismissedSlash = { blockIndex: slashState.blockIndex, blockId: block?.id, start: slashState.start, text: slashState.slashText };
+        if (reason === "escape") { focusBlockCard(slashState.blockIndex); }
       }
       closeSlashPalette();
     }}
