@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 
 import { CORE_BLOCK_TYPE_NAMES } from "../src/core-blocks";
 
+const POODLE_CORE = "@inflatable-cookie/poodle-core";
 const POODLE = "@inflatable-cookie/poodle-svelte";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,6 +38,7 @@ async function proveServerRender(tarball: string, consumer: string): Promise<voi
       name: "nightfire-server-render-consumer",
       private: true,
       type: "module",
+      overrides: { [POODLE_CORE]: poodle },
       dependencies: {
         "@inflatable-cookie/nightfire": tarball,
         [POODLE]: poodle,

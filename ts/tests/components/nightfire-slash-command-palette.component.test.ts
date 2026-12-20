@@ -23,6 +23,16 @@ const commands: Array<NightfireSlashCommand> = [
 ];
 
 describe("nightfire/SlashCommandPalette.svelte", () => {
+  it("dismisses on an outside pointer press only", async () => {
+    const onClose = mock();
+    render(SlashCommandPalette, { commands, onSelect: mock(), onClose });
+    await fireEvent.pointerDown(screen.getByLabelText("Filter commands"));
+    await fireEvent.pointerDown(screen.getByRole("option", { name: /Heading/ }));
+    expect(onClose).toHaveBeenCalledTimes(0);
+    await fireEvent.pointerDown(document.body);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("filters commands and emits the selected command with keyboard navigation", async () => {
     const selected = mock();
     const queryChanges = mock();

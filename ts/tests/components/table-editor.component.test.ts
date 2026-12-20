@@ -71,6 +71,18 @@ function expectRectangular(
 }
 
 describe("nightfire/table editor", () => {
+  it("returns focus to the removal control after cancellation", async () => {
+    const view = render(EditorComponent as any, { block: tableBlock([{ cells: [{ markdown: "A" }, { markdown: "B" }] }, { cells: [{ markdown: "C" }, { markdown: "D" }] }]), onChange: mock() });
+    const button = within(view.container).getByRole("button", { name: "Remove row" });
+    button.focus();
+    await fireEvent.click(button);
+    const cancel = within(view.container).getByRole("button", { name: "Cancel" });
+    cancel.focus();
+    await fireEvent.click(cancel);
+    await tick();
+    expect(document.activeElement).toBe(button);
+  });
+
   it("registers the editor and answers emptiness from caption and cell markdown", () => {
     expect(EditorComponent).toBeTruthy();
     expect(isBlockContentEmpty(tableBlock())).toBe(true);

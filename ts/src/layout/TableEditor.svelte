@@ -245,10 +245,15 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
     focusCell();
   }
 
+  let confirmationOpener: HTMLElement | null = null;
+
   function requestRemove(kind: "row" | "column"): void {
     if (kind === "row" ? rows.length <= 1 : columnCount <= 1) {return;}
     const index = kind === "row" ? activeRow : activeColumn;
-    if (lineHasContent(rows, kind, index)) {confirmation = { kind, index };}
+    if (lineHasContent(rows, kind, index)) {
+      confirmationOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      confirmation = { kind, index };
+    }
     else {remove(kind, index);}
   }
 
@@ -584,6 +589,7 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
           variant="ghost"
           onClick={() => {
             confirmation = null;
+            void tick().then(() => confirmationOpener?.focus());
           }}
         >
           Cancel

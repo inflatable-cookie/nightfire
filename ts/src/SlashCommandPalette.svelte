@@ -22,6 +22,7 @@
 
   const listboxId = createStableId("underlay-nightfire-slash-listbox");
   let queryInput: HTMLInputElement | null = $state(null);
+  let palette: HTMLDivElement;
   let selectedIndex = $state(0);
 
   $effect(() => {
@@ -34,8 +35,13 @@
   });
 
   onMount(() => {
+    const dismiss = (event: PointerEvent) => {
+      if (!event.composedPath().includes(palette)) onClose();
+    };
+    document.addEventListener("pointerdown", dismiss, true);
     queryInput?.focus();
     queryInput?.select();
+    return () => document.removeEventListener("pointerdown", dismiss, true);
   });
 
   function selectActiveCommand() {
@@ -84,6 +90,7 @@
 </script>
 
 <div
+  bind:this={palette}
   data-nightfire-editor-tokens
   class="underlay-nightfire-slash-palette"
   role="dialog"
@@ -153,6 +160,8 @@
 <style>
   .underlay-nightfire-slash-palette {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: var(--_nf-space-2);
     padding: var(--_nf-space-3);
     border-radius: var(--_nf-radius-md);
@@ -175,6 +184,8 @@
   }
 
   .underlay-nightfire-slash-palette__input {
+    box-sizing: border-box;
+    min-width: 0;
     width: 100%;
     padding: var(--_nf-space-2) var(--_nf-space-3);
     border-radius: var(--_nf-radius-sm);
@@ -213,11 +224,13 @@
   }
 
   .underlay-nightfire-slash-palette__item-label {
+    overflow-wrap: anywhere;
     font-weight: 600;
   }
 
   .underlay-nightfire-slash-palette__item-description,
   .underlay-nightfire-slash-palette__empty {
+    overflow-wrap: anywhere;
     font-size: calc(1em * var(--_nf-font-scale-xs));
     color: var(--_nf-color-text-muted);
   }
