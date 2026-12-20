@@ -34,7 +34,7 @@
     onBlockContextChange?: (index: number, context: MarkdownEditorContext) => void;
     onSlashQueryChange: (query: string) => void;
     onSlashCommandSelect: (command: NightfireSlashCommand) => void;
-    onCloseSlashPalette: () => void;
+    onCloseSlashPalette: (reason: "outside" | "escape") => void;
     onAddFirstBlock: () => void;
   }
 

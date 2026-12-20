@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { fireEvent, render, screen } from "../render";
+import { fireEvent, render, screen, within } from "../render";
 import SlashCommandPalette from "../../src/SlashCommandPalette.svelte";
 import type { NightfireSlashCommand } from "../../src/editor";
 
@@ -23,6 +23,28 @@ const commands: Array<NightfireSlashCommand> = [
 ];
 
 describe("nightfire/SlashCommandPalette.svelte", () => {
+  it("dismisses on an outside pointer press only", async () => {
+    const onClose = mock();
+    render(SlashCommandPalette, { commands, onSelect: mock(), onClose });
+    await fireEvent.pointerDown(screen.getByLabelText("Filter commands"));
+    await fireEvent.pointerDown(screen.getByRole("option", { name: /Heading/ }));
+    expect(onClose).toHaveBeenCalledTimes(0);
+    await fireEvent.pointerDown(document.body);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts an outside press without an onClose handler", async () => {
+    render(SlashCommandPalette, { commands, onSelect: mock() });
+    await fireEvent.pointerDown(document.body);
+    expect(screen.getByRole("dialog", { name: "Slash commands" })).toBeTruthy();
+  });
+
+  it("sizes the search field inside the panel", () => {
+    const view = render(SlashCommandPalette, { commands, onSelect: mock() });
+    const input = within(view.container).getByLabelText("Filter commands");
+    expect(getComputedStyle(input).boxSizing).toBe("border-box");
+  });
+
   it("filters commands and emits the selected command with keyboard navigation", async () => {
     const selected = mock();
     const queryChanges = mock();

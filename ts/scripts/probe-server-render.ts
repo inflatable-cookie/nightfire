@@ -60,4 +60,7 @@ const missing = value.blocks.findIndex(
 if (missing !== -1) {
   throw new Error(`server render produced no editor for block ${missing}`);
 }
+if (!body.includes("Hello")) {
+  throw new Error("server render omitted the markdown fixture value");
+}
 console.log(`dev server render passed: ${value.blocks.length} block editors`);
