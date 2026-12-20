@@ -62,6 +62,9 @@ describe("nightfire/NightfireEditor slash commands", () => {
     await input("/download");
     const dialog = await screen.findByRole("dialog", { name: "Slash commands" });
     await fireEvent.keyDown(within(dialog).getByLabelText("Filter commands"), { key: "Escape" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(view.container.querySelector("textarea"))
+    );
     await input("/download");
     expect(screen.queryByRole("dialog", { name: "Slash commands" })).toBeNull();
     await input("/heading");
@@ -70,6 +73,25 @@ describe("nightfire/NightfireEditor slash commands", () => {
     await input("");
     await input("/heading");
     expect(await screen.findByRole("dialog", { name: "Slash commands" })).toBeTruthy();
+  });
+
+  it("opens a different match later in the same block", async () => {
+    const view = render(NightfireEditorHarness, {
+      modeOverride: "multi",
+      slashCommands: { enabled: true }
+    });
+    const input = async (value: string) => {
+      const textarea = view.container.querySelector("textarea")!;
+      textarea.value = value;
+      textarea.selectionStart = textarea.selectionEnd = value.length;
+      await fireEvent.input(textarea);
+    };
+    await input("/heading");
+    await screen.findByRole("dialog", { name: "Slash commands" });
+    await fireEvent.pointerDown(document.body);
+    await input("/heading /download");
+    const dialog = await screen.findByRole("dialog", { name: "Slash commands" });
+    expect(within(dialog).getByRole("option", { name: /download/i })).toBeTruthy();
   });
 
   it("opens a match in a different block after dismissal", async () => {

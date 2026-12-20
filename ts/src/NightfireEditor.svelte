@@ -404,16 +404,16 @@ import type { NightfireSlashCommand, NightfireSlashCommandsConfig } from './slas
       return;
     }
 
+    const match = findNightfireSlashMatch(context);
     if (dismissedSlash) {
       const dismissed = dismissedSlash;
       const sameBlock = dismissed.blockIndex === index && dismissed.blockId === (block as { id?: string }).id;
       const sameText = context.value.slice(dismissed.start, dismissed.start + dismissed.text.length) === dismissed.text;
       const nextChar = context.value[dismissed.start + dismissed.text.length];
-      if (sameBlock && sameText && (!nextChar || /[\s/]/.test(nextChar))) { return; }
+      const sameToken = sameBlock && sameText && (!nextChar || /[\s/]/.test(nextChar));
+      if (sameToken && (!match || (match.start === dismissed.start && context.value.slice(match.start, match.end) === dismissed.text))) { return; }
       dismissedSlash = null;
     }
-
-    const match = findNightfireSlashMatch(context);
     if (!match) {
       if (slashState?.blockIndex === index) {
         closeSlashPalette();

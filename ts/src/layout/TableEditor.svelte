@@ -87,6 +87,7 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
     nextData: Record<string, unknown> = { ...(block?.data ?? {}) },
   ): void {
     confirmation = null;
+    confirmationOpener = null;
     onChange({
       ...block,
       type: block?.type ?? "table",
@@ -143,7 +144,10 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
 
   function requestMerge(): void {
     if (!canMerge || !mergeEntries) {return;}
-    if (mergeHasDiscardedContent(mergeEntries, selection)) {confirmation = { kind: "merge" };}
+    if (mergeHasDiscardedContent(mergeEntries, selection)) {
+      confirmationOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      confirmation = { kind: "merge" };
+    }
     else {mergeSelection();}
   }
 
@@ -263,10 +267,10 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
   $effect(() => {
     if (confirmation !== null) {
       if (confirmation.kind === "merge") {
-        if (!canMerge) {confirmation = null;}
+        if (!canMerge) {confirmation = null; confirmationOpener = null;}
       } else {
         const limit = confirmation.kind === "row" ? rows.length : columnCount;
-        if (confirmation.index >= limit) {confirmation = null;}
+        if (confirmation.index >= limit) {confirmation = null; confirmationOpener = null;}
       }
     }
   });
@@ -274,6 +278,7 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
   function remove(kind: "row" | "column", index: number): void {
     if (kind === "row" ? rows.length <= 1 : columnCount <= 1) {
       confirmation = null;
+      confirmationOpener = null;
       return;
     }
     const nextRows = removeLine(rows, kind, index);
@@ -588,8 +593,10 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
           type="button"
           variant="ghost"
           onClick={() => {
+            const opener = confirmationOpener;
             confirmation = null;
-            void tick().then(() => confirmationOpener?.focus());
+            confirmationOpener = null;
+            void tick().then(() => opener?.focus());
           }}
         >
           Cancel
