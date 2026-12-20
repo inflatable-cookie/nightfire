@@ -44,6 +44,9 @@ built-in value. A wrapper with `data-theme` or an inline custom theme can
 therefore style an editor independently of the page. The mappings use
 properties available in Poodle 0.4.4 through 0.6.2.
 
+`--_nf-palette-shadow-color` keeps the original translucent shadow on the
+slash palette. Border colours control borders and may be light in dark themes.
+
 `PROVENANCE.md` traces the built-in values. The table editor's
 `--nightfire-table-columns` is per-instance layout state set inline.
 

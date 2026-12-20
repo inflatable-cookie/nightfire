@@ -25,6 +25,7 @@
     --nightfire-color-surface-secondary,
     var(--poodle-color-background-panel, rgba(0, 0, 0, 0.03))
   );
+  --_nf-palette-shadow-color: rgba(15, 23, 42, 0.25);
   --_nf-space-1: var(--nightfire-space-1, 0.25rem);
   --_nf-space-2: var(--nightfire-space-2, 0.5rem);
   --_nf-space-3: var(--nightfire-space-3, 0.75rem);

@@ -11,17 +11,20 @@ const sources = readdirSync(SOURCE, { recursive: true, encoding: "utf8" })
   .map((path) => ({ path, source: readFileSync(join(SOURCE, path), "utf8") }));
 
 // Keep the consumer-facing names stable even if a token's mapping changes.
+const poodleColours = new Map([
+  ["color-text", "text-primary"],
+  ["color-text-muted", "text-secondary"],
+  ["color-danger", "status-danger"],
+  ["color-focus", "accent-focusRing"],
+  ["color-selection", "accent-base"],
+  ["color-border-subtle", "border-subtle"],
+  ["color-border-strong", "border-strong"],
+  ["color-field-bg", "background-panel"],
+  ["color-surface", "background-surface"],
+  ["color-surface-secondary", "background-panel"]
+]);
 const publicTokens = [
-  "color-text",
-  "color-text-muted",
-  "color-danger",
-  "color-focus",
-  "color-selection",
-  "color-border-subtle",
-  "color-border-strong",
-  "color-field-bg",
-  "color-surface",
-  "color-surface-secondary",
+  ...poodleColours.keys(),
   "space-1",
   "space-2",
   "space-3",
@@ -38,6 +41,8 @@ const publicTokens = [
   "button-chip-padding-block",
   "button-chip-padding-inline"
 ];
+const shadowToken = "palette-shadow-color";
+const editorTokens = [...publicTokens, shadowToken];
 
 const defaultsRule = stylesheet.replaceAll(/\/\*[\s\S]*?\*\//g, "").trim();
 const declaration = /--_nf-([\w-]+)\s*:\s*([^;{}]+);/g;
@@ -52,9 +57,8 @@ const tokenValues = Array.from(
 );
 
 function fallback(name: string, value: string): string | undefined {
-  const poodle = name.startsWith("color-")
-    ? String.raw`var\(--poodle-color-[\w-]+, (.+)\)`
-    : "(.+)";
+  const colour = poodleColours.get(name);
+  const poodle = colour ? String.raw`var\(--poodle-color-${colour}, (.+)\)` : "(.+)";
   return new RegExp(`^var\\(--nightfire-${name}, ${poodle}\\)$`).exec(value)?.[1];
 }
 
@@ -134,12 +138,21 @@ describe("nightfire/colour literals", () => {
     expect(defaultsRule.replaceAll(declaration, "")).toMatch(
       /^:where\(\[data-nightfire-editor-tokens\]\)\s*\{\s*\}$/
     );
-    expect(tokenValues.map(([name]) => name).sort()).toEqual([...publicTokens].sort());
-    for (const [name, value] of tokenValues) {
-      const defaultValue = fallback(name, value);
+    expect(tokenValues.map(([name]) => name).sort()).toEqual([...editorTokens].sort());
+    const tokens = new Map(tokenValues);
+    for (const name of publicTokens) {
+      const defaultValue = fallback(name, tokens.get(name)!);
       expect(defaultValue, name).toBeTruthy();
       expect(defaultValue, name).not.toMatch(/\bvar\s*\(/);
     }
+  });
+
+  it("keeps the slash palette shadow independent of themed borders", () => {
+    expect(new Map(tokenValues).get(shadowToken)).toBe("rgba(15, 23, 42, 0.25)");
+    const palette = readFileSync(join(SOURCE, "SlashCommandPalette.svelte"), "utf8");
+    expect(styleBlocks(palette).join("\n")).toMatch(
+      /box-shadow:[^;]+var\(--_nf-palette-shadow-color\);/
+    );
   });
 
   it("loads the shared defaults wherever editor styles consume them", () => {
@@ -164,7 +177,7 @@ describe("nightfire/colour literals", () => {
         used.add(name);
       }
     }
-    expect([...used].sort()).toEqual([...publicTokens].sort());
+    expect([...used].sort()).toEqual([...editorTokens].sort());
   });
 
   it("keeps the shipped text token legible on the shipped surface", () => {

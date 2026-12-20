@@ -158,7 +158,7 @@
     border-radius: var(--_nf-radius-md);
     border: 1px solid var(--_nf-color-border-subtle);
     background: var(--_nf-color-surface);
-    box-shadow: 0 18px 45px var(--_nf-color-border-strong);
+    box-shadow: 0 18px 45px var(--_nf-palette-shadow-color);
     /* The items inherit, so the palette sets the text colour explicitly: a host
        page that colours its own text must not reach command labels. */
     color: var(--_nf-color-text);
