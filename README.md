@@ -40,32 +40,41 @@ through `isomorphic-dompurify`) throws
 1.5.0 or later, or add `"overrides": { "jsdom": "31.0.1" }` to your
 `package.json`. Node is unaffected.
 
-Consumers using the **editor** must add Poodle and load the default editor
-styling; renderers carry no appearance and need none of it:
+### Editor styling
+
+Install Poodle to use the editor components. Nightfire loads its editor styles
+automatically. The existing `@inflatable-cookie/nightfire/styles.css` import is
+optional.
+
+Nightfire editor colours follow the Poodle theme where the editor is mounted,
+including light and dark themes and custom themes applied to a wrapper. Use
+Poodle's token and theme styles and set `data-theme` on the page or wrapper.
 
 ```ts
-import "@inflatable-cookie/nightfire/styles.css";
+import "@inflatable-cookie/poodle-core/tokens/styles.css";
+import "@inflatable-cookie/poodle-core/tokens/themes.css";
 ```
 
-The stylesheet is the editor's default appearance layer, not a renderer theme.
-Its declared `--nightfire-*` names are the public override surface: consumers
-can re-declare a name in their own scope without a fork, build step, or
-Nightfire dependency. The six app-shaped names (`color-surface`,
-`color-surface-secondary`, `color-danger`, `color-field-bg`, `button-chip-padding-block` and
-`button-chip-padding-inline`) are intentionally retained as stable editor-chrome API names.
+```svelte
+<div data-theme="eclipse">
+  <NightfireEditor name="body" schema={schema} bind:value />
+</div>
+```
 
-To align Nightfire's editor defaults with Poodle's variables, map them on the
-wrapper that contains the editor:
+Without Poodle theme CSS, Nightfire uses its built-in defaults. To customise
+the editor, set any of the 25 public `--nightfire-*` override properties on
+`:root` or a wrapper. They take precedence regardless of stylesheet order.
 
 ```css
-.nightfire-theme {
-  --nightfire-color-danger: var(--poodle-color-status-danger);
+.editor-theme {
   --nightfire-color-border-subtle: var(--poodle-color-border-default);
+  --nightfire-radius-control: 0.375rem;
 }
 ```
 
-Keep this mapping wrapper-scoped; a `:root` override depends on stylesheet load
-order. The mapping is a consumer recipe, not a Poodle dependency.
+Nightfire supplies these values to its own editors. If your CSS reads
+`var(--nightfire-…)`, declare that property yourself or supply a fallback.
+See the [styling contract](docs/knowledge/contracts/styling.md).
 
 ## Imports
 

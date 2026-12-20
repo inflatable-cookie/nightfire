@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { MarkdownEditor } from "@inflatable-cookie/poodle-svelte/markdown";
   import type { Snippet } from "svelte";
   import type { MarkdownEditorContext } from "./markdown-editor-context";
@@ -63,6 +64,7 @@
 </script>
 
 <div
+  data-nightfire-editor-tokens
   class={`underlay-markdown-editor-root ${className}`.trim()}
   oninput={handleTextareaEvent}
 >
@@ -102,12 +104,12 @@
 <style>
   .underlay-markdown-editor-root {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-markdown-editor-label {
     display: grid;
-    gap: var(--nightfire-space-1);
+    gap: var(--_nf-space-1);
   }
 
   .underlay-markdown-editor-label__text {
@@ -115,7 +117,7 @@
   }
 
   .underlay-markdown-editor-help {
-    color: var(--nightfire-color-text-muted);
+    color: var(--_nf-color-text-muted);
     font-size: 0.875rem;
   }
 </style>

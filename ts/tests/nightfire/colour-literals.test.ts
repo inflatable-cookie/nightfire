@@ -3,32 +3,63 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { colourLiterals, styleBlocks } from "../../scripts/check-colour-literals";
 
-// Component styles reference a token and never hold a colour. This test asserts
-// the guard bites on a planted literal, the components name the tokens they rely
-// on, renderers stay token-free, and every declared token is consumed and counted
-// in the styling contract. The shipped tree's sweep is `effigy check:colour-literals`,
-// which `health` runs, so it is not repeated here.
+const SOURCE = "ts/src";
+const STYLESHEET = "styles.css";
+const stylesheet = readFileSync(join(SOURCE, STYLESHEET), "utf8");
+const sources = readdirSync(SOURCE, { recursive: true, encoding: "utf8" })
+  .filter((path) => /\.(ts|svelte|css)$/.test(path) && path !== STYLESHEET)
+  .map((path) => ({ path, source: readFileSync(join(SOURCE, path), "utf8") }));
 
-const STYLESHEET = "ts/src/styles.css";
-const PALETTE = "ts/src/SlashCommandPalette.svelte";
-const MULTI_BLOCK_ITEM = "ts/src/editor/NightfireMultiBlockItem.svelte";
+// Keep the consumer-facing names stable even if a token's mapping changes.
+const poodleColours = new Map([
+  ["color-text", "text-primary"],
+  ["color-text-muted", "text-secondary"],
+  ["color-danger", "status-danger"],
+  ["color-focus", "accent-focusRing"],
+  ["color-selection", "accent-base"],
+  ["color-border-subtle", "border-subtle"],
+  ["color-border-strong", "border-strong"],
+  ["color-field-bg", "background-panel"],
+  ["color-surface", "background-surface"],
+  ["color-surface-secondary", "background-panel"]
+]);
+const publicTokens = [
+  ...poodleColours.keys(),
+  "space-1",
+  "space-2",
+  "space-3",
+  "radius-sm",
+  "radius-md",
+  "radius-control",
+  "radius-pill",
+  "font-size-sm",
+  "font-scale-xxs",
+  "font-scale-xs",
+  "font-scale-sm",
+  "font-mono",
+  "density-gap",
+  "button-chip-padding-block",
+  "button-chip-padding-inline"
+];
+const shadowToken = "palette-shadow-color";
+const editorTokens = [...publicTokens, shadowToken];
 
-const stylesheet = readFileSync(STYLESHEET, "utf8");
-const palette = readFileSync(PALETTE, "utf8");
-const multiBlockItem = readFileSync(MULTI_BLOCK_ITEM, "utf8");
-const paletteStyles = styleBlocks(palette).join("\n");
-const multiBlockItemStyles = styleBlocks(multiBlockItem).join("\n");
+const defaultsRule = stylesheet.replaceAll(/\/\*[\s\S]*?\*\//g, "").trim();
+const declaration = /--_nf-([\w-]+)\s*:\s*([^;{}]+);/g;
+const declarations = defaultsRule.matchAll(declaration);
+const tokenValues = Array.from(
+  declarations,
+  ([, name, value]) =>
+    [
+      name!,
+      value!.trim().replaceAll(/\s+/g, " ").replaceAll(/\(\s+/g, "(").replaceAll(/\s+\)/g, ")")
+    ] as const
+);
 
-function declaredTokens(css: string): Array<string> {
-  return [...css.matchAll(/(--nightfire-[\w-]+)\s*:/g)].map((match) => match[1]!);
-}
-
-function tokenValue(css: string, name: string): string {
-  const match = css.match(new RegExp(`${name}\\s*:\\s*([^;]+);`));
-  if (!match) {
-    throw new Error(`no declaration for ${name}`);
-  }
-  return match[1]!.trim();
+function fallback(name: string, value: string): string | undefined {
+  const colour = poodleColours.get(name);
+  const poodle = colour ? String.raw`var\(--poodle-color-${colour}, (.+)\)` : "(.+)";
+  return new RegExp(`^var\\(--nightfire-${name}, ${poodle}\\)$`).exec(value)?.[1];
 }
 
 function hexToRgb(value: string): [number, number, number] | null {
@@ -95,52 +126,66 @@ describe("nightfire/colour literals", () => {
     expect(colourLiterals(clean, "clean.svelte")).toEqual([]);
   });
 
-  it("makes the palette light chrome that names the text and surface tokens", () => {
-    expect(paletteStyles).toContain("var(--nightfire-color-surface)");
-    expect(paletteStyles).toContain("var(--nightfire-color-text)");
-    expect(paletteStyles).toContain("var(--nightfire-color-selection)");
-  });
-
-  it("keeps the danger state on the danger token", () => {
-    expect(multiBlockItemStyles).toContain("var(--nightfire-color-danger)");
-  });
-
-  it("keeps renderers free of tokens and scoped styles", () => {
-    const renderers = readdirSync("ts/src", { recursive: true, encoding: "utf8" }).filter((path) =>
-      /Renderer\.svelte$/.test(path)
-    );
+  it("keeps renderers free of editor tokens and scoped styles", () => {
+    const renderers = sources.filter(({ path }) => /Renderer\.svelte$/.test(path));
     expect(renderers.length).toBeGreaterThan(0);
-    for (const path of renderers) {
-      const source = readFileSync(join("ts/src", path), "utf8");
-      expect(source, path).not.toContain("--nightfire-");
-      expect(source, path).not.toContain("<style");
+    for (const { path, source } of renderers) {
+      expect(source, path).not.toMatch(/--(?:nightfire-|_nf-)|<style/);
     }
   });
 
-  it("declares one value per token, all consumed, and the styling contract agrees", () => {
-    const declared = declaredTokens(stylesheet);
-    expect(new Set(declared).size).toBe(declared.length);
-
-    const sources = readdirSync("ts/src", { recursive: true, encoding: "utf8" })
-      .filter((path) => /\.(ts|svelte)$/.test(path))
-      .map((path) => readFileSync(join("ts/src", path), "utf8"))
-      .join("\n");
-    for (const name of declared) {
-      expect(sources, name).toContain(name);
-    }
-
-    const stated = readFileSync("docs/knowledge/contracts/styling.md", "utf8").match(
-      /(\d+) `--nightfire-\*` values/
+  it("declares exactly one scoped fallback chain for each public token", () => {
+    expect(defaultsRule.replaceAll(declaration, "")).toMatch(
+      /^:where\(\[data-nightfire-editor-tokens\]\)\s*\{\s*\}$/
     );
-    expect(stated).toBeTruthy();
-    expect(Number(stated![1])).toBe(declared.length);
+    expect(tokenValues.map(([name]) => name).sort()).toEqual([...editorTokens].sort());
+    const tokens = new Map(tokenValues);
+    for (const name of publicTokens) {
+      const defaultValue = fallback(name, tokens.get(name)!);
+      expect(defaultValue, name).toBeTruthy();
+      expect(defaultValue, name).not.toMatch(/\bvar\s*\(/);
+    }
+  });
+
+  it("keeps the slash palette shadow independent of themed borders", () => {
+    expect(new Map(tokenValues).get(shadowToken)).toBe("rgba(15, 23, 42, 0.25)");
+    const palette = readFileSync(join(SOURCE, "SlashCommandPalette.svelte"), "utf8");
+    expect(styleBlocks(palette).join("\n")).toMatch(
+      /box-shadow:[^;]+var\(--_nf-palette-shadow-color\);/
+    );
+  });
+
+  it("loads the shared defaults wherever editor styles consume them", () => {
+    const used = new Set<string>();
+    for (const { path, source } of sources) {
+      // The table column count is layout state set inline by TableEditor.
+      const scopedSource =
+        path === "layout/TableEditor.svelte"
+          ? source.replaceAll("--nightfire-table-columns", "")
+          : source;
+      expect(scopedSource, path).not.toMatch(/--nightfire-[\w-]+/);
+      const reference = /var\(--_nf-([\w-]+)\)/g;
+      const styles = styleBlocks(scopedSource).join("\n");
+      expect(scopedSource.replaceAll(reference, ""), path).not.toContain("--_nf-");
+      const names = [...styles.matchAll(reference)].map((match) => match[1]!);
+      if (names.length === 0) {
+        continue;
+      }
+      expect(scopedSource, path).toMatch(/import "[./]+styles\.css"/);
+      expect(scopedSource, path).toContain("data-nightfire-editor-tokens");
+      for (const name of names) {
+        used.add(name);
+      }
+    }
+    expect([...used].sort()).toEqual([...editorTokens].sort());
   });
 
   it("keeps the shipped text token legible on the shipped surface", () => {
+    const tokens = new Map(tokenValues);
     expect(
       contrast(
-        tokenValue(stylesheet, "--nightfire-color-text"),
-        tokenValue(stylesheet, "--nightfire-color-surface")
+        fallback("color-text", tokens.get("color-text")!)!,
+        fallback("color-surface", tokens.get("color-surface")!)!
       )
     ).toBeGreaterThanOrEqual(4.5);
   });

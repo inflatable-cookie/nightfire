@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { TextInput } from "@inflatable-cookie/poodle-svelte";
   import { createStableId } from "../dom";
   import { getBlockTypeOptionsForSchema, isBlockContentEmpty } from "../editor-registry";
@@ -284,7 +285,7 @@
   }
 </script>
 
-<div class="underlay-item-list-editor" data-item-list-editor>
+<div data-nightfire-editor-tokens class="underlay-item-list-editor" data-item-list-editor>
   <TextInput
     ariaLabel="Item list title (optional)"
     placeholder="List title (optional)"
@@ -412,36 +413,36 @@
 <style>
   .underlay-item-list-editor {
     display: grid;
-    gap: var(--nightfire-space-3);
+    gap: var(--_nf-space-3);
   }
 
   .underlay-item-list-editor__items {
     display: grid;
-    gap: var(--nightfire-space-3);
+    gap: var(--_nf-space-3);
   }
 
   .underlay-item-list-editor__item {
     display: grid;
-    gap: var(--nightfire-space-2);
-    padding: var(--nightfire-space-3);
-    border: 1px solid var(--nightfire-color-border-subtle);
-    border-radius: var(--nightfire-radius-control);
+    gap: var(--_nf-space-2);
+    padding: var(--_nf-space-3);
+    border: 1px solid var(--_nf-color-border-subtle);
+    border-radius: var(--_nf-radius-control);
   }
 
   .underlay-item-list-editor__toolbar {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-item-list-editor__controls {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--nightfire-space-1);
+    gap: var(--_nf-space-1);
   }
 
   .underlay-item-list-editor__body {
     display: grid;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 
   .underlay-item-list-editor__empty {
@@ -450,11 +451,11 @@
   }
 
   .underlay-item-list-editor__button {
-    font-size: calc(1em * var(--nightfire-font-scale-xxs));
-    padding: var(--nightfire-button-chip-padding-block)
-      var(--nightfire-button-chip-padding-inline);
-    border-radius: var(--nightfire-radius-pill);
-    border: 1px solid var(--nightfire-color-border-subtle);
+    font-size: calc(1em * var(--_nf-font-scale-xxs));
+    padding: var(--_nf-button-chip-padding-block)
+      var(--_nf-button-chip-padding-inline);
+    border-radius: var(--_nf-radius-pill);
+    border: 1px solid var(--_nf-color-border-subtle);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -467,14 +468,14 @@
 
   .underlay-item-list-editor__add {
     justify-self: start;
-    border-color: var(--nightfire-color-border-strong);
+    border-color: var(--_nf-color-border-strong);
   }
 
   .underlay-item-list-editor__confirmation {
     display: grid;
-    gap: var(--nightfire-space-2);
-    padding: var(--nightfire-space-3);
-    border: 1px solid var(--nightfire-color-danger);
+    gap: var(--_nf-space-2);
+    padding: var(--_nf-space-3);
+    border: 1px solid var(--_nf-color-danger);
   }
 
   .underlay-item-list-editor__confirmation p {
@@ -483,6 +484,6 @@
 
   .underlay-item-list-editor__confirmation div {
     display: flex;
-    gap: var(--nightfire-space-2);
+    gap: var(--_nf-space-2);
   }
 </style>

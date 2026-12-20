@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "./styles.css";
   import { onMount } from "svelte";
   import { createStableId } from "./dom";
   import type { NightfireSlashCommand } from "./slash-commands";
@@ -83,6 +84,7 @@
 </script>
 
 <div
+  data-nightfire-editor-tokens
   class="underlay-nightfire-slash-palette"
   role="dialog"
   aria-label="Slash commands"
@@ -151,34 +153,34 @@
 <style>
   .underlay-nightfire-slash-palette {
     display: grid;
-    gap: var(--nightfire-space-2);
-    padding: var(--nightfire-space-3);
-    border-radius: var(--nightfire-radius-md);
-    border: 1px solid var(--nightfire-color-border-subtle);
-    background: var(--nightfire-color-surface);
-    box-shadow: 0 18px 45px var(--nightfire-color-border-strong);
+    gap: var(--_nf-space-2);
+    padding: var(--_nf-space-3);
+    border-radius: var(--_nf-radius-md);
+    border: 1px solid var(--_nf-color-border-subtle);
+    background: var(--_nf-color-surface);
+    box-shadow: 0 18px 45px var(--_nf-palette-shadow-color);
     /* The items inherit, so the palette sets the text colour explicitly: a host
        page that colours its own text must not reach command labels. */
-    color: var(--nightfire-color-text);
+    color: var(--_nf-color-text);
   }
 
   .underlay-nightfire-slash-palette__search {
     display: grid;
-    gap: var(--nightfire-space-1);
+    gap: var(--_nf-space-1);
   }
 
   .underlay-nightfire-slash-palette__label {
-    font-size: calc(1em * var(--nightfire-font-scale-xxs));
-    color: var(--nightfire-color-text-muted);
+    font-size: calc(1em * var(--_nf-font-scale-xxs));
+    color: var(--_nf-color-text-muted);
   }
 
   .underlay-nightfire-slash-palette__input {
     width: 100%;
-    padding: var(--nightfire-space-2) var(--nightfire-space-3);
-    border-radius: var(--nightfire-radius-sm);
-    border: 1px solid var(--nightfire-color-border-strong);
-    background: var(--nightfire-color-field-bg);
-    color: var(--nightfire-color-text);
+    padding: var(--_nf-space-2) var(--_nf-space-3);
+    border-radius: var(--_nf-radius-sm);
+    border: 1px solid var(--_nf-color-border-strong);
+    background: var(--_nf-color-field-bg);
+    color: var(--_nf-color-text);
   }
 
   .underlay-nightfire-slash-palette__list {
@@ -186,7 +188,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: var(--nightfire-space-1);
+    gap: var(--_nf-space-1);
     max-height: 15rem;
     overflow: auto;
   }
@@ -196,9 +198,9 @@
     display: grid;
     gap: 0.15rem;
     text-align: left;
-    padding: var(--nightfire-space-2) var(--nightfire-space-3);
+    padding: var(--_nf-space-2) var(--_nf-space-3);
     border: 1px solid transparent;
-    border-radius: var(--nightfire-radius-sm);
+    border-radius: var(--_nf-radius-sm);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -206,8 +208,8 @@
 
   .underlay-nightfire-slash-palette__item:hover,
   .underlay-nightfire-slash-palette__item.underlay-nightfire-slash-palette__item--selected {
-    border-color: color-mix(in srgb, var(--nightfire-color-selection) 32%, transparent);
-    background: color-mix(in srgb, var(--nightfire-color-selection) 14%, transparent);
+    border-color: color-mix(in srgb, var(--_nf-color-selection) 32%, transparent);
+    background: color-mix(in srgb, var(--_nf-color-selection) 14%, transparent);
   }
 
   .underlay-nightfire-slash-palette__item-label {
@@ -216,11 +218,11 @@
 
   .underlay-nightfire-slash-palette__item-description,
   .underlay-nightfire-slash-palette__empty {
-    font-size: calc(1em * var(--nightfire-font-scale-xs));
-    color: var(--nightfire-color-text-muted);
+    font-size: calc(1em * var(--_nf-font-scale-xs));
+    color: var(--_nf-color-text-muted);
   }
 
   .underlay-nightfire-slash-palette__empty {
-    padding: var(--nightfire-space-2) var(--nightfire-space-3);
+    padding: var(--_nf-space-2) var(--_nf-space-3);
   }
 </style>
