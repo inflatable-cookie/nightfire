@@ -9,7 +9,8 @@ Repository scripts are proof helpers invoked through Effigy.
 | `check-renderer-consumer.ts` | Installs Nightfire without Poodle and renders every core block |
 | `check-exports.ts` | Proves declared package exports resolve |
 | `check-poodle-floor.ts` | Checks and tests against the lowest Poodle the peer range allows, in a temporary copy |
-| `check-pack.ts` | Proves the packed package contains the intended files |
+| `check-pack.ts` | Proves the packed package contains the intended files and server-renders an editor in Svelte dev mode |
+| `probe-server-render.ts` | The server render `check-pack` runs inside its installed consumer |
 | `check-release-automation.ts` | Asserts the release workflow's structure and mutation guards as text |
 | `check-rust-package.ts` | Tests the freshly unpacked Cargo crate and its fixture |
 | `check-schemas.ts` | Proves published JSON Schema documents against the shared wire fixtures |
@@ -31,7 +32,8 @@ debugging the script itself.
 ## Shared Svelte loader
 
 `ts/tests/setup/svelte-plugin.ts` compiles `.svelte` and `.svelte.ts` for the
-component tests, `check-boundaries.ts` and `check-renderer-consumer.ts`. It
+component tests, `check-boundaries.ts`, `check-renderer-consumer.ts` and
+`probe-server-render.ts`. It
 imports TypeScript and `svelte/compiler`, so those proof helpers need
 `effigy bootstrap:deps` first. Bun resolves a bare specifier from its global
 install cache when `node_modules` is missing, and the cached TypeScript 7 root

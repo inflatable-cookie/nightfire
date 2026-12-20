@@ -6,8 +6,9 @@ const checkoutRoot = join(import.meta.dir, "../../..");
 const installedRoot = join(checkoutRoot, "node_modules") + sep;
 
 /**
- * The loader compiles for the component tests, `check-boundaries.ts` and
- * `check-renderer-consumer.ts`, so it must use the toolchain this package pins.
+ * The loader compiles for the component tests, `check-boundaries.ts`,
+ * `check-renderer-consumer.ts` and `probe-server-render.ts`, so it must use the
+ * toolchain this package pins.
  * Bun falls back to its global install cache when `node_modules` is missing, and
  * the cached TypeScript 7 root export is version metadata only, which reached
  * the boundary proof as `undefined is not an object (evaluating

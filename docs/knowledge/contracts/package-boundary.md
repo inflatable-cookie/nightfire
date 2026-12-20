@@ -63,11 +63,14 @@ after consumer migration begins.
   Poodle minor is breaking and moves the range in a Nightfire release, while a
   Poodle patch needs none (Tom, 2026-09-27). A range may span two minors when
   Nightfire's editor surface works on both, so consumers can move on their own
-  schedule: `>=0.4.4 <0.7` today, with the dev pin on `0.6.1`.
+  schedule: `>=0.4.4 <0.7` today, with the dev pin on `0.6.6`.
 - Keep the dev pin on the newest supported Poodle. `check:poodle-floor`, part of
   `validate`, covers the lowest: it installs the range's floor in a temporary
   copy and runs the Svelte check, source type check and component tests there.
   One source serves the whole range, with no branch on the Poodle version.
+- Server-rendering an editor in Svelte dev mode (`vite dev`) needs Poodle
+  `0.6.6` or later: earlier versions crash. `check:pack` proves it on the dev
+  pin with the packed package.
 - Keep editor and renderer registration as explicit consumer opt-ins.
 - Every registry exposes `unregister` and `clear` next to its `register`. A
   process-global registry must be retirable, or tests and hot reloads leak one
