@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import { fireEvent, render, screen } from "../render";
+import { fireEvent, render, screen, within } from "../render";
 import SlashCommandPalette from "../../src/SlashCommandPalette.svelte";
 import type { NightfireSlashCommand } from "../../src/editor";
 
@@ -37,6 +37,12 @@ describe("nightfire/SlashCommandPalette.svelte", () => {
     render(SlashCommandPalette, { commands, onSelect: mock() });
     await fireEvent.pointerDown(document.body);
     expect(screen.getByRole("dialog", { name: "Slash commands" })).toBeTruthy();
+  });
+
+  it("sizes the search field inside the panel", () => {
+    const view = render(SlashCommandPalette, { commands, onSelect: mock() });
+    const input = within(view.container).getByLabelText("Filter commands");
+    expect(getComputedStyle(input).boxSizing).toBe("border-box");
   });
 
   it("filters commands and emits the selected command with keyboard navigation", async () => {

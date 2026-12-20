@@ -31,6 +31,23 @@ describe("nightfire/NightfireEditor slash commands", () => {
     target.remove();
   });
 
+  it("keeps the palette closed when its source textarea is refocused", async () => {
+    const view = render(NightfireEditorHarness, {
+      modeOverride: "multi",
+      slashCommands: { enabled: true }
+    });
+    let textarea = view.container.querySelector("textarea") as HTMLTextAreaElement;
+    textarea.value = "/download";
+    textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+    await fireEvent.input(textarea);
+    await screen.findByRole("dialog", { name: "Slash commands" });
+    textarea = view.container.querySelector("textarea") as HTMLTextAreaElement;
+    await fireEvent.pointerDown(textarea);
+    textarea.focus();
+    expect(screen.queryByRole("dialog", { name: "Slash commands" })).toBeNull();
+    expect(document.activeElement).toBe(textarea);
+  });
+
   it("keeps a dismissed match closed until its text changes", async () => {
     const view = render(NightfireEditorHarness, {
       modeOverride: "multi",
@@ -52,6 +69,32 @@ describe("nightfire/NightfireEditor slash commands", () => {
     await fireEvent.pointerDown(document.body);
     await input("");
     await input("/heading");
+    expect(await screen.findByRole("dialog", { name: "Slash commands" })).toBeTruthy();
+  });
+
+  it("opens a match in a different block after dismissal", async () => {
+    const view = render(NightfireEditorHarness, {
+      modeOverride: "multi",
+      slashCommands: { enabled: true },
+      initialValue: {
+        schema: "example:content/markup",
+        blocks: [
+          { id: "first", type: "markdown", version: "initial", data: { text: "" } },
+          { id: "second", type: "markdown", version: "initial", data: { text: "" } }
+        ]
+      }
+    });
+    const typeSlash = async (index: number) => {
+      const textarea = view.container.querySelectorAll("textarea")[index]!;
+      textarea.value = "/heading";
+      textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+      await fireEvent.input(textarea);
+    };
+    await typeSlash(0);
+    await screen.findByRole("dialog", { name: "Slash commands" });
+    await fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "Slash commands" })).toBeNull();
+    await typeSlash(1);
     expect(await screen.findByRole("dialog", { name: "Slash commands" })).toBeTruthy();
   });
 
