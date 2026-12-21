@@ -6,6 +6,17 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-21
+
+### Changed
+
+- The Poodle dev pin moves to 0.8.1. The optional peer range stays `>=0.4.4 <0.9`.
+
+### Fixed
+
+- The rich-text text style menu shows one keyboard focus ring on Poodle 0.8.1. With 0.7.6 it showed two.
+- The block type menu shows a keyboard focus ring on Poodle 0.4.4 to 0.8.0, as it already does on 0.8.1. So does any other ghost `Select` inside an editor.
+
 ## [0.7.6] - 2026-12-21
 
 ### Changed
