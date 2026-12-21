@@ -281,7 +281,7 @@
   }
 
   .underlay-nightfire-field__multi-slash-palette {
-    margin-top: var(--_nf-space-2);
+    margin: 0 var(--_nf-space-2) var(--_nf-space-2);
   }
 
   .underlay-nightfire-field__multi-add {

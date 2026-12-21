@@ -648,8 +648,8 @@ import type { Edge, GridEntry, TableCell, TableRow } from './table-model';
 
   .underlay-table-editor__cell:focus,
   .underlay-table-editor__cell--active {
-    outline: 3px solid var(--_nf-color-focus);
-    outline-offset: -3px;
+    outline: var(--poodle-border-width-focus, 0.125rem) solid var(--_nf-color-focus);
+    outline-offset: calc(-1 * var(--poodle-border-width-focus, 0.125rem));
   }
 
   .underlay-table-editor__cell-input {
