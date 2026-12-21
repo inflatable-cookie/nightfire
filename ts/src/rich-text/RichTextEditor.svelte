@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../styles.css";
   import { RichTextEditor as PoodleRichTextEditor, RICH_TEXT_FEATURES } from '@inflatable-cookie/poodle-svelte/rich-text';
 import type { ProseMirrorDocumentJSON } from '@inflatable-cookie/poodle-svelte/rich-text';
   import { createRichTextImageRequest } from "./images";
@@ -54,7 +55,7 @@ import type { ProseMirrorDocumentJSON } from '@inflatable-cookie/poodle-svelte/r
   }
 </script>
 
-<div class="nightfire-rich-text-editor">
+<div data-nightfire-editor-tokens class="nightfire-rich-text-editor">
   <PoodleRichTextEditor
     value={document}
     features={RICH_TEXT_FEATURES}
@@ -66,7 +67,7 @@ import type { ProseMirrorDocumentJSON } from '@inflatable-cookie/poodle-svelte/r
 
 <style>
   .nightfire-rich-text-editor :global(.poodle-rich-text-editor__heading-select .poodle-select__trigger:focus-visible) {
-    outline: 2px solid var(--poodle-color-accent-focusRing, Highlight);
+    outline: 2px solid var(--_nf-color-focus);
     outline-offset: 2px;
   }
 </style>
