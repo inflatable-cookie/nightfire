@@ -60,7 +60,9 @@ and never rebuilds on publish.
   on 2026-12-20 (candidate run `50695934804`, publish run `50696262870`).
 - **`0.7.6` is a patch release**, under the standing approval above. It widens
   the optional Poodle peer to `<0.9` and restores a keyboard focus outline. No
-  Rust code changes, so Underlay apps keep their Rust tag.
+  Rust code changes, so Underlay apps keep their Rust tag. Published at
+  `c9dd9e78dc1dcdd278de2e009adcb6f3f6534f30` on 2026-12-21 (candidate run
+  `50716919388`, publish run `50717239225`).
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
