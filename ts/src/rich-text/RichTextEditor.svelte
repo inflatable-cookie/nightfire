@@ -64,10 +64,3 @@ import type { ProseMirrorDocumentJSON } from '@inflatable-cookie/poodle-svelte/r
     onChange={handleChange}
   />
 </div>
-
-<style>
-  .nightfire-rich-text-editor :global(.poodle-rich-text-editor__heading-select .poodle-select__trigger:focus-visible) {
-    outline: 2px solid var(--_nf-color-focus);
-    outline-offset: 2px;
-  }
-</style>

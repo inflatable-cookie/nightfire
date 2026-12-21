@@ -44,7 +44,13 @@ const publicTokens = [
 const shadowToken = "palette-shadow-color";
 const editorTokens = [...publicTokens, shadowToken];
 
-const defaultsRule = stylesheet.replaceAll(/\/\*[\s\S]*?\*\//g, "").trim();
+// The token defaults are the stylesheet's first rule; later rules (the ghost
+// select focus ring) only read tokens and declare none.
+const defaultsRule = stylesheet
+  .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+  .trim()
+  .split(/^\}/m)[0]!
+  .concat("}");
 const declaration = /--_nf-([\w-]+)\s*:\s*([^;{}]+);/g;
 const declarations = defaultsRule.matchAll(declaration);
 const tokenValues = Array.from(

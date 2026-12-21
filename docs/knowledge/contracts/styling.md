@@ -42,7 +42,15 @@ standalone slash palette. Each chain uses the inherited public override first.
 Colour chains then use the local Poodle property. The final fallback is the
 built-in value. A wrapper with `data-theme` or an inline custom theme can
 therefore style an editor independently of the page. The mappings use
-properties available in Poodle 0.4.4 through 0.8.0.
+properties available in Poodle 0.4.4 through 0.8.1.
+
+A ghost Poodle `Select` inside an editor gets one keyboard focus ring, drawn by
+a rule in `ts/src/styles.css` on the select's wrapper, the element Poodle 0.8.1
+uses. Poodle 0.4.4 to 0.8.0 draw no ring there, and 0.8.1 draws its own, which
+the rule overrides with `--_nf-color-focus`. It shows only under Poodle's
+keyboard input modality. Radius, width and offset follow Poodle's tokens, with
+fallbacks. The rule covers the rich-text text style menu, the block type menu
+and any other ghost select inside an editor.
 
 `--_nf-palette-shadow-color` keeps the original translucent shadow on the
 slash palette. Border colours control borders and may be light in dark themes.
