@@ -63,6 +63,9 @@ and never rebuilds on publish.
   Rust code changes, so Underlay apps keep their Rust tag. Published at
   `c9dd9e78dc1dcdd278de2e009adcb6f3f6534f30` on 2026-12-21 (candidate run
   `50716919388`, publish run `50717239225`).
+- **`0.7.7` is a patch release**, under the standing approval above. It fixes a
+  doubled keyboard focus ring on Poodle 0.8.1. No Rust code changes, so Underlay
+  apps keep their Rust tag.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
