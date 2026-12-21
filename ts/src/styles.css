@@ -50,3 +50,16 @@
   --_nf-button-chip-padding-block: var(--nightfire-button-chip-padding-block, 0.2em);
   --_nf-button-chip-padding-inline: var(--nightfire-button-chip-padding-inline, 0.5em);
 }
+
+/* One keyboard focus ring on a ghost Select, on the element Poodle 0.8.1 uses
+   (the wrapper, not the trigger), so no Poodle version draws two. Poodle 0.4.4
+   to 0.8.0 draw none; 0.8.1 draws its own, which this rule overrides with the
+   shared focus token. The extra ancestor outranks Poodle's selector whatever
+   the stylesheet order. Radius, width and offset follow Poodle's tokens. */
+:root[data-poodle-input-modality="keyboard"]
+  [data-nightfire-editor-tokens]
+  .poodle-select[data-variant="ghost"]:focus-within {
+  border-radius: var(--poodle-radius-control, 0.375rem);
+  outline: var(--poodle-border-width-focus, 0.125rem) solid var(--_nf-color-focus);
+  outline-offset: var(--poodle-focus-outline-offset, 0.125rem);
+}
