@@ -6,6 +6,24 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-21
+
+Every editor looks different after this update.
+
+### Changed
+
+- Each block has a thin rounded frame, and the frame gets stronger while you work inside the block. The active block no longer turns grey.
+- The block bar and the markdown and rich-text toolbars have a faint tint with a hairline below.
+- Focusing a markdown or rich-text writing area, including `MarkdownEditorSurface`, shows the same ring as Poodle's text inputs.
+- Top-level markdown and rich-text blocks fill their frame edge to edge.
+- The table's active cell outline follows Poodle's focus width.
+- Apps can still set these colours with `--nightfire-color-border-strong`, `--nightfire-color-border-subtle`, `--nightfire-color-text` and `--nightfire-color-focus`, or Poodle's `--poodle-recipe-block-editor-*` and `--poodle-recipe-markdown-editor-toolbar-fill` hooks.
+- The Poodle dev pin moves to 0.8.3. The optional peer range stays `>=0.4.4 <0.9`.
+
+### Fixed
+
+- The slash palette uses Poodle's body font throughout, instead of the page's font for its labels.
+
 ## [0.7.7] - 2026-12-21
 
 ### Changed
