@@ -6,6 +6,16 @@ immutable.
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-21
+
+### Changed
+
+- The optional Poodle peer accepts `>=0.4.4 <0.9`, so apps can take Poodle 0.8. The dev pin moves to 0.8.0. On Poodle 0.8, filled buttons, such as the table's active border buttons, lose their shadow.
+
+### Fixed
+
+- The rich-text editor's text style menu shows a focus outline when reached by keyboard, on every supported Poodle. The outline follows `--nightfire-color-focus`.
+
 ## [0.7.5] - 2026-12-20
 
 ### Changed
