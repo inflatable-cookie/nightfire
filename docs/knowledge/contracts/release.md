@@ -71,6 +71,8 @@ and never rebuilds on publish.
 - **`0.7.8` is a patch release**. Tom approved the new look and the release on
   2026-12-21. It changes how every editor looks: frames, tinted toolbars and
   focus rings. No API or Rust code changes, so Underlay apps keep their Rust tag.
+  Published at `05889387f07b1388bcf223946554daaa762fc20e` on 2026-12-21
+  (candidate run `50823613145`, publish run `50824186414`).
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
