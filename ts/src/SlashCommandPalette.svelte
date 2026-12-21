@@ -174,6 +174,7 @@
     /* The items inherit, so the palette sets the text colour explicitly: a host
        page that colours its own text must not reach command labels. */
     color: var(--_nf-color-text);
+    font-family: var(--poodle-typography-body-family, inherit);
   }
 
   .underlay-nightfire-slash-palette__search {
@@ -195,6 +196,7 @@
     border: 1px solid var(--_nf-color-border-strong);
     background: var(--_nf-color-field-bg);
     color: var(--_nf-color-text);
+    font-family: inherit;
   }
 
   .underlay-nightfire-slash-palette__list {
@@ -217,6 +219,7 @@
     border-radius: var(--_nf-radius-sm);
     background: transparent;
     color: inherit;
+    font-family: inherit;
     cursor: pointer;
   }
 

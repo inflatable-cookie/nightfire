@@ -63,7 +63,7 @@ after consumer migration begins.
   Poodle minor is breaking and moves the range in a Nightfire release, while a
   Poodle patch needs none (Tom, 2026-09-27). A range may span two minors when
   Nightfire's editor surface works on both, so consumers can move on their own
-  schedule: `>=0.4.4 <0.9` today, with the dev pin on `0.8.1`.
+  schedule: `>=0.4.4 <0.9` today, with the dev pin on `0.8.3`.
 - Keep the dev pin on the newest supported Poodle. `check:poodle-floor`, part of
   `validate`, covers the lowest: it installs the range's floor in a temporary
   copy and runs the Svelte check, source type check and component tests there.

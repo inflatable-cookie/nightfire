@@ -84,7 +84,11 @@
   }
 </script>
 
-<div data-nightfire-editor-tokens class="underlay-nightfire-editor underlay-nightfire-editor--single">
+<div
+  data-nightfire-editor-tokens
+  data-nightfire-block-type={currentBlockType}
+  class="underlay-nightfire-editor underlay-nightfire-editor--single"
+>
   {#if BlockEditor}
     {#key editorKey()}
       {@const EditorComponent = BlockEditor}
