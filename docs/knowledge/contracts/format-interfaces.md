@@ -99,11 +99,12 @@ The host declares it with `field(children(FLOW))` and proves it once with
 Checked content carries its warnings.
 
 A catalogue is a value, not a global. `build` refuses a repeated name, a product
-name without a prefix, a gap in the versions, a version past the largest,
-a missing upgrade step, an accept list or reference naming nothing, a reserved field name, parts nested over two deep, a
-block that can only contain itself, a minimum of 0 on an optional field, a default on
-a required one, a required flag, a raised limit, a short form that can never apply,
-and one field name holding different kinds of thing in two variants.
+name without a prefix, a gap in the versions, a version past the largest, a
+name too long for its versions, a missing upgrade step, an accept list or reference
+naming nothing, a reserved field name, parts nested over two deep, a block that can
+only contain itself, a minimum of 0 on an optional field, a default on a required
+one, a required flag, a raised limit, a short form that can never apply, and one
+field name holding different kinds of thing in two variants.
 
 **Upgrade order** is in
 [content format](../domain/content-format.md#versions-and-upgrades). `check_bytes`

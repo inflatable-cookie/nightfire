@@ -1,9 +1,17 @@
 //! Strict JSON in, with messages an author can act on.
 
-use nightfire_json::json::{parse_strict, JsonError, JsonErrorKind, JsonLimits};
+use nightfire_json::{
+    canonical::canonical_bytes,
+    json::{parse_strict, JsonError, JsonErrorKind, JsonLimits},
+};
 use serde_json::Value;
 
-use crate::{code::Refusal, limits};
+use crate::{
+    code::{Code, Refusal},
+    limits,
+};
+
+const TOO_LARGE: &str = "A document is at most 8 MiB. Split it into smaller ones.";
 
 const LIMITS: JsonLimits = JsonLimits {
     max_bytes: limits::DOCUMENT_BYTES,
@@ -19,9 +27,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Value, Refusal> {
     parse_strict(bytes, LIMITS).map_err(refusal)
 }
 
-/// Checks content an upgrade made against the limits stored JSON has to meet.
-pub(crate) fn recheck(value: &Value) -> Result<(), Refusal> {
-    nightfire_json::json::check_value(value, LIMITS).map_err(refusal)
+/// Checks content an upgrade made against the rules stored JSON has to meet.
+/// `spare` is how many of its bytes don't count.
+pub(crate) fn recheck(value: &Value, spare: usize) -> Result<(), Refusal> {
+    nightfire_json::json::check_value(value, LIMITS).map_err(refusal)?;
+    let bytes = canonical_bytes(value).map_err(Refusal::from)?;
+    if bytes.len() > limits::DOCUMENT_BYTES + spare {
+        return Err(Refusal::with_detail(Code::LimitExceeded, "", TOO_LARGE));
+    }
+    Ok(())
 }
 
 fn refusal(error: JsonError) -> Refusal {
@@ -43,9 +57,7 @@ fn refusal(error: JsonError) -> Refusal {
         JsonErrorKind::BomForbidden => {
             "The file starts with a byte-order mark. Save it as UTF-8 without one."
         }
-        JsonErrorKind::ByteLimitExceeded => {
-            "A document is at most 8 MiB. Split it into smaller ones."
-        }
+        JsonErrorKind::ByteLimitExceeded => TOO_LARGE,
         JsonErrorKind::DepthExceeded => {
             "JSON nests at most 256 deep. Move this content further out."
         }

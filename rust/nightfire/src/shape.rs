@@ -313,7 +313,7 @@ pub(crate) fn expected(catalogue: &Catalogue, kind: &Kind) -> String {
             let example = if catalogue.takes(&rule.accepts, "paragraph") {
                 "[\"Plain text\"]".to_owned()
             } else {
-                let name = catalogue.accepted(&rule.accepts).next();
+                let name = catalogue.first_accepted(&rule.accepts);
                 let version = name
                     .and_then(|name| catalogue.declaration(name))
                     .map_or(1, |decl| decl.current());

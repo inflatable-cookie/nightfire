@@ -9,7 +9,7 @@ use std::{
     fmt,
 };
 
-use nightfire_json::refusal::{Causes, MAX_CAUSES};
+use nightfire_json::refusal::{escape_pointer_segment, Causes, MAX_CAUSES};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -294,12 +294,7 @@ pub(crate) fn upgrade(
 }
 
 fn finished(catalogue: &Catalogue, root: Root<'_>, current: &Value) -> Result<(), Refusal> {
-    admit::recheck(current)?;
-    let bytes = nightfire_json::canonical::canonical_bytes(current).map_err(Refusal::from)?;
-    if bytes.len() > limits::DOCUMENT_BYTES {
-        let detail = "A document is at most 8 MiB. Split it into smaller ones.";
-        return Err(Refusal::with_detail(Code::LimitExceeded, "", detail));
-    }
+    admit::recheck(current, 0)?;
     Checker::new(catalogue, Some(root.narrow()))
         .root(root, current)
         .map(drop)
@@ -523,29 +518,9 @@ impl Step<'_> {
         let result = step(self.contents(&self.from.fields, map))
             .map_err(|error| self.fault(Code::UpgradeFailed, &format!("it stopped: {error}")))?;
 
-        let mut returned = BTreeSet::new();
-        let mut map = object(result, &mut returned);
-        let mut placed = BTreeMap::new();
-        self.placed(&self.to.fields, &mut map, &mut placed);
-        for mark in given {
-            let (did, wrongly) = match placed.remove(&mark) {
-                Some(1) => continue,
-                Some(_) => ("repeated", ""),
-                None if returned.contains(&mark) => ("put", " where no block can go"),
-                None => ("dropped", ""),
-            };
-            let child = &sealed[mark];
-            let what = format!(
-                "it {did} the {} at \"{}\"{wrongly}",
-                child.name,
-                child.place.pointer()
-            );
-            return Err(self.fault(Code::UpgradeLostBlock, &what));
-        }
-        if !placed.is_empty() {
-            let what = "it returned a block it was not given";
-            return Err(self.fault(Code::UpgradeLostBlock, what));
-        }
+        let mut returned = BTreeMap::new();
+        let mut map = object(result, &mut String::new(), &mut returned);
+        self.returned_once(&given, &returned, &mut map, sealed)?;
         if map.contains_key(key) {
             let what = format!("it wrote \"{key}\", which Nightfire writes");
             return Err(self.fault(Code::UpgradeInvalid, &what));
@@ -559,6 +534,15 @@ impl Step<'_> {
         // A step can't tell whether a sealed child is a plain string, so it can't
         // choose between two forms. That is not a fault.
         tidy::versioned(self.catalogue, self.decl, self.to, &mut map);
+        let result = Value::Object(map);
+        // A later step could remove what no stored content may hold. A seal is
+        // Nightfire's, so its bytes aren't the step's.
+        let seals = given.iter().map(|mark| Sealed::seal(*mark).to_string());
+        admit::recheck(&result, seals.map(|seal| seal.len()).sum())
+            .map_err(|refusal| self.invalid(&refusal))?;
+        let Value::Object(map) = result else {
+            return Err(self.fault(Code::UpgradeInvalid, "its result is not an object"));
+        };
         let after = Checker::step(self.catalogue, sealed, self.decl, self.to, &map)
             .map_err(|refusal| self.invalid(&refusal))?;
         if after != ids {
@@ -570,21 +554,65 @@ impl Step<'_> {
         Ok(map)
     }
 
-    /// Counts each seal in a place a block can go, in the result and in the new
-    /// blocks it holds. A seal anywhere else, such as in opaque JSON, is lost.
-    fn placed(
+    /// Proves each block given came back once, where a block can go. `returned`
+    /// holds where the step put each [`Child`]. JSON that only looks like a seal
+    /// has no entry there, so it can't stand in for one.
+    fn returned_once(
+        &self,
+        given: &[usize],
+        returned: &BTreeMap<String, usize>,
+        map: &mut Map<String, Value>,
+        sealed: &[Sealed],
+    ) -> Result<(), Refusal> {
+        let mut placed: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut strange = false;
+        let root = Place::Stored(String::new());
+        self.seals(&self.to.fields, map, &root, &mut |mark, pointer| {
+            if returned.get(pointer) == Some(&mark) {
+                *placed.entry(mark).or_default() += 1;
+            } else {
+                strange = true;
+            }
+        });
+        for mark in given {
+            let (did, wrongly) = match placed.remove(mark) {
+                Some(1) => continue,
+                Some(_) => ("repeated", ""),
+                None if returned.values().any(|found| found == mark) => {
+                    ("put", " where no block can go")
+                }
+                None => ("dropped", ""),
+            };
+            let child = &sealed[*mark];
+            let what = format!(
+                "it {did} the {} at \"{}\"{wrongly}",
+                child.name,
+                child.place.pointer()
+            );
+            return Err(self.fault(Code::UpgradeLostBlock, &what));
+        }
+        if strange || !placed.is_empty() {
+            let what = "it returned a block it was not given";
+            return Err(self.fault(Code::UpgradeLostBlock, what));
+        }
+        Ok(())
+    }
+
+    /// Visits everything that looks like a seal where a block can go, in the
+    /// result and in the new blocks it holds.
+    fn seals(
         &self,
         fields: &[Field],
         map: &mut Map<String, Value>,
-        placed: &mut BTreeMap<usize, usize>,
+        place: &Place,
+        found: &mut dyn FnMut(usize, &str),
     ) {
-        let nowhere = Place::Made(String::new());
-        visit_fields(fields, map, &nowhere, &mut |value, _| {
+        visit_fields(fields, map, place, &mut |value, place| {
             if let Some(mark) = Sealed::mark(value) {
-                *placed.entry(mark).or_default() += 1;
+                found(mark, place.pointer());
             } else if let Value::Object(map) = value {
                 if let Some((_, version)) = self.catalogue.block_version(map) {
-                    self.placed(&version.fields, map, placed);
+                    self.seals(&version.fields, map, place, found);
                 }
             }
         });
@@ -725,25 +753,47 @@ impl Step<'_> {
     }
 }
 
-/// Writes a step's result as JSON, noting each seal it returned.
-fn object(fields: Fields, returned: &mut BTreeSet<usize>) -> Map<String, Value> {
+/// Writes a step's result as JSON, noting where it put each block it was given.
+fn object(
+    fields: Fields,
+    pointer: &mut String,
+    returned: &mut BTreeMap<String, usize>,
+) -> Map<String, Value> {
     let members = fields.0.into_iter();
     members
-        .map(|(name, content)| (name, json(content, returned)))
+        .map(|(name, content)| {
+            let value = json_at(&name, content, pointer, returned);
+            (name, value)
+        })
         .collect()
 }
 
-fn json(content: Content, returned: &mut BTreeSet<usize>) -> Value {
-    match content {
+fn json_at(
+    segment: &str,
+    content: Content,
+    pointer: &mut String,
+    returned: &mut BTreeMap<String, usize>,
+) -> Value {
+    let length = pointer.len();
+    pointer.push('/');
+    pointer.push_str(&escape_pointer_segment(segment));
+    let value = match content {
         Content::Flag(flag) => flag.into(),
         Content::Integer(number) => number.into(),
         Content::Text(text) => text.into(),
-        Content::List(items) => items.into_iter().map(|item| json(item, returned)).collect(),
-        Content::Object(fields) => Value::Object(object(fields, returned)),
+        Content::List(items) => {
+            let items = items.into_iter().enumerate();
+            items
+                .map(|(index, item)| json_at(&index.to_string(), item, pointer, returned))
+                .collect()
+        }
+        Content::Object(fields) => Value::Object(object(fields, pointer, returned)),
         Content::Child(child) => {
-            returned.insert(child.mark);
+            returned.insert(pointer.clone(), child.mark);
             Sealed::seal(child.mark)
         }
         Content::Json(value) => value,
-    }
+    };
+    pointer.truncate(length);
+    value
 }

@@ -105,6 +105,22 @@ fn the_last_version() {
     }
 }
 
+/// A type is at most 128 characters with every version it has.
+#[test]
+fn a_name_leaves_room_for_its_versions() {
+    let name = format!("demo.{}", "a".repeat(121));
+    let long = |to| {
+        let block = block(&name).version(to - 1, []).version(to, []);
+        block.upgrade(to - 1, Ok)
+    };
+    assert_eq!(build([long(9)]), Ok(()));
+    assert_eq!(problem([long(10)]), Problem::NameTooLong(10));
+    let document = document(&name).version(10, []);
+    let error = Catalogue::starter().document(document).build();
+    let error = error.expect_err("the document's type is too long");
+    assert_eq!(error.problem, Problem::NameTooLong(10));
+}
+
 #[test]
 fn field_rules() {
     assert_eq!(

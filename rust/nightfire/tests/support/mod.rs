@@ -310,6 +310,9 @@ fn faulty(mut builder: CatalogueBuilder) -> CatalogueBuilder {
         .add(mended())
         .add(moves())
         .add(hides())
+        .add(measure())
+        .add(measures())
+        .add(buries())
         .add(speaks())
         .add(writes())
         .add(nests())
@@ -376,6 +379,52 @@ fn hides() -> BlockType {
         .upgrade(1, |mut block| {
             let body = block.take("body")?;
             block.set("saved", body);
+            Ok(block)
+        })
+}
+
+/// Its step forgets what it held.
+fn measure() -> BlockType {
+    block("demo.measure")
+        .group(FLOW)
+        .version(1, [required("value", opaque(|_| Ok(())))])
+        .version(2, [])
+        .upgrade(1, |mut block| {
+            block.take("value")?;
+            Ok(block)
+        })
+}
+
+/// Makes a block no stored content could hold, which that block's step would hide.
+fn measures() -> BlockType {
+    block("demo.measures")
+        .group(FLOW)
+        .version(1, [])
+        .version(2, [required("body", children(FLOW))])
+        .upgrade(1, |mut block| {
+            let half = Content::Json(serde_json::json!(0.5));
+            let measure = Fields::new().with("value", half);
+            block.set("body", [Content::block("demo.measure@1", measure)]);
+            Ok(block)
+        })
+}
+
+/// Nests too deep, then takes it all away.
+fn buries() -> BlockType {
+    block("demo.buries")
+        .group(FLOW)
+        .version(1, [])
+        .version(2, [required("body", children(FLOW))])
+        .version(3, [])
+        .upgrade(1, |mut block| {
+            let deep = (0..32).fold(Content::from("Deep"), |inner, _| {
+                Content::block("quote@1", Fields::new().with("body", [inner]))
+            });
+            block.set("body", [deep]);
+            Ok(block)
+        })
+        .upgrade(2, |mut block| {
+            block.take("body")?;
             Ok(block)
         })
 }

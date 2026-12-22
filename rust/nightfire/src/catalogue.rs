@@ -33,6 +33,8 @@ pub(crate) struct DocumentDecl {
 pub struct Catalogue {
     pub(crate) blocks: BTreeMap<String, BlockDecl>,
     pub(crate) documents: BTreeMap<String, DocumentDecl>,
+    /// The block types each name in an accept list stands for: itself, or a group.
+    pub(crate) members: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl fmt::Debug for Catalogue {
@@ -101,8 +103,13 @@ impl<'a> Root<'a> {
 
 #[cfg(test)]
 thread_local! {
-    /// How often this thread asked what an accept list takes, to prove its cost.
-    pub(crate) static TAKES_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many names this thread looked at in the catalogue, to prove its cost.
+    pub(crate) static LOOKUPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn looked_up() {
+    #[cfg(test)]
+    LOOKUPS.with(|count| count.set(count.get() + 1));
 }
 
 impl Catalogue {
@@ -192,8 +199,7 @@ impl Catalogue {
 
     /// Whether an accept list takes the block type `name`.
     pub(crate) fn takes(&self, accepts: &BTreeSet<String>, name: &str) -> bool {
-        #[cfg(test)]
-        TAKES_CALLS.with(|calls| calls.set(calls.get() + 1));
+        looked_up();
         accepts.contains(name)
             || self
                 .blocks
@@ -202,12 +208,17 @@ impl Catalogue {
     }
 
     /// The block types an accept list takes, by name.
-    pub(crate) fn accepted<'a>(
-        &'a self,
-        accepts: &'a BTreeSet<String>,
-    ) -> impl Iterator<Item = &'a str> {
-        let names = self.blocks.keys().map(String::as_str);
-        names.filter(|name| self.takes(accepts, name))
+    pub(crate) fn accepted(&self, accepts: &BTreeSet<String>) -> BTreeSet<&str> {
+        let lists = accepts.iter().filter_map(|name| self.members.get(name));
+        let names = lists.flatten().map(String::as_str);
+        names.inspect(|_| looked_up()).collect()
+    }
+
+    /// The first of [`Self::accepted`], without going through the rest.
+    pub(crate) fn first_accepted(&self, accepts: &BTreeSet<String>) -> Option<&str> {
+        let lists = accepts.iter().filter_map(|name| self.members.get(name));
+        let names = lists.filter_map(BTreeSet::first).map(String::as_str);
+        names.inspect(|_| looked_up()).min()
     }
 
     /// The declared version a stored block names, if it can be read here.

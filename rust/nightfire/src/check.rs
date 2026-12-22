@@ -358,7 +358,7 @@ impl<'a> Checker<'a> {
         }
         let narrow = self.narrow;
         let takes = self.choices.entry(accepts).or_insert_with(|| {
-            let names = catalogue.accepted(accepts);
+            let names = catalogue.accepted(accepts).into_iter();
             let names: Vec<_> = names
                 .filter(|name| narrow.is_none_or(|narrow| allowed(narrow, name)))
                 .collect();
@@ -414,10 +414,17 @@ impl<'a> Checker<'a> {
             tidy::versioned(self.catalogue, decl, version, &mut opened);
             opened
         });
-        let mut findings = Findings::default();
         for rule in &version.rules {
+            if self.full() {
+                return;
+            }
+            let mut findings = Findings::default();
             rule(opened.as_ref().unwrap_or(map), &mut findings);
+            self.record(findings);
         }
+    }
+
+    fn record(&mut self, findings: Findings) {
         for cause in findings.refusals {
             self.refused += 1;
             let pointer = format!("{}{}", self.pointer, cause.pointer);
@@ -482,6 +489,9 @@ impl<'a> Checker<'a> {
             }
         }
         for field in fields {
+            if self.full() {
+                return;
+            }
             if let Some(value) = map.get(&field.name) {
                 self.at(&field.name, |this| {
                     scope.parts.push(&field.name);
@@ -646,6 +656,9 @@ impl<'a> Checker<'a> {
 
     fn resolve_references(&mut self) {
         for (pointer, id, target) in std::mem::take(&mut self.references) {
+            if self.full() {
+                return;
+            }
             let (code, detail) = match (self.ids.get(&id), target) {
                 (None, _) => (
                     Code::ReferenceMissing,
@@ -665,6 +678,7 @@ impl<'a> Checker<'a> {
                 }
                 _ => continue,
             };
+            self.refused += 1;
             self.causes.push_with_detail(code, pointer, detail);
         }
     }
@@ -723,6 +737,9 @@ impl<'a> Checker<'a> {
         };
         let mut previous: Option<&[Value]> = None;
         for (index, piece) in pieces.iter().enumerate() {
+            if self.full() {
+                return;
+            }
             let before = self.refused;
             let styles = self.at_index(index, |this| {
                 let styles = this.piece(rule, piece);

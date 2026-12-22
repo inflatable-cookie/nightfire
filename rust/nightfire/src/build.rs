@@ -64,6 +64,8 @@ pub enum Problem {
     LimitRaised(usize),
     /// A version that stands for every larger one.
     VersionTooLarge(u32),
+    /// The name with this version is longer than a type may be.
+    NameTooLong(u32),
     /// No words, or an empty one.
     NoWords,
     /// Two variants use the field for different kinds of thing.
@@ -98,6 +100,11 @@ impl fmt::Display for Problem {
             Self::VersionTooLarge(version) => {
                 write!(f, "version {version} is too large; the last is {}", version - 1)
             }
+            Self::NameTooLong(version) => write!(
+                f,
+                "with \"@{version}\" the name is over {} characters",
+                syntax::MAX_TYPE_LEN
+            ),
             Self::NoWords => f.write_str("the words are missing or empty"),
             Self::VariantsDisagree(field) => {
                 write!(f, "two variants use {field} for different kinds of thing")
@@ -140,6 +147,7 @@ pub(crate) fn catalogue(
     let mut built = Catalogue {
         blocks: BTreeMap::new(),
         documents: BTreeMap::new(),
+        members: BTreeMap::new(),
     };
     let mut groups = BTreeSet::from([FLOW.to_owned(), INLINE.to_owned()]);
     for (block, author) in blocks {
@@ -174,6 +182,12 @@ pub(crate) fn catalogue(
     }
     if let Some(group) = groups.iter().find(|name| built.blocks.contains_key(*name)) {
         return wrong(group, Problem::Repeated(group.clone()));
+    }
+    for (name, block) in &built.blocks {
+        for list in block.groups.iter().chain([name]) {
+            let members = built.members.entry(list.clone()).or_default();
+            members.insert(name.clone());
+        }
     }
     together(&built)?;
     Ok(built)
@@ -221,6 +235,9 @@ fn declaration(draft: Draft, owner: Owner, author: Author) -> Checked<Decl> {
     for (number, fields) in declared {
         if number == syntax::PAST_VERSIONS {
             return wrong(&at, Problem::VersionTooLarge(number));
+        }
+        if format!("{at}@{number}").len() > syntax::MAX_TYPE_LEN {
+            return wrong(&at, Problem::NameTooLong(number));
         }
         let expected = versions
             .last()
@@ -460,8 +477,7 @@ fn accepts<'n>(
     names: impl IntoIterator<Item = &'n String>,
 ) -> Checked {
     for name in names {
-        let only = BTreeSet::from([name.clone()]);
-        if catalogue.accepted(&only).next().is_none() {
+        if !catalogue.members.contains_key(name) {
             return wrong(at, Problem::AcceptsNothing(name.clone()));
         }
     }
@@ -552,6 +568,7 @@ fn finishes(fields: &[Field], catalogue: &Catalogue, done: &BTreeSet<String>) ->
                 children.min == 0
                     || catalogue
                         .accepted(&children.accepts)
+                        .into_iter()
                         .any(|name| done.contains(name))
             }
             Kind::Parts(parts) => parts.min == 0 || finishes(&parts.fields, catalogue, done),

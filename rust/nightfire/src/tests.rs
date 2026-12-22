@@ -10,9 +10,9 @@ use serde_json::{json, Value};
 use crate::{
     block,
     build::{self, Author},
-    catalogue::TAKES_CALLS,
-    children, choice, document, inline, opaque, optional, parts, required, starter, Catalogue,
-    StepError, FLOW,
+    catalogue::LOOKUPS,
+    children, choice, document, inline, opaque, optional, parts, required, starter, variants,
+    Catalogue, Content, Fields, StepError, FLOW,
 };
 
 /// The starter blocks as they would be once `paragraph@2` ships.
@@ -120,44 +120,176 @@ fn opaque_json_is_never_read_as_a_seal() {
     assert_eq!(checked.current(), &current);
 }
 
-/// A refusal costs the same however much more of the content is wrong, and lists
-/// what one place takes once.
+/// A step can't pass off JSON it was given as the block it was given.
 #[test]
-fn refusing_content_does_not_grow_with_160_types() {
-    let types = 160;
-    let mut builder = Catalogue::starter()
-        .document(document("demo.lesson").version(1, [required("body", children(FLOW))]));
-    for number in 0..types {
-        // Finding the one type this takes means looking past most of the others.
-        let body = required("body", children("demo.last").min(0));
-        let nest = block(&format!("demo.nest-{number}")).group(FLOW);
-        builder = builder.add(nest.version(1, [body]));
+fn opaque_json_never_stands_in_for_a_block() {
+    let fields = || {
+        [
+            required("body", children(FLOW)),
+            optional("raw", opaque(|_| Ok(()))),
+        ]
+    };
+    let check = |step: fn(Fields) -> Result<Fields, StepError>| {
+        let outer = block("demo.outer")
+            .group(FLOW)
+            .version(1, fields())
+            .version(2, fields())
+            .upgrade(1, step);
+        let catalogue = Catalogue::starter()
+            .add(outer)
+            .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+            .build()
+            .expect("the declarations fit together");
+        let stored = lesson(json!([
+            { "type": "demo.outer@1", "body": ["keep me"], "raw": { "\u{0}sealed": 0 } }
+        ]));
+        let checked = catalogue.check_bytes(stored.to_string().as_bytes());
+        checked.map(|checked| checked.current().clone())
+    };
+    let upgraded = check(Ok).expect("the step moved nothing");
+    assert_eq!(upgraded["body"][0]["body"], json!(["keep me"]));
+
+    let faulty: [fn(Fields) -> Result<Fields, StepError>; 4] = [
+        // In place of the block.
+        |mut outer| {
+            let raw = outer.take("raw")?;
+            outer.set("body", [raw]);
+            Ok(outer)
+        },
+        // Beside it.
+        |mut outer| {
+            let mut body = outer.take("body")?.into_list()?;
+            body.push(outer.take("raw")?);
+            outer.set("body", body);
+            Ok(outer)
+        },
+        // In a new block, with the real one put where it is lost.
+        |mut outer| {
+            let (body, raw) = (outer.take("body")?, outer.take("raw")?);
+            let quote = Content::block("quote@1", Fields::new().with("body", [raw]));
+            Ok(outer.with("body", [quote]).with("raw", body))
+        },
+        // With the real one in a field whose name reads as the same place.
+        |mut outer| {
+            let mut body = outer.take("body")?.into_list()?;
+            let raw = outer.take("raw")?;
+            let real = body.pop().ok_or_else(|| StepError::new("no body"))?;
+            Ok(outer.with("body", [raw]).with("body/0", real))
+        },
+    ];
+    for (index, step) in faulty.into_iter().enumerate() {
+        let refusal = check(step).expect_err("the block is lost");
+        assert_eq!(
+            refusal.codes_and_pointers(),
+            ["nightfire.upgrade_lost_block /body/0"],
+            "step {index}"
+        );
     }
-    let last = block("demo.last").version(1, []);
-    // Named to sort after the rest, as a scan would meet it.
-    let zed = block("demo.zed").group(FLOW);
-    let catalogue = builder
-        .add(last)
-        .add(zed.version(1, [required("body", children("demo.zed-only").min(0))]))
-        .add(block("demo.zed-only").version(1, []))
-        .build()
-        .expect("the declarations fit together");
-    let lookups = |wrong: &Value, count: usize| {
-        let quote = json!({ "type": "quote@1", "body": vec![wrong; count / 16] });
+}
+
+/// A block costs the same to refuse however many types there are and however
+/// much more is wrong.
+#[test]
+fn refusing_content_does_not_grow_with_the_catalogue() {
+    let catalogue = |unrelated: usize| {
+        let only = |name: &str| required("body", children(name).min(0));
+        let mut builder = Catalogue::starter()
+            .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+            // Named to sort after the rest, where a scan would meet it last.
+            .add(
+                block("demo.zed")
+                    .group(FLOW)
+                    .version(1, [only("demo.zed-only")]),
+            )
+            .add(block("demo.zed-only").version(1, []));
+        for number in 0..unrelated {
+            let nest = block(&format!("demo.nest-{number}")).group(FLOW);
+            builder = builder.add(nest.version(1, [only("demo.zed-only")]));
+        }
+        builder.build().expect("the declarations fit together")
+    };
+    let (small, large) = (catalogue(0), catalogue(160));
+    let lookups = |catalogue: &Catalogue, wrong: &Value, count: usize| {
+        let quote = json!({ "type": "quote@1", "body": vec![wrong; count] });
         let stored = lesson(json!(vec![quote; 16])).to_string();
-        TAKES_CALLS.with(|calls| calls.set(0));
+        LOOKUPS.with(|count| count.set(0));
         let refusal = catalogue.check_bytes(stored.as_bytes());
         let refusal = refusal.expect_err("every block is wrong");
         assert_eq!((refusal.causes.len(), refusal.truncated), (64, true));
-        TAKES_CALLS.with(std::cell::Cell::get)
+        LOOKUPS.with(std::cell::Cell::get)
     };
     let misplaced = json!({ "type": "demo.zed@1", "body": [{ "type": "rule@1" }] });
     let misshapen = json!({ "type": "demo.zed@1", "body": "A" });
-    for wrong in [&misplaced, &misshapen] {
-        assert_eq!(lookups(wrong, 1_600), lookups(wrong, 16_000), "{wrong}");
+    let absent = json!({ "type": "demo.zed@1" });
+    for wrong in [&misplaced, &misshapen, &absent] {
+        let few = lookups(&small, wrong, 100);
+        assert_eq!(few, lookups(&small, wrong, 1_000), "{wrong}");
+        assert_eq!(few, lookups(&large, wrong, 100), "{wrong}");
+        assert_eq!(few, lookups(&large, wrong, 1_000), "{wrong}");
     }
-    let found = lookups(&misplaced, 16_000);
-    assert!(found < 3 * types, "{found} lookups");
+}
+
+/// Nothing is looked at once a refusal is full, in any later field or rule.
+#[test]
+fn a_full_refusal_stops_checking() {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let watched = || {
+        let runs = Arc::clone(&runs);
+        opaque(move |_| {
+            runs.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        })
+    };
+    let ruled = Arc::clone(&runs);
+    let many = block("demo.many")
+        .group(FLOW)
+        .version(1, [])
+        .rule(1, |_, findings| {
+            for _ in 0..65 {
+                findings.refuse("demo.wrong", "", "It always is.");
+            }
+        })
+        .rule(1, move |_, _| {
+            ruled.fetch_add(1, Ordering::Relaxed);
+        });
+    let outer = block("demo.outer").group(FLOW).version(
+        1,
+        [
+            required("body", children(FLOW)),
+            required(
+                "later",
+                variants([("raw", vec![required("raw", watched())])]),
+            ),
+            required("parts", parts([required("raw", watched())])),
+            required("line", inline().accepts(["demo.raw"])),
+        ],
+    );
+    let catalogue = Catalogue::starter()
+        .add(many)
+        .add(outer)
+        .add(block("demo.raw").version(1, [required("raw", watched())]))
+        .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+        .build()
+        .expect("the declarations fit together");
+    let outer = |body: Value| {
+        lesson(json!([{
+            "type": "demo.outer@1",
+            "body": body,
+            "later": { "kind": "raw", "raw": 1 },
+            "parts": [{ "raw": 1 }],
+            "line": [{ "type": "demo.raw@1", "raw": 1 }]
+        }]))
+    };
+    let check = |content: Value| {
+        runs.store(0, Ordering::Relaxed);
+        let result = catalogue.check_bytes(content.to_string().as_bytes());
+        (result.is_ok(), runs.load(Ordering::Relaxed))
+    };
+    assert_eq!(check(outer(json!(["A"]))), (true, 3));
+    let wrong = |count| outer(json!(vec![json!({ "type": "heading@1" }); count]));
+    assert_eq!(check(wrong(64)), (false, 3));
+    assert_eq!(check(wrong(65)), (false, 0));
+    assert_eq!(check(outer(json!([{ "type": "demo.many@1" }]))), (false, 0));
 }
 
 /// Each block's own step fails, and the refusal still stops at its last cause.

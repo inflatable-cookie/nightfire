@@ -35,8 +35,9 @@ is a block. Nothing else in the format uses `type`.
 
 **Name.** Lower-case segments of `a-z`, `0-9`, `_` and `-`, joined by dots, each
 starting with a letter. The version is a whole number from 1 with no leading
-zero. The whole string is at most 128 characters. Names without a dot belong to
-Nightfire. A product must use a prefix: `acow.tip`, `praxis.pick`.
+zero. The whole string is at most 128 characters, so a name
+has to leave room for its versions. Names without a dot belong to Nightfire. A
+product must use a prefix: `acow.tip`, `praxis.pick`.
 
 **Child field.** A named array of blocks. Its declaration says which blocks it
 accepts and how many. It is always an array, even for one block. Nightfire never
@@ -222,9 +223,9 @@ Reading runs in this order:
    bad child.
 2. **Upgrade from the top down.** A block moves one version at a time. After each
    step the result is checked against that version's declaration. Any child block
-   the step made is checked like a stored one. A step may write an older version
-   of a child, which is upgraded when its turn comes, so old steps never need
-   editing.
+   the step made is checked like a stored one, strict JSON rules included, before
+   another step can change it. A step may write an older version of a child, which
+   is upgraded when its turn comes, so old steps never need editing.
 3. **Check the finished document** again: references, limits, the document's
    allowed blocks and product rules. These pointers are into the upgraded content,
    and the message says so.

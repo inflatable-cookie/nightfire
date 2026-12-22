@@ -581,6 +581,22 @@
     ]
   },
   {
+    "name": "a step makes a block with a decimal that a later step removes",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.measures@1"}]},
+    "causes": [
+      {"code": "nightfire.upgrade_invalid", "pointer": "/body/0", "detail": "demo.measures can't move from @1 to @2: its result is wrong at \"/body/0/value\": Numbers are whole, without a point or exponent, and at most 9007199254740991 either side of 0. Write decimals as a string, such as \"0.5\". The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a step nests too deep and a later step removes it",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.buries@1"}]},
+    "causes": [
+      {"code": "nightfire.upgrade_invalid", "pointer": "/body/0", "detail": "demo.buries can't move from @1 to @2: its result is wrong at \"/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0/body/0\": Blocks nest at most 32 deep here. Move this block out. The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
     "name": "too few pieces in a string",
     "as": "demo.pair",
     "content": "one",
