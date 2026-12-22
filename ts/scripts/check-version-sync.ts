@@ -31,27 +31,41 @@ for (const name of ["nightfire", "nightfire-json"]) {
   }
 }
 
-const tsFixtureTest = await Bun.file("ts/tests/wire/conformance.test.ts").text();
-const rustFixtureTest = await Bun.file("rust/nightfire/tests/wire_conformance.rs").text();
-const sources: Array<[string, string]> = [
-  ["TypeScript", tsFixtureTest],
-  ["Rust", rustFixtureTest]
+// `cargo package` needs a version beside the path, and it must be this one.
+const jsonDependency = workspace.match(/^nightfire-json = \{.*version = "=([^"]+)".*\}$/m)?.[1];
+if (jsonDependency !== cargoVersion) {
+  throw new Error(
+    `Cargo.toml must pin nightfire-json to =${cargoVersion}, found ${String(jsonDependency)}`
+  );
+}
+
+// TypeScript stays on the 0.x fixtures until its own 1.0 stages replace them.
+const v2Fixtures = [...new Bun.Glob("*.json").scanSync("fixtures/wire/v2")].map(
+  (name) => `fixtures/wire/v2/${name}`
+);
+const consumers: Array<[string, Array<string>]> = [
+  ["ts/tests/wire/conformance.test.ts", ["fixtures/wire/v1/nightfire-values.json"]],
+  ["rust/nightfire/tests/wire_conformance.rs", v2Fixtures]
 ];
-for (const [language, source] of sources) {
-  if (!source.includes("fixtures/wire/v1/nightfire-values.json")) {
-    throw new Error(`${language} does not consume the shared root wire fixture`);
+for (const [test, fixtures] of consumers) {
+  const source = await Bun.file(test).text();
+  for (const fixture of fixtures) {
+    if (!source.includes(fixture)) {
+      throw new Error(`${test} does not consume the shared root fixture ${fixture}`);
+    }
   }
 }
 
-const rootFixture = "fixtures/wire/v1/nightfire-values.json";
-const cargoFixture = "rust/nightfire/fixtures/wire/v1/nightfire-values.json";
-if (!(await lstat(cargoFixture)).isSymbolicLink()) {
-  throw new Error("Cargo fixture must be a tracked alias, not a second authored copy");
-}
-if ((await realpath(cargoFixture)) !== (await realpath(rootFixture))) {
-  throw new Error("Cargo fixture alias does not resolve to the shared root fixture");
+for (const fixture of v2Fixtures) {
+  const cargoFixture = `rust/nightfire/${fixture}`;
+  if (!(await lstat(cargoFixture)).isSymbolicLink()) {
+    throw new Error(`${cargoFixture} must be a tracked alias, not a second authored copy`);
+  }
+  if ((await realpath(cargoFixture)) !== (await realpath(fixture))) {
+    throw new Error(`${cargoFixture} does not resolve to the shared root fixture`);
+  }
 }
 
 console.log(
-  `version sync passed: npm and Cargo ${cargoVersion}; both languages and Cargo packaging consume root wire v1`
+  `version sync passed: npm and Cargo ${cargoVersion}; TypeScript consumes root wire v1, Rust and Cargo packaging root wire v2`
 );

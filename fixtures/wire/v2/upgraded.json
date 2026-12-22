@@ -1,0 +1,57 @@
+[
+  {
+    "name": "a step deep inside other blocks",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.steps@1", "steps": [{"title": "Compare", "body": [{"type": "demo.columns@1", "id": "c1", "stem": ["Lorem ipsum."], "columns": [{"id": "left", "title": "Left", "body": [{"type": "demo.tip@1", "text": "Nested three deep"}]}, {"id": "right", "title": "Right", "body": ["Plain"]}]}]}]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.steps@1", "steps": [{"body": [{"type": "demo.columns@1", "id": "c1", "columns": [{"id": "left", "body": [{"type": "demo.tip@2", "body": ["Nested three deep"], "tone": "note"}], "title": "Left"}, {"id": "right", "body": ["Plain"], "title": "Right"}], "stem": ["Lorem ipsum."]}], "title": "Compare"}]}]},
+    "digest": "sha256:c2badba52a46efd068925026f7a9e53e6f52768e0d45b46dfa065e078cd8aa2f"
+  },
+  {
+    "name": "a step in a short item's neighbour keeps the short form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "items": ["Plain", {"body": [{"type": "demo.tip@1", "text": "Tip"}]}]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "items": ["Plain", {"body": [{"type": "demo.tip@2", "body": ["Tip"], "tone": "note"}]}]}]},
+    "digest": "sha256:7e8fc0b688611a740c45d9508228cfe177d0f0815088e638647ce57f109fb7c1"
+  },
+  {
+    "name": "a document's own step runs outermost",
+    "as": "document",
+    "content": {"schema": "demo.question@1", "id": "q-1", "sections": [{"id": "part-1", "body": ["Why?", {"type": "demo.tip@1", "text": "Think"}]}]},
+    "current": {"schema": "demo.question@2", "id": "q-1", "marks": 0, "parts": [{"id": "part-1", "body": ["Why?", {"type": "demo.tip@2", "body": ["Think"], "tone": "note"}]}]},
+    "digest": "sha256:2d5efc1590183a67f10df0f5a8ddeef6f3808be26a571dcc736a4e27f434c358"
+  },
+  {
+    "name": "a step wraps its children in a new block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.wraps@1", "id": "w", "body": ["Plain", {"type": "demo.tip@1", "text": "Tip"}, {"type": "quote@1", "id": "q", "body": ["Kept"]}]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.wraps@2", "id": "w", "body": [{"type": "quote@1", "body": ["Plain", {"type": "demo.tip@2", "body": ["Tip"], "tone": "note"}, {"type": "quote@1", "id": "q", "body": ["Kept"]}]}]}]},
+    "digest": "sha256:3fb06d0ec57282fcee554ab5e1c24fb47869968e40e876387c433ebb836ace05"
+  },
+  {
+    "name": "a block wrapped by two steps",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.nests@1", "body": ["Plain", {"type": "demo.tip@1", "text": "Tip"}]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.nests@3", "body": [{"type": "demo.wraps@2", "body": [{"type": "quote@1", "body": [{"type": "demo.wraps@2", "body": [{"type": "quote@1", "body": ["Plain", {"type": "demo.tip@2", "body": ["Tip"], "tone": "note"}]}]}]}]}]}]},
+    "digest": "sha256:5b3065b90713195e0bd1fe06aa45431d65c5fd38fb018ae9be40bd367d913856"
+  },
+  {
+    "name": "a step writes an older child, upgraded in its turn",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.older@1", "body": ["Plain"]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.older@2", "body": ["Plain", {"type": "demo.tip@2", "body": ["Made at version 1"], "tone": "note"}]}]},
+    "digest": "sha256:a2270f2c5d290ef000e12ca4cde79f75637b6fddfbc7ea96d1523839f68be18d"
+  },
+  {
+    "name": "two steps move blocks from parts and a sentence",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.moves@1", "rows": [{"body": ["Short from now on"]}, {"body": ["Long"], "note": "n"}, {"note": "No body"}], "line": ["Fill ", {"type": "demo.enter@1", "id": "gap", "input": {"kind": "text"}}, "."]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.moves@3", "end": ["Fill ", {"type": "demo.enter@1", "id": "gap", "input": {"kind": "text"}}, "."], "items": ["Short from now on", {"body": ["Long"], "note": "n"}, {"note": "No body"}]}]},
+    "digest": "sha256:0f9756d2a88cae50c786a4fea1433a3f3c321b937a329d6944b697eaa525cf9b"
+  },
+  {
+    "name": "a field on its own",
+    "as": "demo.answer",
+    "content": ["Plain"],
+    "digest": "sha256:d32dd450136d73bbf72ad90fb3ec61cbbd5f8c09245053bb0fcc59a3b17fda8c"
+  }
+]

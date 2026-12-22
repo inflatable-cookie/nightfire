@@ -1,6 +1,7 @@
 # Architecture
 
-This describes the repository through stage 1a. The approved 1.0 design is in
+This describes the repository through stage 1b: Rust reads format 1.0 and
+TypeScript still reads 0.x. The approved 1.0 design is in
 [content format](domain/content-format.md) and
 [format interfaces](contracts/format-interfaces.md); each build stage updates
 this file.
@@ -27,7 +28,7 @@ release version and tag.
 
 | Surface | Owner | Nightfire relationship |
 | --- | --- | --- |
-| Generic Rust protocol, strategies, registries, validation, IDs, locators | Nightfire | Owns crate `nightfire` and its release proof |
+| Rust declarations, checking, upgrades, tidying and walking of content format 1.0 | Nightfire | Owns crate `nightfire` and its release proof |
 | Strict JSON admission, canonical bytes, digests and generic refusals | Nightfire | Owns crate `nightfire-json` and its vector and package proof |
 | Generic TypeScript value, validation, registries, rendering, editing | Nightfire | Owns the npm package and its release proof |
 | Generic UI primitives | Poodle | Editors only; never in a renderer graph (Tom, 2026-09-27) |
@@ -49,10 +50,11 @@ consumer mirrors carry the result. Underlay still hosts a copy of the historical
 
 ## Rust tranche
 
-`nightfire` owns the durable value and block types, strategies, registries,
-structural validation, version coercion, stable block IDs, and media
-locators. `nightfire-json` is a separate workspace crate. Stage 1b connects
-it to the block format. Both are independent of application frameworks.
+`nightfire` owns content format 1.0. Products declare blocks and documents in a
+`Catalogue`, a value rather than a global. Everything else follows those
+declarations: one checker, one canonical form, one upgrade pass and one walker.
+`nightfire-json` admits the bytes and makes the canonical form, digest and
+refusals. Both are independent of application frameworks.
 
 ## TypeScript/Svelte tranche
 
@@ -68,10 +70,11 @@ sanitized with it, and never an editor, wire or block-schema change.
 
 ## Shared data flow
 
-A consumer supplies a `NightfireValue` and its own product registrations. Both
-languages validate the same envelope and registered block versions. Save
-preparation assigns missing stable IDs and rejects unsupported structures.
-TypeScript rendering resolves registered renderers and sanitizes untrusted
+In Rust, a consumer passes stored bytes to its catalogue and gets checked content
+or a refusal. In TypeScript, a consumer still supplies a `NightfireValue` and its
+own registrations; save preparation assigns missing stable IDs and rejects
+unsupported structures. The two read different formats until stage 2. TypeScript
+rendering resolves registered renderers and sanitizes untrusted
 markup before HTML insertion.
 
 Nightfire does not persist content, define a product schema, traverse
@@ -81,10 +84,9 @@ responses. Those decisions stay with consumers.
 ## Invariants
 
 - One immutable tag versions both language tranches.
-- Rust and TypeScript consume the same root wire fixtures.
+- Rust and TypeScript consume root wire fixtures: Rust v2, and TypeScript v1 until
+  its 1.0 stages replace it.
 - Unknown block types, versions, and legacy envelopes fail closed.
-- Rust public behavior matches the extracted generic Underlay crate until an
-  explicit contract changes it.
 - TypeScript `core` and `validation` have no framework runtime edge.
 - Registry imports from Svelte are type-only.
 - Renderer graphs contain no editor modules or registration effects.

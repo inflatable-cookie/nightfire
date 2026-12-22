@@ -1,0 +1,712 @@
+//! Brings checked content up to its current versions, in memory.
+//!
+//! A step never sees the blocks inside the one it upgrades. It gets each as a
+//! sealed [`Child`], and must return every one exactly once.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fmt,
+};
+
+use nightfire_json::refusal::Causes;
+use serde_json::{Map, Value};
+
+use crate::{
+    admit,
+    catalogue::{Catalogue, Root},
+    check::Checker,
+    code::{Cause, Code, Refusal},
+    declare::{Decl, Field, Kind, Parts, Version},
+    limits, tidy,
+};
+
+/// A block a step may move but not open, change or copy.
+#[derive(Debug)]
+pub struct Child {
+    mark: usize,
+}
+
+/// One value inside the block a step is upgrading.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum Content {
+    /// `true` or `false`.
+    Flag(bool),
+    /// A whole number.
+    Integer(i64),
+    /// A string.
+    Text(String),
+    /// An array.
+    List(Vec<Content>),
+    /// A part, variant, piece of text, or new block.
+    Object(Fields),
+    /// A sealed block.
+    Child(Child),
+    /// The value of an [`opaque`](crate::opaque) field.
+    Json(Value),
+}
+
+/// The fields of a block, part or variant, by name.
+#[derive(Debug, Default)]
+pub struct Fields(BTreeMap<String, Content>);
+
+/// Why a step stopped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepError(String);
+
+impl StepError {
+    /// Stops the step. The document is refused with this message.
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+impl fmt::Display for StepError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for StepError {}
+
+impl Fields {
+    /// No fields.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a field, for building a part or block in one expression.
+    #[must_use]
+    pub fn with(mut self, name: &str, value: impl Into<Content>) -> Self {
+        self.set(name, value);
+        self
+    }
+
+    /// Writes a field, replacing what it held.
+    pub fn set(&mut self, name: &str, value: impl Into<Content>) {
+        self.0.insert(name.to_owned(), value.into());
+    }
+
+    /// Takes a field that must be there.
+    ///
+    /// # Errors
+    ///
+    /// Stops the step when the field is absent.
+    pub fn take(&mut self, name: &str) -> Result<Content, StepError> {
+        self.take_optional(name)
+            .ok_or_else(|| StepError(format!("there is no \"{name}\" to take")))
+    }
+
+    /// Takes a field that may be left out.
+    pub fn take_optional(&mut self, name: &str) -> Option<Content> {
+        self.0.remove(name)
+    }
+
+    /// Looks at a field.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&Content> {
+        self.0.get(name)
+    }
+}
+
+impl Content {
+    /// A new block, such as `Content::block("paragraph@1", fields)`. It may name
+    /// an older version, which is upgraded in its turn.
+    #[must_use]
+    pub fn block(block_type: &str, fields: Fields) -> Self {
+        Self::Object(fields.with("type", block_type))
+    }
+
+    /// The items of an array.
+    ///
+    /// # Errors
+    ///
+    /// Stops the step when this is not an array.
+    pub fn into_list(self) -> Result<Vec<Self>, StepError> {
+        match self {
+            Self::List(items) => Ok(items),
+            _ => Err(StepError::new("this is not a list")),
+        }
+    }
+
+    /// The fields of a part, variant or piece of text.
+    ///
+    /// # Errors
+    ///
+    /// Stops the step when this is not an object. A sealed block can't be opened.
+    pub fn into_fields(self) -> Result<Fields, StepError> {
+        match self {
+            Self::Object(fields) => Ok(fields),
+            _ => Err(StepError::new("this is not an object")),
+        }
+    }
+
+    /// The string, if this is one.
+    #[must_use]
+    pub fn as_text(&self) -> Option<&str> {
+        match self {
+            Self::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+}
+
+macro_rules! content_from {
+    ($($from:ty => $variant:ident,)*) => {
+        $(impl From<$from> for Content {
+            fn from(value: $from) -> Self {
+                Self::$variant(value.into())
+            }
+        })*
+    };
+}
+content_from! {
+    bool => Flag,
+    i32 => Integer,
+    i64 => Integer,
+    &str => Text,
+    String => Text,
+    Fields => Object,
+}
+
+impl<T: Into<Self>> From<Vec<T>> for Content {
+    fn from(items: Vec<T>) -> Self {
+        Self::List(items.into_iter().map(Into::into).collect())
+    }
+}
+
+impl<T: Into<Self>, const N: usize> From<[T; N]> for Content {
+    fn from(items: [T; N]) -> Self {
+        Self::List(items.into_iter().map(Into::into).collect())
+    }
+}
+
+/// A block kept aside while a step runs.
+pub(crate) struct Sealed {
+    pub(crate) name: String,
+    value: Value,
+    place: Place,
+}
+
+/// Stands for a sealed block inside a step's result. No declaration has a field
+/// with this name, so a stored block can't be mistaken for one.
+const SEAL: &str = "\u{0}sealed";
+
+impl Sealed {
+    fn seal(mark: usize) -> Value {
+        Value::Object(Map::from_iter([(SEAL.to_owned(), mark.into())]))
+    }
+
+    fn mark(value: &Value) -> Option<usize> {
+        value.get(SEAL)?.as_u64()?.try_into().ok()
+    }
+
+    pub(crate) fn find<'s>(sealed: &'s [Self], value: &Value) -> Option<&'s Self> {
+        if sealed.is_empty() {
+            return None;
+        }
+        sealed.get(Self::mark(value)?)
+    }
+
+    /// A copy of a block of `version` with every seal replaced by its block. It
+    /// looks only where a block can be, because opaque JSON may hold anything.
+    pub(crate) fn open(
+        catalogue: &Catalogue,
+        sealed: &[Self],
+        version: &Version,
+        map: &Map<String, Value>,
+    ) -> Map<String, Value> {
+        let mut opened = map.clone();
+        let nowhere = Place::Made(String::new());
+        visit_fields(&version.fields, &mut opened, &nowhere, &mut |value, _| {
+            if let Some(found) = Self::find(sealed, value) {
+                *value = found.value.clone();
+            }
+            // A block made by an earlier step can itself hold seals.
+            if let Value::Object(map) = value {
+                if let Some((_, version)) = catalogue.block_version(map) {
+                    *map = Self::open(catalogue, sealed, version, map);
+                }
+            }
+        });
+        opened
+    }
+}
+
+/// Where a value was stored, or the stored block whose step made it.
+#[derive(Clone)]
+enum Place {
+    Stored(String),
+    Made(String),
+}
+
+impl Place {
+    fn child(&self, segment: impl fmt::Display) -> Self {
+        match self {
+            // Declared names and indexes need no escaping.
+            Self::Stored(pointer) => Self::Stored(format!("{pointer}/{segment}")),
+            Self::Made(_) => self.clone(),
+        }
+    }
+
+    fn pointer(&self) -> &str {
+        let (Self::Stored(pointer) | Self::Made(pointer)) = self;
+        pointer
+    }
+}
+
+/// Upgrades stored content that has passed every check, and checks the result.
+pub(crate) fn upgrade(
+    catalogue: &Catalogue,
+    root: Root<'_>,
+    stored: &Value,
+) -> Result<Value, Refusal> {
+    let mut upgrader = Upgrader {
+        catalogue,
+        causes: Causes::new(),
+        blocks: 0,
+        halted: false,
+        sealed: Vec::new(),
+    };
+    let place = Place::Stored(String::new());
+    let mut current = stored.clone();
+    match root {
+        Root::Document(document) => {
+            if let Value::Object(map) = current {
+                current = Value::Object(upgrader.owner(&document.decl, map, &place, 0));
+            }
+        }
+        Root::Field(kind, _) => upgrader.enter(kind, &mut current, &place, 0),
+    }
+    if let Some(refusal) = upgrader.causes.finish() {
+        return Err(refusal);
+    }
+    // A part that held an old paragraph may have a short form now, or lost one.
+    match root {
+        Root::Document(_) => tidy::document(catalogue, &mut current),
+        Root::Field(kind, _) => tidy::field(catalogue, kind, &mut current),
+    }
+    finished(catalogue, root, &current).map_err(after_upgrading)?;
+    Ok(current)
+}
+
+fn finished(catalogue: &Catalogue, root: Root<'_>, current: &Value) -> Result<(), Refusal> {
+    admit::recheck(current)?;
+    let bytes = nightfire_json::canonical::canonical_bytes(current).map_err(Refusal::from)?;
+    if bytes.len() > limits::DOCUMENT_BYTES {
+        let detail = "A document is at most 8 MiB. Split it into smaller ones.";
+        return Err(Refusal::with_detail(Code::LimitExceeded, "", detail));
+    }
+    Checker::new(catalogue, Some(root.narrow()))
+        .root(root, current)
+        .map(drop)
+}
+
+/// These pointers are into the upgraded content, so each message says so.
+fn after_upgrading(mut refusal: Refusal) -> Refusal {
+    for cause in &mut refusal.causes {
+        let detail = cause.detail.take().unwrap_or_default();
+        cause.detail = Some(format!("In the upgraded content: {detail}"));
+    }
+    refusal
+}
+
+struct Upgrader<'a> {
+    catalogue: &'a Catalogue,
+    causes: Causes<Code>,
+    blocks: usize,
+    halted: bool,
+    /// Every block sealed so far. A step can put one inside a block it makes, so
+    /// its seal outlives that step, and marks are never reused.
+    sealed: Vec<Sealed>,
+}
+
+impl<'a> Upgrader<'a> {
+    /// Opens a block's seal, if it has one, and upgrades the block.
+    fn block(&mut self, value: &mut Value, place: &Place, depth: usize) {
+        let mark = Sealed::mark(value);
+        if let Some(found) = mark.and_then(|mark| self.sealed.get_mut(mark)) {
+            *value = found.value.take();
+            let place = found.place.clone();
+            self.opened(value, &place, depth);
+        } else {
+            self.opened(value, place, depth);
+        }
+    }
+
+    fn opened(&mut self, value: &mut Value, place: &Place, depth: usize) {
+        // Steps can make blocks that make blocks, so the first limit met ends it.
+        if self.halted {
+            return;
+        }
+        self.blocks += 1;
+        let over = if depth == limits::BLOCK_DEPTH {
+            Some((Code::DepthExceeded, "nests more than 32 blocks deep"))
+        } else if self.blocks > limits::BLOCKS {
+            Some((Code::LimitExceeded, "holds more than 20,000 blocks"))
+        } else {
+            None
+        };
+        if let Some((code, limit)) = over {
+            self.halted = true;
+            let detail = format!("Once upgraded, this content {limit}. Split it.");
+            self.causes.push_with_detail(code, place.pointer(), detail);
+            return;
+        }
+        if let Value::String(words) = value {
+            let paragraph = self.catalogue.blocks.get("paragraph");
+            if paragraph.is_none_or(|block| block.decl.current() == 1) {
+                return;
+            }
+            *value = Value::Object(Map::from_iter([
+                ("type".to_owned(), "paragraph@1".into()),
+                ("text".to_owned(), std::mem::take(words).into()),
+            ]));
+        }
+        let Value::Object(map) = value else { return };
+        if let Some((decl, _)) = self.catalogue.block_version(map) {
+            *map = self.owner(decl, std::mem::take(map), place, depth + 1);
+        }
+    }
+
+    /// Moves one block or document through its steps, then enters it. `depth`
+    /// is the depth of the blocks directly inside it.
+    fn owner(
+        &mut self,
+        decl: &'a Decl,
+        mut map: Map<String, Value>,
+        place: &Place,
+        depth: usize,
+    ) -> Map<String, Value> {
+        let key = decl.owner.key();
+        let number = map.get(key).and_then(Value::as_str);
+        let Some(mut version) = number
+            .and_then(crate::syntax::parse_type)
+            .and_then(|(_, number)| decl.version(number))
+        else {
+            return map;
+        };
+        let mut place = place.clone();
+        while let Some(next) = decl.version(version.number + 1) {
+            let step = Step {
+                catalogue: self.catalogue,
+                decl,
+                from: version,
+                to: next,
+            };
+            match step.run(map, &mut self.sealed, &place) {
+                Ok(upgraded) => map = upgraded,
+                Err(refusal) => {
+                    for cause in refusal.causes {
+                        let pointer = place.pointer().to_owned();
+                        self.causes.push_cause(Cause { pointer, ..cause });
+                    }
+                    return Map::new();
+                }
+            }
+            place = Place::Made(place.pointer().to_owned());
+            version = next;
+        }
+        visit_fields(&version.fields, &mut map, &place, &mut |value, place| {
+            self.block(value, place, depth);
+        });
+        map
+    }
+
+    fn enter(&mut self, kind: &Kind, value: &mut Value, place: &Place, depth: usize) {
+        visit_blocks(kind, value, place, &mut |value, place| {
+            self.block(value, place, depth);
+        });
+    }
+}
+
+/// Visits every block a field holds directly, in its parts, variants and text.
+fn visit_blocks(
+    kind: &Kind,
+    value: &mut Value,
+    place: &Place,
+    visit: &mut dyn FnMut(&mut Value, &Place),
+) {
+    match (kind, value) {
+        (Kind::Children(_), Value::Array(blocks)) => {
+            for (index, block) in blocks.iter_mut().enumerate() {
+                visit(block, &place.child(index));
+            }
+        }
+        (Kind::Inline(_), Value::Array(pieces)) => {
+            for (index, piece) in pieces.iter_mut().enumerate() {
+                if piece.get("type").is_some() || Sealed::mark(piece).is_some() {
+                    visit(piece, &place.child(index));
+                }
+            }
+        }
+        (Kind::Parts(rule), Value::Array(parts)) => {
+            for (index, part) in parts.iter_mut().enumerate() {
+                let place = place.child(index);
+                if let (Value::String(_), Some(short)) = (&*part, &rule.short) {
+                    // The string is a paragraph. Only another block spells the part out.
+                    visit(part, &place);
+                    if !part.is_string() {
+                        let block = Value::Array(vec![part.take()]);
+                        *part = Value::Object(Map::from_iter([(short.clone(), block)]));
+                    }
+                } else if let Value::Object(map) = part {
+                    visit_fields(&rule.fields, map, &place, visit);
+                }
+            }
+        }
+        (Kind::Variants(variants), Value::Object(map)) => {
+            let chosen = variants.iter().find(|(kind, _)| {
+                map.get("kind")
+                    .is_some_and(|written| written == kind.as_str())
+            });
+            if let Some((_, fields)) = chosen {
+                visit_fields(fields, map, place, visit);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn visit_fields(
+    fields: &[Field],
+    map: &mut Map<String, Value>,
+    place: &Place,
+    visit: &mut dyn FnMut(&mut Value, &Place),
+) {
+    for field in fields {
+        if let Some(value) = map.get_mut(&field.name) {
+            visit_blocks(&field.kind, value, &place.child(&field.name), visit);
+        }
+    }
+}
+
+/// One version step of one block or document.
+struct Step<'a> {
+    catalogue: &'a Catalogue,
+    decl: &'a Decl,
+    from: &'a Version,
+    to: &'a Version,
+}
+
+impl Step<'_> {
+    fn run(
+        &self,
+        mut map: Map<String, Value>,
+        sealed: &mut Vec<Sealed>,
+        place: &Place,
+    ) -> Result<Map<String, Value>, Refusal> {
+        let key = self.decl.owner.key();
+        map.remove(key);
+        let given = self.seal(&mut map, sealed, place);
+        let ids = Self::ids(&self.from.fields, &map);
+        let own_id = map.get("id").cloned();
+
+        let Some(step) = &self.from.upgrade else {
+            return Err(self.fault(Code::UpgradeFailed, "it has no step"));
+        };
+        let result = step(self.contents(&self.from.fields, map))
+            .map_err(|error| self.fault(Code::UpgradeFailed, &format!("it stopped: {error}")))?;
+
+        let mut returned = BTreeMap::new();
+        let mut map = object(result, &mut returned);
+        for mark in given {
+            let times = returned.remove(&mark).unwrap_or(0);
+            if times != 1 {
+                let child = &sealed[mark];
+                let did = if times == 0 { "dropped" } else { "repeated" };
+                let what = format!(
+                    "it {did} the {} at \"{}\"",
+                    child.name,
+                    child.place.pointer()
+                );
+                return Err(self.fault(Code::UpgradeLostBlock, &what));
+            }
+        }
+        if !returned.is_empty() {
+            let what = "it returned a block it was not given";
+            return Err(self.fault(Code::UpgradeLostBlock, what));
+        }
+        if map.contains_key(key) {
+            let what = format!("it wrote \"{key}\", which Nightfire writes");
+            return Err(self.fault(Code::UpgradeInvalid, &what));
+        }
+        if map.get("id") != own_id.as_ref() {
+            return Err(self.fault(Code::UpgradeChangedIds, "it changed the block's own ID"));
+        }
+        let version = format!("{}@{}", self.decl.name, self.to.number);
+        map.insert(key.to_owned(), version.into());
+
+        // A step can't tell whether a sealed child is a plain string, so it can't
+        // choose between two forms. That is not a fault.
+        tidy::versioned(self.catalogue, self.decl, self.to, &mut map);
+        let after = Checker::step(self.catalogue, sealed, self.decl, self.to, &map)
+            .map_err(|refusal| self.invalid(&refusal))?;
+        if after != ids {
+            let what = after.symmetric_difference(&ids).next();
+            let what = what.map_or("", String::as_str);
+            let what = format!("it added or removed the ID \"{what}\"");
+            return Err(self.fault(Code::UpgradeChangedIds, &what));
+        }
+        Ok(map)
+    }
+
+    fn fault(&self, code: Code, what: &str) -> Refusal {
+        let detail = format!(
+            "{} can't move from @{} to @{}: {what}. The fault is in that {}'s upgrade, not in \
+             this content.",
+            self.decl.name,
+            self.from.number,
+            self.to.number,
+            self.decl.owner.noun()
+        );
+        Refusal::with_detail(code, "", detail)
+    }
+
+    fn invalid(&self, refusal: &Refusal) -> Refusal {
+        let duplicate = |cause: &&Cause| cause.code == Code::IdDuplicate;
+        if let Some(cause) = refusal.causes.iter().find(duplicate) {
+            let what = format!("it repeated the ID at \"{}\"", cause.pointer);
+            return self.fault(Code::UpgradeChangedIds, &what);
+        }
+        let what = refusal.causes.first().map_or_else(String::new, |cause| {
+            let detail = cause.detail.as_deref().unwrap_or_default();
+            let detail = detail.strip_suffix('.').unwrap_or(detail);
+            format!("its result is wrong at \"{}\": {detail}", cause.pointer)
+        });
+        self.fault(Code::UpgradeInvalid, &what)
+    }
+
+    /// Moves every block out of `map` and leaves its seal. Returns the marks.
+    fn seal(
+        &self,
+        map: &mut Map<String, Value>,
+        sealed: &mut Vec<Sealed>,
+        place: &Place,
+    ) -> Vec<usize> {
+        let mut marks = Vec::new();
+        visit_fields(&self.from.fields, map, place, &mut |value, place| {
+            // A block given to the step before keeps its seal.
+            if let Some(mark) = Sealed::mark(value) {
+                marks.push(mark);
+                return;
+            }
+            let name = value
+                .get("type")
+                .and_then(Value::as_str)
+                .and_then(crate::syntax::parse_type)
+                .map_or("paragraph", |(name, _)| name)
+                .to_owned();
+            let mark = sealed.len();
+            marks.push(mark);
+            sealed.push(Sealed {
+                name,
+                value: std::mem::replace(value, Sealed::seal(mark)),
+                place: place.clone(),
+            });
+        });
+        marks
+    }
+
+    /// The IDs of the object and its parts, but of nothing sealed.
+    fn ids(fields: &[Field], map: &Map<String, Value>) -> BTreeSet<String> {
+        fn visit(fields: &[Field], map: &Map<String, Value>, ids: &mut BTreeSet<String>) {
+            ids.extend(map.get("id").and_then(Value::as_str).map(str::to_owned));
+            for field in fields {
+                match (&field.kind, map.get(&field.name)) {
+                    (Kind::Parts(Parts { fields, .. }), Some(Value::Array(parts))) => {
+                        for part in parts.iter().filter_map(Value::as_object) {
+                            visit(fields, part, ids);
+                        }
+                    }
+                    (Kind::Variants(variants), Some(Value::Object(map))) => {
+                        for (kind, fields) in variants {
+                            if map
+                                .get("kind")
+                                .is_some_and(|written| written == kind.as_str())
+                            {
+                                visit(fields, map, ids);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut ids = BTreeSet::new();
+        visit(fields, map, &mut ids);
+        ids
+    }
+
+    fn contents(&self, fields: &[Field], map: Map<String, Value>) -> Fields {
+        let members = map.into_iter().map(|(name, value)| {
+            let field = fields.iter().find(|field| field.name == name);
+            let content = match field.map(|field| &field.kind) {
+                Some(Kind::Opaque(_)) => Content::Json(value),
+                Some(Kind::Parts(rule)) => self.list(value, &rule.fields),
+                Some(Kind::Variants(variants)) => {
+                    let written = value.get("kind").and_then(Value::as_str);
+                    let chosen = variants
+                        .iter()
+                        .find(|(kind, _)| Some(kind.as_str()) == written);
+                    let fields = chosen.map_or(&[][..], |(_, fields)| fields.as_slice());
+                    self.content(value, fields)
+                }
+                _ => self.content(value, &[]),
+            };
+            (name, content)
+        });
+        Fields(members.collect())
+    }
+
+    fn list(&self, value: Value, fields: &[Field]) -> Content {
+        match value {
+            Value::Array(items) => {
+                let items = items.into_iter();
+                Content::List(items.map(|item| self.content(item, fields)).collect())
+            }
+            other => self.content(other, fields),
+        }
+    }
+
+    fn content(&self, value: Value, fields: &[Field]) -> Content {
+        if let Some(mark) = Sealed::mark(&value) {
+            return Content::Child(Child { mark });
+        }
+        match value {
+            Value::Bool(flag) => Content::Flag(flag),
+            Value::String(text) => Content::Text(text),
+            Value::Array(_) => self.list(value, fields),
+            Value::Object(map) => Content::Object(self.contents(fields, map)),
+            Value::Number(ref number) => number
+                .as_i64()
+                .map_or(Content::Json(value.clone()), Content::Integer),
+            Value::Null => Content::Json(Value::Null),
+        }
+    }
+}
+
+/// Writes a step's result as JSON, counting each seal it returned.
+fn object(fields: Fields, returned: &mut BTreeMap<usize, usize>) -> Map<String, Value> {
+    let members = fields.0.into_iter();
+    members
+        .map(|(name, content)| (name, json(content, returned)))
+        .collect()
+}
+
+fn json(content: Content, returned: &mut BTreeMap<usize, usize>) -> Value {
+    match content {
+        Content::Flag(flag) => flag.into(),
+        Content::Integer(number) => number.into(),
+        Content::Text(text) => text.into(),
+        Content::List(items) => items.into_iter().map(|item| json(item, returned)).collect(),
+        Content::Object(fields) => Value::Object(object(fields, returned)),
+        Content::Child(child) => {
+            *returned.entry(child.mark).or_default() += 1;
+            Sealed::seal(child.mark)
+        }
+        Content::Json(value) => value,
+    }
+}

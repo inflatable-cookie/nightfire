@@ -5,14 +5,13 @@ rust-version.workspace = true
 edition.workspace = true
 license.workspace = true
 readme = "README.md"
-description = "Generic block-content protocol, validation, and registries"
+description = "One nested, versioned format for structured content"
 repository = "https://github.com/inflatable-cookie/nightfire"
 
 [dependencies]
+nightfire-json = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-uuid = { workspace = true }
-thiserror = { workspace = true }
 
 [lints]
 workspace = true

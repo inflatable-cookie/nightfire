@@ -1,0 +1,243 @@
+//! Tests that need a paragraph no product could declare.
+
+use serde_json::{json, Value};
+
+use crate::{
+    block,
+    build::{self, Author},
+    children, choice, document, inline, opaque, optional, parts, required, starter, Catalogue,
+    FLOW,
+};
+
+/// The starter blocks as they would be once `paragraph@2` ships.
+fn with_paragraph_2() -> Catalogue {
+    let blocks = starter::blocks().into_iter().map(|block| {
+        let block = if block.draft.name == "paragraph" {
+            block
+                .version(
+                    2,
+                    [
+                        required("text", inline()),
+                        optional("tone", choice(["quiet", "loud"])),
+                    ],
+                )
+                .upgrade(1, Ok)
+        } else {
+            block
+        };
+        (block, Author::Nightfire)
+    });
+    let lesson = document("demo.lesson").version(1, [required("body", children(FLOW))]);
+    build::catalogue(blocks.collect(), vec![lesson]).expect("the declarations fit together")
+}
+
+fn lesson(body: Value) -> Value {
+    json!({ "schema": "demo.lesson@1", "body": body })
+}
+
+#[test]
+fn stored_strings_still_read_once_paragraph_moves_on() {
+    let catalogue = with_paragraph_2();
+    let stored = lesson(json!([
+        "Plain",
+        { "type": "list@1", "items": ["Short", { "id": "i", "body": ["Long"] }] },
+        { "type": "table@1", "rows": [{ "cells": ["Tax due", {}] }] }
+    ]));
+    let checked = catalogue
+        .check_bytes(stored.to_string().as_bytes())
+        .expect("strings are paragraph@1 for ever");
+    let paragraph = |text| json!({ "type": "paragraph@2", "text": text });
+    let current = lesson(json!([
+        paragraph("Plain"),
+        { "type": "list@1", "items": [
+            { "body": [paragraph("Short")] },
+            { "id": "i", "body": [paragraph("Long")] }
+        ] },
+        { "type": "table@1", "rows": [{ "cells": [{ "body": [paragraph("Tax due")] }, {}] }] }
+    ]));
+    assert_eq!(checked.stored(), &stored);
+    assert_eq!(checked.current(), &current);
+
+    // The new version is written long, and stays long.
+    assert_eq!(catalogue.tidy(current.clone()), current);
+    let saved = catalogue
+        .check_bytes(current.to_string().as_bytes())
+        .expect("the upgraded form can be saved");
+    assert_eq!(saved.current(), &current);
+
+    // The old long form is still refused: a version keeps its one form.
+    let long = lesson(json!([{ "type": "paragraph@1", "text": "Plain" }]));
+    let refusal = catalogue.check_bytes(long.to_string().as_bytes());
+    let refusal = refusal.expect_err("the short form is required");
+    assert_eq!(
+        refusal.codes_and_pointers(),
+        ["nightfire.shorthand_required /body/0"]
+    );
+}
+
+/// Opaque JSON may look like the seal an upgrade leaves in a block's place. It is
+/// still only that block's value, and a rule sees every block whole.
+#[test]
+fn opaque_json_is_never_read_as_a_seal() {
+    let any = || required("value", opaque(|_| Ok(())));
+    let fields = || {
+        let row = [optional("body", children(FLOW))];
+        [required("rows", parts(row).short("body"))]
+    };
+    let forged = json!({ "\u{0}sealed": 0 });
+    let rows = json!([
+        { "body": [{ "type": "demo.raw@1", "value": forged }] },
+        "Short"
+    ]);
+    let seen = rows.clone();
+    let outer = block("demo.outer")
+        .group(FLOW)
+        .version(1, fields())
+        .version(2, fields())
+        .upgrade(1, Ok)
+        .rule(2, move |outer, findings| {
+            if outer["rows"] != seen {
+                findings.refuse("demo.other", "/rows", "The rule saw something else.");
+            }
+        });
+    let catalogue = Catalogue::starter()
+        .add(block("demo.raw").group(FLOW).version(1, [any()]))
+        .add(outer)
+        .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+        .build()
+        .expect("the declarations fit together");
+    let stored = lesson(json!([{ "type": "demo.outer@1", "rows": rows }]));
+    let checked = catalogue
+        .check_bytes(stored.to_string().as_bytes())
+        .expect("opaque JSON may hold anything");
+    let current = lesson(json!([{ "type": "demo.outer@2", "rows": rows }]));
+    assert_eq!(checked.current(), &current);
+}
+
+trait Summary {
+    fn codes_and_pointers(&self) -> Vec<String>;
+}
+
+impl Summary for crate::Refusal {
+    fn codes_and_pointers(&self) -> Vec<String> {
+        let codes = self.codes().into_iter().zip(self.pointers());
+        codes
+            .map(|(code, pointer)| format!("{code} {pointer}"))
+            .collect()
+    }
+}
+
+/// A small fixed sequence, so a failure repeats.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % sides
+    }
+
+    fn some<T>(&mut self, most: u64, make: impl Fn(&mut Self) -> T) -> Vec<T> {
+        (0..=self.roll(most)).map(|_| make(self)).collect()
+    }
+
+    /// Text that says something, written in any of its forms.
+    fn text(&mut self) -> Value {
+        let pieces = |dice: &mut Self| match dice.roll(7) {
+            0 => json!(""),
+            1 => json!({ "text": "b", "styles": [] }),
+            2 => json!({ "text": "c", "styles": ["emphasis", "strong"] }),
+            3 => json!({ "text": "d", "styles": ["strong", "emphasis", "strong"] }),
+            4 => json!({ "link": "/a", "text": [{ "text": "e" }, ""] }),
+            5 => json!({ "break": true }),
+            _ => json!("a"),
+        };
+        if self.roll(3) == 0 {
+            return json!("plain");
+        }
+        let mut text = self.some(4, pieces);
+        text.push(json!("end"));
+        text.into()
+    }
+
+    /// An object with `fields`, and some fields that say nothing.
+    fn padded(&mut self, mut fields: Value, empties: &[(&str, Value)]) -> Value {
+        for (name, empty) in empties {
+            if self.roll(2) == 0 {
+                fields[name] = empty.clone();
+            }
+        }
+        fields
+    }
+
+    fn blocks(&mut self, depth: u64) -> Value {
+        self.some(3, |dice| dice.block(depth)).into()
+    }
+
+    fn block(&mut self, depth: u64) -> Value {
+        let nothing = Value::Null;
+        match self.roll(if depth == 0 { 3 } else { 6 }) {
+            0 => json!("string"),
+            1 => {
+                let text = self.text();
+                self.padded(
+                    json!({ "type": "paragraph@1", "text": text }),
+                    &[("id", json!(""))],
+                )
+            }
+            2 => json!({ "type": "heading@1", "level": 2, "text": self.text() }),
+            3 => {
+                let items = self.some(3, |dice| {
+                    let body = dice.blocks(depth - 1);
+                    dice.padded(json!({ "body": body }), &[("id", Value::Null)])
+                });
+                let empties = [
+                    ("ordered", json!(false)),
+                    ("start", json!(1)),
+                    ("loose", nothing),
+                ];
+                self.padded(json!({ "type": "list@1", "items": items }), &empties)
+            }
+            4 => {
+                let cell = |dice: &mut Self| {
+                    let body = dice.blocks(depth - 1);
+                    let empties = [("colspan", json!(1)), ("borders", json!([]))];
+                    dice.padded(json!({ "body": body }), &empties)
+                };
+                let rows = [
+                    [cell(self), json!({ "body": [] })],
+                    [cell(self), cell(self)],
+                ];
+                let rows = rows.map(|cells| json!({ "cells": cells }));
+                self.padded(
+                    json!({ "type": "table@1", "rows": rows }),
+                    &[("caption", json!([""]))],
+                )
+            }
+            _ => json!({ "type": "quote@1", "body": self.blocks(depth - 1) }),
+        }
+    }
+}
+
+/// However content is written, tidying it gives the form the checker takes.
+#[test]
+fn whatever_tidy_writes_passes() {
+    let catalogue = with_paragraph_2();
+    let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+    for _ in 0..400 {
+        let written = lesson(dice.blocks(4));
+        let tidied = catalogue.tidy(written.clone());
+        assert_eq!(catalogue.tidy(tidied.clone()), tidied, "{written}");
+        let checked = catalogue
+            .check_bytes(tidied.to_string().as_bytes())
+            .unwrap_or_else(|refusal| panic!("{}: {written}", json!(refusal)));
+        assert_eq!(checked.stored(), &tidied);
+
+        // Anything the checker takes is already in that form.
+        let passes = catalogue
+            .check_bytes(written.to_string().as_bytes())
+            .is_ok();
+        assert_eq!(passes, written == tidied, "{written}");
+    }
+}

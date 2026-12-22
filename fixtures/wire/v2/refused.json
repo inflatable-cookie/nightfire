@@ -1,0 +1,591 @@
+[
+  {
+    "name": "an undoubled backslash",
+    "as": "document",
+    "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [\"Find \\(x\\)\"] }",
+    "causes": [
+      {"code": "core.json.syntax_invalid", "pointer": "/body/0", "detail": "In JSON a backslash starts an escape, and this is not one. Double each backslash that belongs to the text: write \"\\\\(\" for \\( and \"\\\\frac\" for \\frac."}
+    ]
+  },
+  {
+    "name": "an undoubled backslash before u",
+    "as": "document",
+    "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [{ \"type\": \"math@1\", \"tex\": \"\\underline{x}\" }] }",
+    "causes": [
+      {"code": "core.json.syntax_invalid", "pointer": "/body/0/tex", "detail": "In JSON a backslash starts an escape, and this is not one. Double each backslash that belongs to the text: write \"\\\\(\" for \\( and \"\\\\frac\" for \\frac."}
+    ]
+  },
+  {
+    "name": "an undoubled backslash that is a JSON escape",
+    "as": "document",
+    "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [{ \"type\": \"math@1\", \"tex\": \"\\frac{1}{2}\" }] }",
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/tex", "detail": "This text holds the control character JSON reads \"\\f\" as. For TeX such as \\frac, double the backslash: \"\\\\frac\"."}
+    ]
+  },
+  {
+    "name": "a decimal number",
+    "as": "document",
+    "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [{ \"type\": \"heading@1\", \"level\": 1.5, \"text\": \"A\" }] }",
+    "causes": [
+      {"code": "core.json.number_invalid", "pointer": "/body/0/level", "detail": "Numbers are whole, without a point or exponent, and at most 9007199254740991 either side of 0. Write decimals as a string, such as \"0.5\"."}
+    ]
+  },
+  {
+    "name": "a repeated key",
+    "as": "document",
+    "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [\"A\"], \"body\": [\"B\"] }",
+    "causes": [
+      {"code": "core.json.duplicate_key", "pointer": "/body", "detail": "This name is already used in the same object. Keep one."}
+    ]
+  },
+  {
+    "name": "broken JSON",
+    "as": "document",
+    "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [\"A\" \"B\"] }",
+    "causes": [
+      {"code": "core.json.syntax_invalid", "pointer": "/body", "detail": "This is not valid JSON. Look for a missing or extra comma, quote or bracket, or a line break inside a string, which is written \"\\n\"."}
+    ]
+  },
+  {
+    "name": "no schema",
+    "as": "document",
+    "content": {"body": ["A"]},
+    "causes": [
+      {"code": "nightfire.type_missing", "pointer": "", "detail": "A document is an object that names its \"schema\": one of \"demo.lesson@1\", \"demo.page@1\", \"demo.question@2\"."}
+    ]
+  },
+  {
+    "name": "a schema without a version",
+    "as": "document",
+    "content": {"schema": "demo.lesson", "body": ["A"]},
+    "causes": [
+      {"code": "nightfire.type_malformed", "pointer": "/schema", "detail": "Write \"schema\" as one of \"demo.lesson@1\", \"demo.page@1\", \"demo.question@2\"."}
+    ]
+  },
+  {
+    "name": "a schema nobody declared",
+    "as": "document",
+    "content": {"schema": "demo.essay@1", "body": ["A"]},
+    "causes": [
+      {"code": "nightfire.type_unknown", "pointer": "/schema", "detail": "No document is called demo.essay. Write one of \"demo.lesson@1\", \"demo.page@1\", \"demo.question@2\"."}
+    ]
+  },
+  {
+    "name": "a newer schema",
+    "as": "document",
+    "content": {"schema": "demo.lesson@2", "body": ["A"]},
+    "causes": [
+      {"code": "nightfire.version_newer", "pointer": "/schema", "detail": "This app reads demo.lesson up to @1. A newer app wrote this, or the version is wrong."}
+    ]
+  },
+  {
+    "name": "a 0.x document",
+    "as": "document",
+    "content": {"schema": "app:content/body", "blocks": []},
+    "causes": [
+      {"code": "nightfire.old_envelope", "pointer": "", "detail": "This is the 0.x form. Write \"schema\" as one of \"demo.lesson@1\", \"demo.page@1\", \"demo.question@2\", and move \"blocks\" into that document's own fields."}
+    ]
+  },
+  {
+    "name": "a block without a type",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"text": "A"}]},
+    "causes": [
+      {"code": "nightfire.type_missing", "pointer": "/body/0", "detail": "Name this block with \"type\": \"name@version\", or write a plain paragraph as a string."}
+    ]
+  },
+  {
+    "name": "a type without a version",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading", "level": 1, "text": "A"}]},
+    "causes": [
+      {"code": "nightfire.type_malformed", "pointer": "/body/0", "detail": "Write the type as \"heading@1\"."}
+    ]
+  },
+  {
+    "name": "a type with a zero version",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading@0", "level": 1, "text": "A"}]},
+    "causes": [
+      {"code": "nightfire.type_malformed", "pointer": "/body/0", "detail": "Write the type as \"heading@1\"."}
+    ]
+  },
+  {
+    "name": "kind where a block needs type",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"kind": "heading", "level": 1, "text": "A"}]},
+    "causes": [
+      {"code": "nightfire.kind_for_type", "pointer": "/body/0", "detail": "A block is named by \"type\". Write \"type\": \"heading@1\" in place of \"kind\"."}
+    ]
+  },
+  {
+    "name": "type where a variant needs kind",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["A ", {"type": "demo.enter@1", "id": "g", "input": {"type": "number"}}]}]},
+    "causes": [
+      {"code": "nightfire.type_for_kind", "pointer": "/body/0/text/1/input/type", "detail": "This is not a block. Write \"kind\" in place of \"type\": one of \"number\", \"text\"."}
+    ]
+  },
+  {
+    "name": "a 0.x block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"id": "nf_1", "type": "quote", "version": "initial", "data": {"text": "A"}}]},
+    "causes": [
+      {"code": "nightfire.old_envelope", "pointer": "/body/0", "detail": "This is the 0.x form. Write \"type\": \"quote@1\", leave out \"version\", and move the fields in \"data\" onto the block."}
+    ]
+  },
+  {
+    "name": "a versioned type with a data wrapper",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading@1", "data": {"level": 1, "text": "A"}}]},
+    "causes": [
+      {"code": "nightfire.field_unknown", "pointer": "/body/0/data", "detail": "Move the fields in \"data\" onto the object that holds it."}
+    ]
+  },
+  {
+    "name": "a block nobody declared",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["Before", {"type": "quote@1", "body": [{"type": "demo.hologram@4", "beam": 7}]}]},
+    "causes": [
+      {"code": "nightfire.type_unknown", "pointer": "/body/1/body/0", "detail": "No block type is called demo.hologram."}
+    ]
+  },
+  {
+    "name": "a newer block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading@2", "level": 1, "text": "A"}]},
+    "causes": [
+      {"code": "nightfire.version_newer", "pointer": "/body/0", "detail": "This app reads heading up to @1. A newer app wrote this, or the version is wrong."}
+    ]
+  },
+  {
+    "name": "a retired block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.old@1", "text": "A"}]},
+    "causes": [
+      {"code": "nightfire.version_retired", "pointer": "/body/0", "detail": "demo.old@1 is no longer read. Write demo.old@2."}
+    ]
+  },
+  {
+    "name": "a block its field does not take",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.shelf@1", "tips": ["Text", {"type": "rule@1"}]}]},
+    "causes": [
+      {"code": "nightfire.not_accepted", "pointer": "/body/0/tips/0", "detail": "paragraph can't go here. This place takes \"demo.tip\"."},
+      {"code": "nightfire.not_accepted", "pointer": "/body/0/tips/1", "detail": "rule can't go here. This place takes \"demo.tip\"."}
+    ]
+  },
+  {
+    "name": "a block its document does not allow",
+    "as": "document",
+    "content": {"schema": "demo.page@1", "body": [{"type": "quote@1", "body": [{"type": "image@1", "media": "m", "alt": "a"}]}]},
+    "causes": [
+      {"code": "nightfire.not_accepted", "pointer": "/body/0/body/0", "detail": "This content doesn't allow image anywhere. This place takes \"demo.tip\", \"heading\", \"list\", \"paragraph\", \"quote\", \"table\"."}
+    ]
+  },
+  {
+    "name": "a flow block in a sentence",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["A ", {"type": "rule@1"}]}]},
+    "causes": [
+      {"code": "nightfire.not_accepted", "pointer": "/body/0/text/1", "detail": "rule can't go here. This place takes \"demo.enter\"."}
+    ]
+  },
+  {
+    "name": "a block in a link",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": [{"link": "/a", "text": ["A ", {"type": "demo.enter@1", "id": "g", "input": {"kind": "text"}}]}, " b"]}]},
+    "causes": [
+      {"code": "nightfire.not_accepted", "pointer": "/body/0/text/0/text/1", "detail": "A link's text can't hold a block. Move the block beside the link."}
+    ]
+  },
+  {
+    "name": "too few blocks",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "quote@1", "body": []}]},
+    "causes": [
+      {"code": "nightfire.too_few", "pointer": "/body/0/body", "detail": "Write at least 1 block here."}
+    ]
+  },
+  {
+    "name": "too many blocks",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.card@1", "title": "", "body": ["1", "2", "3"]}]},
+    "causes": [
+      {"code": "nightfire.too_many", "pointer": "/body/0/body", "detail": "This holds 3 blocks and takes at most 2. Remove 1 or split them up."}
+    ]
+  },
+  {
+    "name": "too few parts",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.pick@1", "id": "p", "label": "L", "presentation": "radio", "min": 1, "max": 1, "options": [{"id": "a", "label": "A"}]}]},
+    "causes": [
+      {"code": "nightfire.too_few", "pointer": "/body/0/options", "detail": "Write at least 2 items here."}
+    ]
+  },
+  {
+    "name": "a field nobody declared",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading@1", "level": 1, "text": "A", "colour": "red"}]},
+    "causes": [
+      {"code": "nightfire.field_unknown", "pointer": "/body/0/colour", "detail": "No field here is called \"colour\". Use \"type\", \"id\", \"level\", \"text\"."}
+    ]
+  },
+  {
+    "name": "a type on a part",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "items": [{"type": "item", "body": ["A"]}]}]},
+    "causes": [
+      {"code": "nightfire.field_unknown", "pointer": "/body/0/items/0/type", "detail": "This is part of its block and has no type. Leave out \"type\"."}
+    ]
+  },
+  {
+    "name": "a missing field",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading@1", "text": "A"}]},
+    "causes": [
+      {"code": "nightfire.field_missing", "pointer": "/body/0", "detail": "Add \"level\". It holds a whole number from 1 to 6."}
+    ]
+  },
+  {
+    "name": "a missing kind",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["A ", {"type": "demo.enter@1", "id": "g", "input": {"unit": "kg"}}]}]},
+    "causes": [
+      {"code": "nightfire.field_missing", "pointer": "/body/0/text/1/input", "detail": "Add \"kind\". It is one of \"number\", \"text\"."}
+    ]
+  },
+  {
+    "name": "a string where blocks belong",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "items": [{"body": "Tax due", "id": "a"}]}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/items/0/body", "detail": "\"body\" holds an array of blocks, such as [\"Plain text\"]. Write [\"Tax due\"]."}
+    ]
+  },
+  {
+    "name": "a block where an array belongs",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "quote@1", "body": {"type": "rule@1"}}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/body", "detail": "\"body\" holds an array of blocks, such as [\"Plain text\"]. Put this object in an array: [{ … }]."}
+    ]
+  },
+  {
+    "name": "wrong values",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "heading@1", "level": "2", "text": "A"}, {"type": "heading@1", "level": 7, "text": "A"}, {"type": "list@1", "ordered": "true", "items": ["A"]}, {"type": "image@1", "media": "media:x", "alt": "a"}, {"type": "image@1", "media": "x", "alt": "a", "size": "huge"}, {"type": "code@1", "text": ["a"]}, {"type": "demo.compare@1", "primary": ["A"], "tokens": ["Left"]}, {"type": "demo.columns@1", "stem": ["A"], "columns": "Left"}, {"type": "demo.shelf@1", "tips": "A"}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/level", "detail": "\"level\" holds a whole number from 1 to 6. Write 2, without quotes."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/1/level", "detail": "\"level\" holds a whole number from 1 to 6."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/2/ordered", "detail": "\"ordered\" holds true, or is left out. Write true, without quotes."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/3/media", "detail": "\"media\" holds a media ID: a string of letters, digits, \".\", \"_\" and \"-\". Write only the ID, without \"media:\"."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/4/size", "detail": "\"size\" holds one of \"small\", \"medium\", \"large\", \"full\"."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/5/text", "detail": "\"text\" holds a string of code. It can't hold styles, links or blocks."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/6/tokens/0", "detail": "Write this as an object, such as { \"id\": \"…\", \"label\": \"Plain text\" }."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/7/columns", "detail": "\"columns\" holds an array of parts, such as [{ \"id\": \"…\", \"title\": \"Plain text\", \"body\": [\"Plain text\"] }]."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/8/tips", "detail": "\"tips\" holds an array of blocks, such as [{ \"type\": \"demo.tip@2\", … }]."}
+    ]
+  },
+  {
+    "name": "a string where a part has no short form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.steps@1", "steps": ["Compare"]}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/steps/0", "detail": "Write this as an object, such as { \"body\": [\"Plain text\"] }."}
+    ]
+  },
+  {
+    "name": "a paragraph in the long form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": "Plain"}]},
+    "causes": [
+      {"code": "nightfire.shorthand_required", "pointer": "/body/0", "detail": "Write this paragraph as the string \"Plain\"."}
+    ]
+  },
+  {
+    "name": "a short cell and item in the long form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": [{"body": ["Tax due"]}]}]}, {"type": "list@1", "items": [{"body": ["Book a visit"]}]}]},
+    "causes": [
+      {"code": "nightfire.shorthand_required", "pointer": "/body/0/rows/0/cells/0", "detail": "Write this as the string \"Tax due\"."},
+      {"code": "nightfire.shorthand_required", "pointer": "/body/1/items/0", "detail": "Write this as the string \"Book a visit\"."}
+    ]
+  },
+  {
+    "name": "defaults and empty fields",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "ordered": false, "items": ["A"]}, {"type": "list@1", "ordered": true, "start": 1, "items": ["A"]}, {"type": "table@1", "caption": "", "rows": [{"cells": ["A"]}]}, {"type": "table@1", "caption": null, "rows": [{"cells": [{"body": []}]}]}, {"type": "table@1", "rows": [{"cells": [{"colspan": 1}]}]}, {"type": "rule@1", "id": null}]},
+    "causes": [
+      {"code": "nightfire.not_canonical", "pointer": "/body/0/ordered", "detail": "Leave out \"ordered\": false. It is the default."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/1/start", "detail": "Leave out \"start\": 1. It is the default."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/2/caption", "detail": "Leave out \"caption\": \"\". It holds nothing."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/3/caption", "detail": "Leave out \"caption\": null. It holds nothing."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/4/rows/0/cells/0/colspan", "detail": "Leave out \"colspan\": 1. It is the default."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/5/id", "detail": "Leave out \"id\": null. It holds nothing."}
+    ]
+  },
+  {
+    "name": "styles and sets out of order",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": [{"text": "A", "styles": ["emphasis", "strong"]}]}, {"type": "table@1", "rows": [{"cells": [{"borders": ["left", "top"]}]}]}]},
+    "causes": [
+      {"code": "nightfire.not_canonical", "pointer": "/body/0/text/0/styles", "detail": "Write \"styles\" in this order, once each: [\"strong\",\"emphasis\"]."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/1/rows/0/cells/0/borders", "detail": "Write \"borders\" in this order, once each: [\"top\",\"left\"]."}
+    ]
+  },
+  {
+    "name": "an unknown style",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": [{"text": "A", "styles": ["bold"]}]}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/text/0/styles", "detail": "\"styles\" holds an array of \"strong\", \"emphasis\", \"strike\", \"code\", \"superscript\", \"subscript\", in that order."}
+    ]
+  },
+  {
+    "name": "text that has a shorter form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["A", "B"]}, {"type": "paragraph@1", "text": [{"text": "A"}]}, {"type": "paragraph@1", "text": ["A ", ""]}, {"type": "heading@1", "level": 1, "text": ["A"]}]},
+    "causes": [
+      {"code": "nightfire.not_canonical", "pointer": "/body/0/text/1", "detail": "This has the same styles as the piece before it. Join the two."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/1/text/0", "detail": "Write text without styles as the string \"A\"."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/2/text/1", "detail": "Leave out this empty piece."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/3/text", "detail": "Write this text as the string \"A\"."}
+    ]
+  },
+  {
+    "name": "empty text",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["", {"type": "heading@1", "level": 1, "text": ""}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0", "detail": "This text can't be empty. Write something, or remove what holds it."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/1/text", "detail": "This text can't be empty. Write something, or remove what holds it."}
+    ]
+  },
+  {
+    "name": "empty text as an array",
+    "as": "demo.note",
+    "content": [],
+    "causes": [
+      {"code": "nightfire.not_canonical", "pointer": "", "detail": "Write empty text as \"\"."}
+    ]
+  },
+  {
+    "name": "pieces that are not text",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": [{"bold": "A"}]}, {"type": "paragraph@1", "text": [{"break": false}]}, {"type": "paragraph@1", "text": [{"math": "x", "text": "y"}]}, {"type": "paragraph@1", "text": [{"link": "/a", "text": "A", "styles": ["strong"]}]}, {"type": "paragraph@1", "text": [{"link": "/a", "text": [{"link": "/b", "text": "B"}]}]}, {"type": "paragraph@1", "text": [{"link": "/a"}]}, {"type": "paragraph@1", "text": [{"kind": "demo.enter"}]}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/text/0", "detail": "A piece of text is a string, { \"text\": \"not\", \"styles\": [\"strong\"] }, { \"link\": \"https://example.com\", \"text\": \"the rules\" }, { \"break\": true } or { \"math\": \"a+b\" }."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/1/text/0", "detail": "Write a line break as { \"break\": true }."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/2/text/0", "detail": "Write maths as { \"math\": \"a+b\" }, with nothing else in the object."},
+      {"code": "nightfire.field_unknown", "pointer": "/body/3/text/0/styles", "detail": "Put the styles inside the link: \"text\": [{ \"text\": \"…\", \"styles\": […] }]."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/4/text/0/text/0", "detail": "A link's text can't hold another link. End the first link before it."},
+      {"code": "nightfire.field_missing", "pointer": "/body/5/text/0", "detail": "Add \"text\", the words of the link."},
+      {"code": "nightfire.kind_for_type", "pointer": "/body/6/text/0", "detail": "A block in a sentence is named by \"type\". Write \"type\": \"name@version\" in place of \"kind\"."}
+    ]
+  },
+  {
+    "name": "a missing ID",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.compare@1", "primary": ["A"], "tokens": [{"label": "Left"}]}]},
+    "causes": [
+      {"code": "nightfire.id_missing", "pointer": "/body/0/tokens/0", "detail": "Add an \"id\", such as \"part-1\". Something refers to this."}
+    ]
+  },
+  {
+    "name": "malformed IDs",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "rule@1", "id": "Upper"}, {"type": "paragraph@1", "text": ["A ", {"type": "demo.enter@1", "id": "a_b", "input": {"kind": "text"}}]}]},
+    "causes": [
+      {"code": "nightfire.id_malformed", "pointer": "/body/0/id", "detail": "An ID is a string of 1 to 64 of a-z, 0-9, \"_\" and \"-\", starting with a letter or digit."},
+      {"code": "nightfire.id_malformed", "pointer": "/body/1/text/1/id", "detail": "An ID here is lower-case words joined by \"-\"."}
+    ]
+  },
+  {
+    "name": "an ID used twice",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "rule@1", "id": "a"}, {"type": "list@1", "items": [{"id": "a"}]}]},
+    "causes": [
+      {"code": "nightfire.id_duplicate", "pointer": "/body/1/items/0/id", "detail": "The ID \"a\" is already used at \"/body/0/id\". Give this one another."}
+    ]
+  },
+  {
+    "name": "references to nothing",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.compare@1", "primary": [{"type": "paragraph@1", "text": [{"link": "#gone", "text": "A"}]}], "tokens": [{"id": "t", "label": "T"}], "first": "nope"}]},
+    "causes": [
+      {"code": "nightfire.reference_missing", "pointer": "/body/0/first", "detail": "Nothing in this content has the ID \"nope\". Add it, or name another."},
+      {"code": "nightfire.reference_missing", "pointer": "/body/0/primary/0/text/0/link", "detail": "Nothing in this content has the ID \"gone\". Add it, or name another."}
+    ]
+  },
+  {
+    "name": "references to the wrong thing",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.compare@1", "id": "c", "primary": ["A"], "tokens": [{"id": "t", "label": "T"}], "first": "c", "answer": "t"}]},
+    "causes": [
+      {"code": "nightfire.reference_wrong", "pointer": "/body/0/answer", "detail": "\"t\" is the ID of a part of demo.compare in \"tokens\". Name a block of type demo.enter."},
+      {"code": "nightfire.reference_wrong", "pointer": "/body/0/first", "detail": "\"c\" is the ID of a block of type demo.compare. Name a part of demo.compare in \"tokens\"."}
+    ]
+  },
+  {
+    "name": "addresses outside the allowed forms",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": [{"link": "javascript:alert(1)", "text": "A"}]}, {"type": "paragraph@1", "text": [{"link": "//evil.example", "text": "A"}]}, {"type": "paragraph@1", "text": [{"link": "example.com", "text": "A"}]}, {"type": "paragraph@1", "text": [{"link": "https://a b", "text": "A"}]}]},
+    "causes": [
+      {"code": "nightfire.link_refused", "pointer": "/body/0/text/0/link", "detail": "Write a full address starting https://, http://, mailto: or tel:, a page on this site such as /rules, an ID in this document such as #part-1, or media: and a media ID. Encode a space as %20."},
+      {"code": "nightfire.link_refused", "pointer": "/body/1/text/0/link", "detail": "Write a full address starting https://, http://, mailto: or tel:, a page on this site such as /rules, an ID in this document such as #part-1, or media: and a media ID. Encode a space as %20."},
+      {"code": "nightfire.link_refused", "pointer": "/body/2/text/0/link", "detail": "Write a full address starting https://, http://, mailto: or tel:, a page on this site such as /rules, an ID in this document such as #part-1, or media: and a media ID. Encode a space as %20."},
+      {"code": "nightfire.link_refused", "pointer": "/body/3/text/0/link", "detail": "Write a full address starting https://, http://, mailto: or tel:, a page on this site such as /rules, an ID in this document such as #part-1, or media: and a media ID. Encode a space as %20."}
+    ]
+  },
+  {
+    "name": "uneven rows",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": ["A", "B"]}, {"cells": ["C"]}]}, {"type": "table@1", "rows": [{"cells": ["A"]}, {"cells": ["B", {}]}]}]},
+    "causes": [
+      {"code": "nightfire.table_uneven", "pointer": "/body/0/rows/1", "detail": "Counting spans, this row's columns come to 1 and the first row's to 2. Add 1 more; an empty cell is {}."},
+      {"code": "nightfire.table_uneven", "pointer": "/body/1/rows/1", "detail": "Counting spans, this row's columns come to 2 and the first row's to 1. Remove 1, or widen the first row."}
+    ]
+  },
+  {
+    "name": "spans that do not fit",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": ["A", {"rowspan": 2}, "C"]}, {"cells": [{"colspan": 2}]}]}, {"type": "table@1", "rows": [{"cells": [{"rowspan": 3}]}, {"cells": ["B"]}]}]},
+    "causes": [
+      {"code": "nightfire.table_uneven", "pointer": "/body/0/rows/1/cells/0", "detail": "This cell runs into one that spans down from above. Lower its colspan, or that cell's rowspan."},
+      {"code": "nightfire.table_uneven", "pointer": "/body/1/rows/0/cells/0", "detail": "This cell spans 3 rows and 2 remain. Lower its rowspan to 2, or add rows."}
+    ]
+  },
+  {
+    "name": "a table that is too wide",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": [{"colspan": 1000}, {"colspan": 25}]}]}]},
+    "causes": [
+      {"code": "nightfire.limit_exceeded", "pointer": "/body/0/rows/0/cells/1", "detail": "A table has at most 1024 columns. Split it, or lower a colspan."}
+    ]
+  },
+  {
+    "name": "a list too deep for its field",
+    "as": "demo.answer",
+    "content": [{"type": "list@1", "items": ["A", {"body": [{"type": "list@1", "items": ["B"]}]}]}],
+    "causes": [
+      {"code": "nightfire.depth_exceeded", "pointer": "/0/items/1/body/0/items/0", "detail": "Blocks nest at most 2 deep here. Move this block out."}
+    ]
+  },
+  {
+    "name": "starter rules",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "start": 3, "items": ["A"]}, {"type": "image@1", "media": "m", "alt": "a", "decorative": true}, {"type": "video@1", "provider": "vimeo", "video_id": "1", "no_cookie": true}, {"type": "video@1", "provider": "youtube", "video_id": "https://youtu.be/x"}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/start", "detail": "Only an ordered list has a start. Add \"ordered\": true, or leave out \"start\"."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/1/decorative", "detail": "A decorative image has no \"alt\". Leave out one of the two."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/2/no_cookie", "detail": "Leave out \"no_cookie\". It is only for youtube."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/3/video_id", "detail": "Write only the \"video_id\" from the video's address, not the address: letters and digits, \"_\" and \"-\"."}
+    ]
+  },
+  {
+    "name": "a product's own rule",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.pick@1", "id": "p", "label": "L", "presentation": "menu", "min": 2, "max": 1, "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]}]},
+    "causes": [
+      {"code": "demo.pick_range", "pointer": "/body/0/min", "detail": "Lower \"min\" to at most \"max\"."}
+    ]
+  },
+  {
+    "name": "another format's own check",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.sheet@1", "workbook": {}}]},
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/workbook", "detail": "Write a workbook with \"sheets\", an array."}
+    ]
+  },
+  {
+    "name": "text over a declared limit",
+    "as": "demo.name",
+    "content": "A name of more than twenty characters",
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "", "detail": "This text has 37 characters and may have 20. Shorten or split it."}
+    ]
+  },
+  {
+    "name": "an unknown block is found before any step runs",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.swaps@1", "body": [{"type": "demo.hologram@4"}]}]},
+    "causes": [
+      {"code": "nightfire.type_unknown", "pointer": "/body/0/body/0", "detail": "No block type is called demo.hologram."}
+    ]
+  },
+  {
+    "name": "a step that drops a child",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.drops@1", "body": ["A", {"type": "rule@1"}]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_lost_block", "pointer": "/body/0", "detail": "demo.drops can't move from @1 to @2: it dropped the rule at \"/body/0/body/1\". The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a step that swaps a child for a new one",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.swaps@1", "body": [{"type": "paragraph@1", "text": ["Old", {"break": true}]}]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_lost_block", "pointer": "/body/0", "detail": "demo.swaps can't move from @1 to @2: it dropped the paragraph at \"/body/0/body/0\". The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a step that swaps a child for an identical one",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.copies@1", "body": [{"type": "paragraph@1", "text": ["Same", {"break": true}]}]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_lost_block", "pointer": "/body/0", "detail": "demo.copies can't move from @1 to @2: it dropped the paragraph at \"/body/0/body/0\". The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a step that stops",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["Before", {"type": "quote@1", "body": [{"type": "demo.stops@1", "body": ["A"]}]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_failed", "pointer": "/body/1/body/0", "detail": "demo.stops can't move from @1 to @2: it stopped: there is no \"missing\" to take. The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a wrong step the next one would mend",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.mended@1", "size": 3}]},
+    "causes": [
+      {"code": "nightfire.upgrade_invalid", "pointer": "/body/0", "detail": "demo.mended can't move from @1 to @2: its result is wrong at \"/size\": \"size\" holds a whole number from 1 to 9. The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a step that changes an ID",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.renames@1", "id": "one", "body": ["A"]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_changed_ids", "pointer": "/body/0", "detail": "demo.renames can't move from @1 to @2: it changed the block's own ID. The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "a step that adds an ID",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.labels@1", "body": ["A"]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_changed_ids", "pointer": "/body/0", "detail": "demo.labels can't move from @1 to @2: it added or removed the ID \"new-quote\". The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "steps that never finish",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.endless@1", "body": ["A"]}]},
+    "causes": [
+      {"code": "nightfire.depth_exceeded", "pointer": "/body/0", "detail": "Once upgraded, this content nests more than 32 blocks deep. Split it."}
+    ]
+  },
+  {
+    "name": "a step that takes content past its document's depth",
+    "as": "document",
+    "content": {"schema": "demo.page@1", "body": [{"type": "quote@1", "body": [{"type": "quote@1", "body": [{"type": "quote@1", "body": [{"type": "demo.tip@1", "text": "Fine until it gains a body"}]}]}]}]},
+    "causes": [
+      {"code": "nightfire.depth_exceeded", "pointer": "/body/0/body/0/body/0/body/0/body/0", "detail": "In the upgraded content: Blocks nest at most 4 deep here. Move this block out."}
+    ]
+  }
+]

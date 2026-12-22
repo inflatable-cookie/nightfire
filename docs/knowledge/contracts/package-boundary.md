@@ -10,8 +10,9 @@ block IDs, media locators, rendering, editing, and markdown behavior. Consumers 
 schemas, product blocks, registrations, persistence policy, authorization,
 media traversal integrations, HTTP adaptation, and application services.
 
-`nightfire` owns the block protocol. `nightfire-json` owns the shared JSON
-primitives and packages its conformance vectors. Underlay's historical
+`nightfire` owns content format 1.0 and depends on `nightfire-json`, which owns the
+shared JSON primitives. Each packages its own fixtures. Neither is on a registry, so
+both come from one Git tag and are packaged together. Underlay's historical
 `underlay-nightfire` crate may survive only as a temporary re-export facade
 after consumer migration begins.
 
@@ -98,8 +99,11 @@ after consumer migration begins.
 
 ## Media locators
 
+This is the TypeScript 0.x locator. Rust uses the
+[1.0 locator](format-interfaces.md#the-one-walker).
+
 A locator is `<block-id>#<json-pointer>`, with the pointer relative to the
-block's `data`. The TypeScript and Rust implementations agree on every rule:
+block's `data`. Its rules:
 
 - The pointer is a non-empty RFC 6901 pointer: slash-prefixed, with every `~`
   escaping `0` or `1`.
@@ -111,8 +115,8 @@ block's `data`. The TypeScript and Rust implementations agree on every rule:
   payload is a block only when it carries the id, a string `type` and a `data`
   member: another `{ id, data }` object in the payload is metadata, and a
   locator does not address it.
-- Traversal is depth-first and canonical, so two implementations and two parses
-  of one document select the same block: array items in index order, and object
+- Traversal is depth-first and canonical, so two parses of one document select the
+  same block: array items in index order, and object
   keys in ascending Unicode code-point order. A duplicate id therefore resolves
   to the same payload everywhere, whatever order the JSON was written in.
 

@@ -44,13 +44,13 @@ converter when `1.0.0` ships.
 | `rich_text.document` | One block for each top-level node, spliced in where the block stood |
 | `table.caption` | `caption` |
 | `table.rows[].section` | A person. It splits rows into groups that apps can style, and 1.0 has no such groups. No editor writes it |
-| `table.rows[].cells[].markdown` | The cell's `body`, parsed; left out when empty |
+| `table.rows[].cells[].markdown` | The cell's `body`, parsed; left out when empty. A cell that is only one plain string becomes that string |
 | `cells[].is_header` | `header: "column"` when the whole row is headers, otherwise `"row"`. Head and body groups come out as today |
 | `cells[].colspan`, `rowspan` | Same; left out when 1 |
 | `cells[].horizontal_align`, `vertical_align` | `align`, `valign` |
 | `cells[].borders` | A list of the true edges |
 | Rows of different widths | A person. The suggestion pads with empty cells |
-| `item_list.items[].body` | `list@1` item `body`, each block converted. The list is `loose` |
+| `item_list.items[].body` | `list@1` item `body`, each block converted. An item that is only one plain string becomes that string. The list is `loose` |
 | `item_list.title`, `items[].title` | A person. The suggestion is a `strong` paragraph before the list or first in the item |
 | `item_list.intro` | A person. It is written but never shown. The suggestion is a paragraph before the list |
 | `item_list.variant` | A person, because apps can style by it. The suggestion sets `ordered` by today's rule |
@@ -113,9 +113,9 @@ renders for the same block. Equal is exact. Anything else goes to a person.
 | `link.target`, `link.rel` | Exact when they match what the app's `links` rule will render. Today's editor writes one default on every link, so an app that sets that default matches. Otherwise a person |
 | `link.title` | A person |
 | `heading.level` | `heading@1.level` |
-| `bulletList`, `orderedList.start` | `list@1`, always `loose`, with `start`. A lettered or roman `type` goes to a person |
+| `bulletList`, `orderedList.start` | `list@1`, always `loose`, with `start`, short items included. A lettered or roman `type` goes to a person |
 | `blockquote`, `codeBlock.language`, `horizontalRule` | `quote@1`, `code@1`, `rule@1` |
-| `table`, `tableHeader`, `tableCell` | `table@1`, by the table rows above. Column widths are dropped; nothing shows them |
+| `table`, `tableHeader`, `tableCell` | `table@1`, by the table rows above, short cells included. Column widths are dropped; nothing shows them |
 | `image.src`, `alt`, `title` | `image@1`, when the host can turn `src` into a media ID; otherwise a person |
 | `math_inline.latex` | `{ math }` |
 | Any other custom node | The product's own inline block, or a person if it declares none |

@@ -29,15 +29,17 @@ const version = manifestRaw.version;
 const workspaceManifest = join(root, "Cargo.toml");
 const packages = [
   {
-    name: "nightfire",
-    fixtureRoot: root,
-    fixtures: ["fixtures/wire/v1/nightfire-values.json"]
-  },
-  {
     name: "nightfire-json",
     fixtureRoot: join(root, "rust/nightfire-json"),
     fixtures: ["json-admission", "canonical-digest", "whitespace", "refusal-and-diff"].map(
       (name) => `fixtures/vectors/${name}.json`
+    )
+  },
+  {
+    name: "nightfire",
+    fixtureRoot: root,
+    fixtures: ["accepted", "upgraded", "refused", "tidied"].map(
+      (name) => `fixtures/wire/v2/${name}.json`
     )
   }
 ];
@@ -56,8 +58,10 @@ try {
   const unpacked = join(destination, "unpacked");
   await mkdir(unpacked);
 
+  // Neither crate is on a registry, so Cargo has to package them together for
+  // `nightfire` to resolve `nightfire-json`.
+  runRustTool(workspaceManifest, ["cargo", "package", "--workspace", "--locked"]);
   for (const { name, fixtureRoot, fixtures } of packages) {
-    runRustTool(workspaceManifest, ["cargo", "package", "-p", name, "--locked"]);
     const archive = `${name}-${version}`;
     const crate = join(metadataRaw.target_directory, "package", `${archive}.crate`);
     if (!(await Bun.file(crate).exists())) {
@@ -76,7 +80,16 @@ try {
 
     // Bind each extracted crate to its own workspace for Oxide's build storage.
     await prepareDisposableWorkspace(packageRoot);
-    runRustTool(join(packageRoot, "Cargo.toml"), ["cargo", "test", "--locked"], packageRoot);
+    const manifest = join(packageRoot, "Cargo.toml");
+    if (name === "nightfire") {
+      // The archive names a registry version of `nightfire-json`. Point it at the
+      // archive unpacked beside it, which changes that one entry in the lock.
+      const patch = `\n[patch.crates-io]\nnightfire-json = { path = "../nightfire-json-${version}" }\n`;
+      await Bun.write(manifest, (await Bun.file(manifest).text()) + patch);
+      runRustTool(manifest, ["cargo", "test"], packageRoot);
+    } else {
+      runRustTool(manifest, ["cargo", "test", "--locked"], packageRoot);
+    }
     console.log(
       `Cargo package proof passed: unpacked ${name} ${version} tests consume its fixtures`
     );

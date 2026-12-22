@@ -269,8 +269,7 @@ enum. Strategy mechanics describe shape and must not list consumer strategy ids.
 
 **Proof:** the documents are verified rather than asserted. Every declared core block has a payload
 document, the shared `core-payloads` fixture case carries one representative stored payload per type,
-positive fixtures validate and negative fixtures are rejected, the Rust implementation round-trips the
-same shared wire fixtures, and the pack proof requires the files. Publishing shapes that nothing
+positive fixtures validate and negative fixtures are rejected, and the pack proof requires the files. Publishing shapes that nothing
 verifies is the specific failure the consumer said it will not consume.
 
 **The published set is coupled to the declaration, deliberately.** `ts/scripts/check-schemas.ts` asserts
