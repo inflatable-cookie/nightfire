@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import { CORE_BLOCK_TYPE_NAMES } from "../src/core-blocks";
+import starterCatalogue from "../src/generated/catalogue.json";
+import { buildWasm } from "./build-wasm";
 
 const POODLE_CORE = "@inflatable-cookie/poodle-core";
 const POODLE = "@inflatable-cookie/poodle-svelte";
@@ -51,6 +54,11 @@ async function proveServerRender(tarball: string, consumer: string): Promise<voi
   console.log(run(["bun", "--conditions=development", probe, consumer], consumer).trim());
 }
 
+const repoRoot = resolve(import.meta.dir, "../..");
+if (!existsSync(join(repoRoot, "dist/nightfire.wasm"))) {
+  await buildWasm(repoRoot);
+}
+
 const destination = await mkdtemp(join(tmpdir(), "nightfire-pack-"));
 try {
   const packed = Bun.spawnSync([
@@ -77,11 +85,21 @@ try {
     "package/README.md",
     "package/LICENSE",
     "package/PROVENANCE.md",
+    "package/dist/nightfire.wasm",
     "package/ts/src/core.ts",
+    "package/ts/src/format.ts",
+    "package/ts/src/wasm.ts",
+    "package/ts/src/generated/types.ts",
+    "package/ts/src/generated/catalogue.json",
+    "package/ts/src/generated/schemas/catalogue.schema.json",
+    ...Object.keys(starterCatalogue.blocks).map(
+      (name) => `package/ts/src/generated/schemas/${name}.schema.json`
+    ),
     "package/ts/src/NightfireRenderer.svelte",
     "package/ts/src/styles.css",
     "package/ts/src/rich-text.ts",
     "package/fixtures/wire/v1/nightfire-values.json",
+    "package/fixtures/wire/v2/accepted.json",
     "package/schemas/value.schema.json",
     "package/schemas/block.schema.json",
     "package/schemas/registry.schema.json",

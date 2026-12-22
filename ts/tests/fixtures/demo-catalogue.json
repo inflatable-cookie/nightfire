@@ -1,0 +1,1468 @@
+{
+  "blocks": {
+    "code": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "code",
+            "max": 262144,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 64,
+            "min": 1
+          },
+          "name": "language"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.buries": {
+      "fields": [],
+      "groups": [
+        "flow"
+      ],
+      "version": 3
+    },
+    "demo.card": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 0
+          },
+          "name": "title",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 2,
+            "min": 0
+          },
+          "name": "body",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "set",
+            "min": 1,
+            "words": [
+              "top",
+              "bottom"
+            ]
+          },
+          "name": "edges"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.checklist": {
+      "fields": [
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "accepts": [
+                    "paragraph"
+                  ],
+                  "kind": "children",
+                  "max": 1,
+                  "min": 1
+                },
+                "name": "text"
+              },
+              {
+                "kind": {
+                  "kind": "flag"
+                },
+                "name": "checked"
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1,
+            "short": "text"
+          },
+          "name": "items",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.columns": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "stem",
+          "required": true
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "accepts": [
+                    "inline"
+                  ],
+                  "kind": "inline",
+                  "max": 512,
+                  "min": 1
+                },
+                "name": "title",
+                "required": true
+              },
+              {
+                "kind": {
+                  "accepts": [
+                    "flow"
+                  ],
+                  "kind": "children",
+                  "max": 1024,
+                  "min": 1
+                },
+                "name": "body",
+                "required": true
+              }
+            ],
+            "ids": {
+              "required": true
+            },
+            "kind": "parts",
+            "max": 3,
+            "min": 1
+          },
+          "name": "columns",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.compare": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "primary",
+          "required": true
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "label",
+                "required": true
+              }
+            ],
+            "ids": {
+              "required": true
+            },
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "tokens",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "reference",
+            "target": {
+              "part": {
+                "owner": "demo.compare",
+                "path": "tokens"
+              }
+            }
+          },
+          "name": "first"
+        },
+        {
+          "kind": {
+            "kind": "reference",
+            "target": {
+              "block": "demo.enter"
+            }
+          },
+          "name": "answer"
+        },
+        {
+          "kind": {
+            "kind": "link"
+          },
+          "name": "source"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.copies": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.drops": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.endless": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.enter": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "variants",
+            "kinds": [
+              {
+                "fields": [
+                  {
+                    "kind": {
+                      "kind": "plain",
+                      "max": 16384,
+                      "min": 1
+                    },
+                    "name": "unit"
+                  },
+                  {
+                    "kind": {
+                      "kind": "integer",
+                      "max": 6,
+                      "min": 0
+                    },
+                    "name": "places"
+                  }
+                ],
+                "kind": "number"
+              },
+              {
+                "fields": [
+                  {
+                    "kind": {
+                      "default": 1,
+                      "kind": "integer",
+                      "max": 20,
+                      "min": 1
+                    },
+                    "name": "lines"
+                  }
+                ],
+                "kind": "text"
+              }
+            ]
+          },
+          "name": "input",
+          "required": true
+        }
+      ],
+      "groups": [
+        "inline"
+      ],
+      "ids": {
+        "format": "lower-case words joined by \"-\"",
+        "required": true
+      },
+      "version": 1
+    },
+    "demo.hides": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "opaque"
+          },
+          "name": "saved",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.labels": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.measure": {
+      "fields": [],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.measures": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.mended": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 9,
+            "min": 1
+          },
+          "name": "size",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 3
+    },
+    "demo.moves": {
+      "fields": [
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "accepts": [
+                    "flow"
+                  ],
+                  "kind": "children",
+                  "max": 1024,
+                  "min": 1
+                },
+                "name": "body"
+              },
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "note"
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1,
+            "short": "body"
+          },
+          "name": "items",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "end",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 3
+    },
+    "demo.nests": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 3
+    },
+    "demo.old": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.older": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.pick": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "label",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "choice",
+            "words": [
+              "radio",
+              "menu"
+            ]
+          },
+          "name": "presentation",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 20,
+            "min": 0
+          },
+          "name": "min",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 20,
+            "min": 1
+          },
+          "name": "max",
+          "required": true
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "label",
+                "required": true
+              }
+            ],
+            "ids": {
+              "required": true
+            },
+            "kind": "parts",
+            "max": 1024,
+            "min": 2
+          },
+          "name": "options",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "ids": {
+        "required": true
+      },
+      "version": 1
+    },
+    "demo.renames": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.sheet": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "opaque"
+          },
+          "name": "workbook",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.shelf": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "demo.tip"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "tips",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.speaks": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "paragraph"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "line",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.steps": {
+      "fields": [
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "title"
+              },
+              {
+                "kind": {
+                  "accepts": [
+                    "flow"
+                  ],
+                  "kind": "children",
+                  "max": 1024,
+                  "min": 1
+                },
+                "name": "body",
+                "required": true
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "steps",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "demo.stops": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.swaps": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.tip": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "choice",
+            "words": [
+              "note",
+              "warning"
+            ]
+          },
+          "name": "tone",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.wraps": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "demo.writes": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "paragraph"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 2
+    },
+    "download": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "description"
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "kind": "media",
+                  "role": "file"
+                },
+                "name": "media",
+                "required": true
+              },
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "title"
+              },
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "description"
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "files",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "heading": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 6,
+            "min": 1
+          },
+          "name": "level",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "image": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "media",
+            "role": "image"
+          },
+          "name": "media",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "alt"
+        },
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "decorative"
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "title"
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "caption"
+        },
+        {
+          "kind": {
+            "kind": "choice",
+            "words": [
+              "small",
+              "medium",
+              "large",
+              "full"
+            ]
+          },
+          "name": "size"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "list": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "ordered"
+        },
+        {
+          "kind": {
+            "default": 1,
+            "kind": "integer",
+            "max": 999999999,
+            "min": 0
+          },
+          "name": "start"
+        },
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "loose"
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "accepts": [
+                    "flow"
+                  ],
+                  "kind": "children",
+                  "max": 1024,
+                  "min": 1
+                },
+                "name": "body"
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1,
+            "short": "body"
+          },
+          "name": "items",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "markdown": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "markdown",
+            "max": 262144,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "math": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "tex",
+            "max": 262144,
+            "min": 1
+          },
+          "name": "tex",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "paragraph": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "quote": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "cite"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "rule": {
+      "fields": [],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "table": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "caption"
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "fields": [
+                    {
+                      "kind": {
+                        "accepts": [
+                          "flow"
+                        ],
+                        "kind": "children",
+                        "max": 1024,
+                        "min": 1
+                      },
+                      "name": "body"
+                    },
+                    {
+                      "kind": {
+                        "kind": "choice",
+                        "words": [
+                          "column",
+                          "row"
+                        ]
+                      },
+                      "name": "header"
+                    },
+                    {
+                      "kind": {
+                        "default": 1,
+                        "kind": "integer",
+                        "max": 1000,
+                        "min": 1
+                      },
+                      "name": "colspan"
+                    },
+                    {
+                      "kind": {
+                        "default": 1,
+                        "kind": "integer",
+                        "max": 1000,
+                        "min": 1
+                      },
+                      "name": "rowspan"
+                    },
+                    {
+                      "kind": {
+                        "kind": "choice",
+                        "words": [
+                          "left",
+                          "center",
+                          "right",
+                          "justify"
+                        ]
+                      },
+                      "name": "align"
+                    },
+                    {
+                      "kind": {
+                        "kind": "choice",
+                        "words": [
+                          "top",
+                          "middle",
+                          "bottom",
+                          "baseline"
+                        ]
+                      },
+                      "name": "valign"
+                    },
+                    {
+                      "kind": {
+                        "kind": "set",
+                        "min": 1,
+                        "words": [
+                          "top",
+                          "right",
+                          "bottom",
+                          "left"
+                        ]
+                      },
+                      "name": "borders"
+                    }
+                  ],
+                  "kind": "parts",
+                  "max": 1024,
+                  "min": 0,
+                  "short": "body"
+                },
+                "name": "cells",
+                "required": true
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "rows",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "video": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "choice",
+            "words": [
+              "youtube",
+              "vimeo",
+              "audioboom"
+            ]
+          },
+          "name": "provider",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 128,
+            "min": 1
+          },
+          "name": "video_id",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 999999,
+            "min": 1
+          },
+          "name": "start"
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 64,
+            "min": 1
+          },
+          "name": "hash"
+        },
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "no_cookie"
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "title"
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "caption"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    }
+  },
+  "documents": {
+    "demo.lesson": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        }
+      ],
+      "version": 1
+    },
+    "demo.page": {
+      "allow": [
+        "demo.tip",
+        "heading",
+        "list",
+        "paragraph",
+        "quote",
+        "table"
+      ],
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body"
+        }
+      ],
+      "max_depth": 4,
+      "version": 1
+    },
+    "demo.question": {
+      "fields": [
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "accepts": [
+                    "flow"
+                  ],
+                  "kind": "children",
+                  "max": 1024,
+                  "min": 1
+                },
+                "name": "body",
+                "required": true
+              }
+            ],
+            "ids": {
+              "required": true
+            },
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "parts",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 100,
+            "min": 0
+          },
+          "name": "marks",
+          "required": true
+        }
+      ],
+      "ids": {
+        "required": true
+      },
+      "version": 2
+    }
+  },
+  "fields": {
+    "demo.answer": {
+      "allow": [
+        "heading",
+        "list",
+        "paragraph",
+        "table"
+      ],
+      "kind": {
+        "accepts": [
+          "flow"
+        ],
+        "kind": "children",
+        "max": 1024,
+        "min": 1
+      },
+      "max_depth": 2
+    },
+    "demo.markdown": {
+      "kind": {
+        "kind": "markdown",
+        "max": 262144,
+        "min": 0
+      }
+    },
+    "demo.name": {
+      "kind": {
+        "kind": "plain",
+        "max": 20,
+        "min": 1
+      }
+    },
+    "demo.note": {
+      "kind": {
+        "accepts": [
+          "inline"
+        ],
+        "kind": "inline",
+        "max": 512,
+        "min": 0
+      }
+    },
+    "demo.pair": {
+      "kind": {
+        "accepts": [
+          "inline"
+        ],
+        "kind": "inline",
+        "max": 512,
+        "min": 2
+      }
+    },
+    "demo.words": {
+      "kind": {
+        "accepts": [
+          "inline"
+        ],
+        "kind": "inline",
+        "max": 512,
+        "min": 1
+      }
+    }
+  },
+  "format": "nightfire.catalogue@1"
+}

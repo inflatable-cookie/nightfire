@@ -1,8 +1,8 @@
 # Nightfire wire fixtures v2
 
 [Content format 1.0](../../../docs/knowledge/domain/content-format.md) as cases every
-implementation must agree on. Rust runs them now. TypeScript runs them through WASM
-from stage 2, and keeps [v1](../v1/README.md) until stage 4.
+implementation must agree on. Rust and TypeScript (through WASM) both run them now;
+TypeScript keeps [v1](../v1/README.md) until stage 4.
 
 | File | Each case |
 | --- | --- |

@@ -2,5 +2,6 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
   "sortPackageJson": false,
-  "trailingComma": "none"
+  "trailingComma": "none",
+  "ignorePatterns": ["ts/src/generated/**", "ts/tests/fixtures/demo-catalogue.json"]
 }

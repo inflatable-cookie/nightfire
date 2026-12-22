@@ -139,6 +139,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nightfire-wasm"
+version = "0.7.8"
+dependencies = [
+ "nightfire",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "object"
 version = "0.39.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -11,6 +11,7 @@ const expected = [
   "./editor",
   "./editor-registrations",
   "./editor-registry",
+  "./format",
   "./markdown",
   "./media-source",
   "./package.json",
@@ -23,7 +24,8 @@ const expected = [
   "./types",
   "./utils",
   "./validation",
-  "./validator-registry"
+  "./validator-registry",
+  "./wasm"
 ];
 
 // Subpaths whose target is TypeScript with no `.svelte` import, so plain `bun`
@@ -33,6 +35,7 @@ const pureTypeScript = [
   "./block-versions",
   "./core",
   "./editor-registry",
+  "./format",
   "./media-source",
   "./render-registry",
   "./rich-text",
@@ -40,7 +43,8 @@ const pureTypeScript = [
   "./types",
   "./utils",
   "./validation",
-  "./validator-registry"
+  "./validator-registry",
+  "./wasm"
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

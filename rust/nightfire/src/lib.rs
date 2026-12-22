@@ -6,6 +6,8 @@ mod catalogue;
 mod check;
 mod code;
 mod declare;
+mod export;
+mod generate;
 mod limits;
 mod markdown;
 mod read;
@@ -27,6 +29,11 @@ pub use declare::{
     BlockType, Children, Choice, Document, Field, FieldKind, Findings, HostField, Id, Inline,
     Integer, Opaque, Parts, Set, Target, Text, TextStyle, FLOW, INLINE,
 };
+pub use export::{
+    BlockData, CatalogueData, DocumentData, FieldData, HostFieldData, IdData, KindData, LoadError,
+    LoadedCatalogue, TargetData, VariantData, CATALOGUE_FORMAT,
+};
+pub use generate::{Generated, Generator};
 pub use nightfire_json;
 pub use upgrade::{Child, Content, Fields, StepError};
 pub use walk::{Item, Visit, LINK_ROLE};

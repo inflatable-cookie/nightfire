@@ -4,6 +4,7 @@ Repository scripts are proof helpers invoked through Effigy.
 
 | Script | Purpose |
 | --- | --- |
+| `build-wasm.ts` | Builds `rust/nightfire-wasm` for `wasm32-unknown-unknown` into `dist/nightfire.wasm` |
 | `check-boundaries.ts` | Proves dependency, source-graph, and bundle boundaries |
 | `check-colour-literals.ts` | Keeps colour literals in `ts/src/styles.css` |
 | `check-renderer-consumer.ts` | Installs Nightfire without Poodle and renders every core block |
@@ -17,7 +18,7 @@ Repository scripts are proof helpers invoked through Effigy.
 | `schema-documents.ts` | Shared JSON Schema loader and validator used by `check-schemas` and editor payload tests |
 | `check-sanitization.ts` | Exercises malicious markup across supported runtime shapes |
 | `check-version-sync.ts` | Proves npm/Cargo version, the `nightfire-json` pin and shared-fixture alignment |
-| `check-git-consumer.ts` | Exercises disposable npm and Cargo Git consumers |
+| `check-git-consumer.ts` | Exercises a disposable Cargo Git consumer |
 | `npm-admission.ts` | Refuses to certify a candidate from a dirty tree |
 | `npm-archive.ts` | Packs once and writes the candidate identity manifest |
 | `npm-publication.ts` | Publication authority, candidate manifest and tarball readers the npm proofs share |
