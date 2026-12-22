@@ -24,9 +24,29 @@ at the same source commit. Wire fixtures mirror the Rust assertions named in
 
 The Rust implementation comes from the same commit and source tree
 `rust/crates/underlay-nightfire` (Git tree
-`8f4f38289e40f4e00625745a68843a3e734e4dbb`). Source modules and the 35 source
-tests map one-for-one into `rust/nightfire/src`. The standalone crate adds only
-the shared-root-fixture integration test under `rust/nightfire/tests`.
+`8f4f38289e40f4e00625745a68843a3e734e4dbb`). The retained modules and tests live
+in `rust/nightfire/src`. The root fixture integration test lives in
+`rust/nightfire/tests`. Stage 1a removed the block-data hash helper and its tests.
+
+## Shared JSON source
+
+`nightfire-json` comes from `inflatable-cookie/praxis` at
+[`4aad53417cb7f296b2ec23305d55eb9303fa686a`](https://github.com/inflatable-cookie/praxis/tree/4aad53417cb7f296b2ec23305d55eb9303fa686a/rust/crates/praxis-core).
+Keep that source stable through the consumer switch.
+
+- `json.rs` retains `serde`, `serde_json` with `raw_value` and
+  `unbounded_depth`, and `serde_stacker` for strict byte admission.
+- `canonical.rs` retains `serde_jcs` 0.2.0, `sha2` 0.11.3 and `hex`
+  for canonical bytes and digests. Those first two versions and `serde_json`
+  1.0.157 are pinned to the source `rust/Cargo.lock`. The lowercase hex check
+  is local to the digest predicate.
+- `number.rs` and the Unicode helpers in `text.rs` move with no behavior
+  change. The schema pattern dispatcher and ID predicates stay in Praxis.
+- `refusal.rs` retains the generic diagnostics and the JSON subset of
+  `CoreCode` as `JsonCode`, with the same wire strings.
+- Four files from `fixtures/core/vectors` are copied byte for byte. The local
+  harness runs 175 cases for the moved helpers. Praxis keeps running the eight
+  reader cases also present in `refusal-and-diff.json`.
 
 ## Standalone adaptations
 
@@ -68,9 +88,8 @@ first tranche.
 
 ## Dependency boundary
 
-Runtime dependencies are recorded in [README.md](README.md). Rust retains only
-the source crate's `serde`, `serde_json`, `blake3`, `uuid`, and `thiserror`
-dependencies. Svelte is a peer.
+Runtime dependencies are recorded in [README.md](README.md). `nightfire` retains
+`serde`, `serde_json`, `uuid`, and `thiserror`. Svelte is a peer.
 `@inflatable-cookie/poodle-svelte` is an optional peer of editor entry points.
 `ts/src/video/render-embed.ts` starts from Poodle 0.4.4 `renderEmbed` in
 `packages/core/src/embed-input.ts`: the function and the

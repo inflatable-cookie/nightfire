@@ -66,7 +66,6 @@
 //! ```
 
 mod block;
-mod hash;
 mod media_locator;
 mod registry;
 mod strategy;
@@ -75,7 +74,6 @@ mod value;
 
 // Re-export all public types at the crate root.
 pub use block::{generate_block_id, Block, BlockData, BlockVersions, BlockVersionsError};
-pub use hash::compute_block_hash;
 pub use media_locator::{NightfireMediaLocator, NightfireMediaLocatorError};
 pub use registry::{BlockDescriptor, BlockRegistration, BlockRegistry, StrategyRegistry};
 pub use strategy::{MultiConfig, MultiConfigError, NightfireStrategy, StrategyCardinality};

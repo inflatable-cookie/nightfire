@@ -1,8 +1,12 @@
 # Format interfaces
 
 How code declares, checks, reads, renders and edits
-[content format 1.0](../domain/content-format.md). Status: approved design, not
-yet built. Names in code samples are the contract. Private structure is not.
+[content format 1.0](../domain/content-format.md). Stage 1a provides the shared
+JSON crate. Later stages implement the interfaces below.
+
+Stage 1a clarification: the copied refusal vector file includes eight reader
+cases. Praxis keeps running those cases because the readers stay there. Its
+schema-specific pattern dispatch stays there too.
 
 ## Who does what
 
@@ -163,7 +167,7 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   rules on save. Their causes carry pointers, which the editor shows in place.
 - It is built when the package is packed and is not committed. Every consumer
   installs from npm today, so installing the npm package from Git ends with 1.0.
-  The Rust crate stays tag-only.
+  The Rust crates stay tag-only.
 - An editor host with a content security policy must allow `wasm-unsafe-eval`.
   Learner-facing sites load no WASM and need no change.
 
@@ -312,17 +316,16 @@ refused on save, never dropped. Unsaved drafts are the host's own record.
 
 | `praxis-core` | Goes | Why |
 | --- | --- | --- |
-| `json`, `canonical`, `number`, `text`, and the general half of `refusal` | New crate `nightfire-json` | Nightfire needs them, and there should be one copy |
-| `schema/` | Stays | Nightfire checks from declarations, so it would not use it. Praxis records do |
+| `json`, `canonical`, `number`, `text` scalar and whitespace helpers, and the general half of `refusal` | New crate `nightfire-json` | Nightfire needs them, and there should be one copy |
+| `schema/` and the schema pattern dispatcher in `text` | Stay | Nightfire checks from declarations, so it would not use it. Praxis records do |
 | `reader`, `path` | Stay | They admit Praxis records and repository paths |
 | `id`, `pins`, `calendar`, `time`, `timezone`, `structure` | Stay | Praxis's own |
 | `praxis-blocks` | Deleted by Praxis | Its grammar is Nightfire's now |
 
-About 1,650 lines move. Two links are cut first: `text` calls ID patterns in
-`id`, and `canonical` borrows one hex helper from it. The `CoreCode` list stays
-in `praxis-core` and absorbs Nightfire's JSON codes with the same strings.
-`praxis-core` re-exports the moved modules, so other Praxis crates keep their
-imports.
+`nightfire-json` owns the generic refusal types and `JsonCode`. The latter
+keeps the existing wire strings for the JSON, canonicalization, digest and
+overflow codes. Praxis keeps `CoreCode`, adds a conversion from `JsonCode`,
+and re-exports the shared helpers when it adopts the crate.
 
 **This does not make Nightfire a framework.** Everything that moves is a pure
 function over JSON that Nightfire itself calls. No storage, HTTP, records,
@@ -331,9 +334,11 @@ authorisation, clock or product rule comes with it.
 **Proving digests unchanged**
 
 1. The `json-admission`, `canonical-digest`, `whitespace` and
-   `refusal-and-diff` vectors are copied byte for byte and pass in
-   `nightfire-json`. Vectors for functions that stay remain in Praxis.
-2. `serde_jcs`, `sha2` and `serde_json` keep the versions Praxis locks.
+   `refusal-and-diff` files are copied byte for byte. `nightfire-json` runs
+   every case for the moved code. Praxis runs the reader cases in
+   `refusal-and-diff` and its other vector files.
+2. `serde_jcs` 0.2.0, `sha2` 0.11.3 and `serde_json` 1.0.157 match the
+   Praxis lock at the [extraction commit](../../../PROVENANCE.md#shared-json-source).
 3. In Praxis, on the re-export, every existing vector passes and every generator
    reruns with no change to a committed fixture, receipt or digest.
 4. One comparison run hashes every JSON document in the content repository, and

@@ -1,0 +1,291 @@
+[
+  {
+    "id": "utf16-key-order",
+    "op": "canonical",
+    "source": "{\"\ue000\":3,\"\ud800\udc00\":2,\"A\":1,\"\uffff\":4}",
+    "expected": {
+      "ok": {
+        "text": "{\"A\":1,\"\ud800\udc00\":2,\"\ue000\":3,\"\uffff\":4}",
+        "digest": "sha256:b8d7796d0806ac9f818dc2323e907d6a4f6f24593dd2c5ab6e79a9110a55a73a"
+      }
+    }
+  },
+  {
+    "id": "jcs-number-rendering",
+    "op": "canonical",
+    "source": "[333333333.33333329,1E30,4.50,2e-3,1e-27,-0,5e-324,9223372036854775807]",
+    "expected": {
+      "ok": {
+        "text": "[333333333.3333333,1e+30,4.5,0.002,1e-27,0,5e-324,9223372036854776000]",
+        "digest": "sha256:c7fc6f98fafe9d79f34a5bccb3e8921a7d482857bd6800e54ff6b32d03fe0c2f"
+      }
+    }
+  },
+  {
+    "id": "minimal-escaping",
+    "op": "canonical",
+    "source": "{\"a\":\"\\u0041\\u000F\\n\\/\\\\\\\"\",\"z\":\"\u96ea\"}",
+    "expected": {
+      "ok": {
+        "text": "{\"a\":\"A\\u000f\\n/\\\\\\\"\",\"z\":\"\u96ea\"}",
+        "digest": "sha256:b824feee6f2c7f638ca83702b96f1ccc407de4c1d041c35702e54a39c96e3173"
+      }
+    }
+  },
+  {
+    "id": "numeric-looking-keys",
+    "op": "canonical",
+    "source": "{\"2\":2,\"10\":10,\"01\":1}",
+    "expected": {
+      "ok": {
+        "text": "{\"01\":1,\"10\":10,\"2\":2}",
+        "digest": "sha256:6ff95522d6ece2bdc4f5e99ca44b574cfe2276863abf5b93c7dfd4b656f398c4"
+      }
+    }
+  },
+  {
+    "id": "schema-identity-a",
+    "op": "canonical",
+    "source": "{\"schema\":\"praxis.example@1\",\"x\":1}",
+    "expected": {
+      "ok": {
+        "text": "{\"schema\":\"praxis.example@1\",\"x\":1}",
+        "digest": "sha256:0173520e9cdc098672f1ca5f32cff0bb5cf4088c0eef568ab38639d50f923495"
+      }
+    }
+  },
+  {
+    "id": "schema-identity-b",
+    "op": "canonical",
+    "source": "{\"schema\":\"praxis.example@2\",\"x\":1}",
+    "expected": {
+      "ok": {
+        "text": "{\"schema\":\"praxis.example@2\",\"x\":1}",
+        "digest": "sha256:8de5c85243ba4b2fbdb8a6488f15f0dc93ad8862fdfca0d2162b9fbf057a3d5b"
+      }
+    }
+  },
+  {
+    "id": "no-unicode-normalization",
+    "op": "canonical",
+    "source": "[\"\u00e9\",\"e\u0301\"]",
+    "expected": {
+      "ok": {
+        "text": "[\"\u00e9\",\"e\u0301\"]",
+        "digest": "sha256:4f9aefe2a56dde33aa0522021cb5e8692f35b700043dbee664b3611e2b92f724"
+      }
+    }
+  },
+  {
+    "id": "raw-empty",
+    "op": "hash",
+    "hex": "",
+    "expected": {
+      "ok": {
+        "prefixed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bare": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytesHex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "domain": "cw1-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  {
+    "id": "raw-bytes",
+    "op": "hash",
+    "hex": "efbbbf7b7d0d0a",
+    "expected": {
+      "ok": {
+        "prefixed": "sha256:9e1ab83190bccc9ea53ba40f856fbe5e5718bbc45eaf43a0cbd4f42fd4f01657",
+        "bare": "9e1ab83190bccc9ea53ba40f856fbe5e5718bbc45eaf43a0cbd4f42fd4f01657",
+        "bytesHex": "9e1ab83190bccc9ea53ba40f856fbe5e5718bbc45eaf43a0cbd4f42fd4f01657",
+        "domain": "cw1-sha256:9e1ab83190bccc9ea53ba40f856fbe5e5718bbc45eaf43a0cbd4f42fd4f01657"
+      }
+    }
+  },
+  {
+    "id": "raw-nonunicode",
+    "op": "hash",
+    "hex": "ff00fe",
+    "expected": {
+      "ok": {
+        "prefixed": "sha256:af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7",
+        "bare": "af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7",
+        "bytesHex": "af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7",
+        "domain": "cw1-sha256:af9ceddc9d8b08ac09e1994bfd20459b5e377425df7354dfce3501992828a5b7"
+      }
+    }
+  },
+  {
+    "id": "exclude-only-top-level",
+    "op": "exclude",
+    "value": {
+      "schema": "a",
+      "profile_digest": "delete",
+      "payload": {
+        "profile_digest": "inner"
+      }
+    },
+    "keys": [
+      "profile_digest",
+      "absent"
+    ],
+    "expected": {
+      "ok": "sha256:53bb818384a04dd9886ed6a43a226e5cf48aee1fb710ae80ec57ef32dcc2292c"
+    }
+  },
+  {
+    "id": "exclude-schema",
+    "op": "exclude",
+    "value": {
+      "schema": "a"
+    },
+    "keys": [
+      "schema"
+    ],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.canonical.forbidden_exclusion",
+          "pointer": "/schema"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "exclude-declared-dispatch",
+    "op": "exclude",
+    "value": {
+      "kind/schema": "a"
+    },
+    "keys": [
+      "kind/schema"
+    ],
+    "dispatch": "kind/schema",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.canonical.forbidden_exclusion",
+          "pointer": "/kind~1schema"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "valid-sha-digest",
+    "op": "digest",
+    "value": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "expected": {
+      "ok": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "id": "missing-prefix",
+    "op": "digest",
+    "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.invalid_format",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "upper-hex",
+    "op": "digest",
+    "value": "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.invalid_format",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "short-hex",
+    "op": "digest",
+    "value": "sha256:000000000000000000000000000000000000000000000000000000000000000",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.invalid_format",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "wrong-prefix",
+    "op": "digest",
+    "value": "sha512:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.invalid_format",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "bad-hex",
+    "op": "digest",
+    "value": "sha256:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.invalid_format",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "trailing-newline",
+    "op": "digest",
+    "value": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.invalid_format",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "digest-verify-match",
+    "op": "verify-digest",
+    "value": "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "hex": "616263",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "digest-verify-mismatch",
+    "op": "verify-digest",
+    "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "hex": "616263",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.digest.mismatch",
+          "pointer": "/digest"
+        }
+      ],
+      "truncated": false
+    }
+  }
+]

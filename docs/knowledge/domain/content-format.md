@@ -1,10 +1,10 @@
 # Content format 1.0
 
-The stored format Nightfire 1.0 reads and writes. Status: approved design, not
-yet built. `0.7.8` still uses the format in [vocabulary](vocabulary.md). How code
-declares, checks, renders and edits this format is in
-[format interfaces](../contracts/format-interfaces.md). How today's content
-converts is in [format mapping](format-mapping.md).
+The stored format approved for Nightfire 1.0. Stage 1a provides the shared
+JSON crate. `0.7.8` uses the format in [vocabulary](vocabulary.md).
+[Format interfaces](../contracts/format-interfaces.md) explains how code
+declares, checks, renders and edits the new format. [Format mapping](format-mapping.md)
+explains how today's content converts.
 
 ## Rulings
 
@@ -216,7 +216,8 @@ is refused.
 
 The canonical form is RFC 8785 JSON of the stored document. The digest is
 `<prefix>-sha256:<hex>` over those bytes, or `sha256:<hex>` without a prefix. The
-caller supplies the prefix. These are Praxis's present rules, unchanged.
+caller supplies the prefix. The `nightfire-json` crate implements the canonical
+bytes and digest helpers.
 
 The digest always covers stored content, never the upgraded or read form.
 
@@ -282,8 +283,9 @@ in plain text, `$$` in markdown, and an image with neither `alt` nor
 
 A declaration may lower a limit and never raise it. The same limits apply again
 after upgrading and to parsed markdown. JSON depth is 256 because one block level
-can use six containers, as a table does: 32 levels need about 200, and Praxis's
-present 64 would stop at 10.
+can use six containers, as a table does. Stage 1b passes 256 to the shared JSON
+parser when it admits content. The parser's default of 64 would stop at 10
+table levels.
 
 ## Examples
 
