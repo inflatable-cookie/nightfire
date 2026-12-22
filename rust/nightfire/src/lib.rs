@@ -7,6 +7,8 @@ mod check;
 mod code;
 mod declare;
 mod limits;
+mod markdown;
+mod read;
 mod shape;
 mod starter;
 mod syntax;
@@ -20,10 +22,10 @@ pub use build::{CatalogueError, Problem};
 pub use catalogue::{Catalogue, CatalogueBuilder, Checked, ReadyField};
 pub use code::{Cause, Code, Refusal};
 pub use declare::{
-    block, children, choice, code, document, field, flag, inline, integer, link, media, opaque,
-    optional, parts, plain, reference, required, set, tex, to_block, to_part, variants, BlockType,
-    Children, Choice, Document, Field, FieldKind, Findings, HostField, Id, Inline, Integer, Opaque,
-    Parts, Set, Target, Text, TextStyle, FLOW, INLINE,
+    block, children, choice, code, document, field, flag, inline, integer, link, markdown, media,
+    opaque, optional, parts, plain, reference, required, set, tex, to_block, to_part, variants,
+    BlockType, Children, Choice, Document, Field, FieldKind, Findings, HostField, Id, Inline,
+    Integer, Opaque, Parts, Set, Target, Text, TextStyle, FLOW, INLINE,
 };
 pub use nightfire_json;
 pub use upgrade::{Child, Content, Fields, StepError};

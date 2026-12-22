@@ -1,0 +1,498 @@
+[
+  {
+    "name": "empty document",
+    "content": "",
+    "blocks": []
+  },
+  {
+    "name": "plain and headings",
+    "content": "One\nline\n\n# Top\n\nBelow\n-----",
+    "blocks": [
+      "One line",
+      {
+        "type": "heading@1",
+        "level": 1,
+        "text": "Top"
+      },
+      {
+        "type": "heading@1",
+        "level": 2,
+        "text": "Below"
+      }
+    ]
+  },
+  {
+    "name": "styles and canonical order",
+    "content": "*one **two*** ~~three~~ `four`",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one ",
+            "styles": [
+              "emphasis"
+            ]
+          },
+          {
+            "text": "two",
+            "styles": [
+              "strong",
+              "emphasis"
+            ]
+          },
+          " ",
+          {
+            "text": "three",
+            "styles": [
+              "strike"
+            ]
+          },
+          " ",
+          {
+            "text": "four",
+            "styles": [
+              "code"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "hard breaks",
+    "content": "one  \ntwo\\\nthree",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          "one",
+          {
+            "break": true
+          },
+          "two",
+          {
+            "break": true
+          },
+          "three"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "rule and fenced code",
+    "content": "---\n\n```text\n<em> \\( $$\n```",
+    "blocks": [
+      {
+        "type": "rule@1"
+      },
+      {
+        "type": "code@1",
+        "language": "text",
+        "text": "<em> \\( $$\n"
+      }
+    ]
+  },
+  {
+    "name": "nested tight list and loose numbered list",
+    "content": "> - one\n>   - two\n>\n> 3. three\n>\n> 4. four",
+    "blocks": [
+      {
+        "type": "quote@1",
+        "body": [
+          {
+            "type": "list@1",
+            "items": [
+              {
+                "body": [
+                  "one",
+                  {
+                    "type": "list@1",
+                    "items": [
+                      "two"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "list@1",
+            "ordered": true,
+            "start": 3,
+            "loose": true,
+            "items": [
+              "three",
+              "four"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "table, escaped pipe, short part and image",
+    "content": "| Name | File |\n| :--- | --- |\n| A \\| B | ![Chart](media:chart-1 \"Figure\") |",
+    "blocks": [
+      {
+        "type": "table@1",
+        "rows": [
+          {
+            "cells": [
+              {
+                "header": "column",
+                "align": "left",
+                "body": [
+                  "Name"
+                ]
+              },
+              {
+                "header": "column",
+                "body": [
+                  "File"
+                ]
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "align": "left",
+                "body": [
+                  "A | B"
+                ]
+              },
+              {
+                "body": [
+                  {
+                    "type": "image@1",
+                    "media": "chart-1",
+                    "alt": "Chart",
+                    "title": "Figure"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "file link and GFM links",
+    "content": "[File](media:file-1), <https://example.com> and www.example.org, https://example.net/a(b), me@example.io.",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "link": "media:file-1",
+            "text": "File"
+          },
+          ", ",
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          },
+          " and ",
+          {
+            "link": "http://www.example.org",
+            "text": "www.example.org"
+          },
+          ", ",
+          {
+            "link": "https://example.net/a(b)",
+            "text": "https://example.net/a(b)"
+          },
+          ", ",
+          {
+            "link": "mailto:me@example.io",
+            "text": "me@example.io"
+          },
+          "."
+        ]
+      }
+    ]
+  },
+  {
+    "name": "inline and display maths before markdown syntax",
+    "content": "Compute \\(a_*b*+\\frac{1}{2}\\) now.\n\\[a\n+b\\]\nAfter.",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          "Compute ",
+          {
+            "math": "a_*b*+\\frac{1}{2}"
+          },
+          " now."
+        ]
+      },
+      {
+        "type": "math@1",
+        "tex": "a\n+b"
+      },
+      "After."
+    ]
+  },
+  {
+    "name": "maths inside code and literal escapes",
+    "content": "`\\( \\[` \\\\(",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "\\( \\[",
+            "styles": [
+              "code"
+            ]
+          },
+          " \\("
+        ]
+      }
+    ]
+  },
+  {
+    "name": "table maths unescapes its pipe",
+    "content": "| Formula |\n| --- |\n| \\(a\\|b\\) |",
+    "blocks": [
+      {
+        "type": "table@1",
+        "rows": [
+          {
+            "cells": [
+              {
+                "header": "column",
+                "body": [
+                  "Formula"
+                ]
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "body": [
+                  {
+                    "type": "paragraph@1",
+                    "text": [
+                      {
+                        "math": "a|b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "currency and double dollars",
+    "content": "Pay $2 or $$3.",
+    "blocks": [
+      "Pay $2 or $$3."
+    ],
+    "warnings": [
+      {
+        "code": "nightfire.markdown_dollars",
+        "pointer": "",
+        "detail": "Line 1, column 11. Double dollar signs display as written. Use \\(a+b\\) for inline maths or \\[a+b\\] on its own line."
+      }
+    ]
+  },
+  {
+    "name": "raw HTML",
+    "content": "é <b>x</b>",
+    "causes": [
+      {
+        "code": "nightfire.markdown_html",
+        "pointer": "",
+        "detail": "Line 1, column 3. Remove the HTML or comment. Write Markdown, or put literal markup inside backticks."
+      }
+    ]
+  },
+  {
+    "name": "comment",
+    "content": "a\n\n<!-- a -->",
+    "causes": [
+      {
+        "code": "nightfire.markdown_html",
+        "pointer": "",
+        "detail": "Line 3, column 1. Remove the HTML or comment. Write Markdown, or put literal markup inside backticks."
+      }
+    ]
+  },
+  {
+    "name": "indented code",
+    "content": "    x",
+    "causes": [
+      {
+        "code": "nightfire.markdown_indented",
+        "pointer": "",
+        "detail": "Line 1, column 5. Put three backticks on a line above and below the code, and remove the code's outer indent."
+      }
+    ]
+  },
+  {
+    "name": "unused reference definition",
+    "content": "[note]: /path",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 1, column 1. Write links inline, such as [text](https://example.com), and remove the reference definition."
+      }
+    ]
+  },
+  {
+    "name": "footnote",
+    "content": "Text[^x]",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 1, column 5. Write a link as [text](https://example.com), or put the footnote's words in the text."
+      }
+    ]
+  },
+  {
+    "name": "unclosed maths",
+    "content": "a\n\nx \\(y)",
+    "causes": [
+      {
+        "code": "nightfire.markdown_math",
+        "pointer": "",
+        "detail": "Line 3, column 3. Add the closing backslash and bracket after the TeX. If the backslash was lost, restore it. Write \\(a+b\\)."
+      }
+    ]
+  },
+  {
+    "name": "lost display opener",
+    "content": "[a+b\\]",
+    "causes": [
+      {
+        "code": "nightfire.markdown_math",
+        "pointer": "",
+        "detail": "Line 1, column 5. Add the opening backslash and bracket before the TeX, or escape the closing backslash to show it literally. Write \\[a+b\\]."
+      }
+    ]
+  },
+  {
+    "name": "image in a sentence",
+    "content": "a ![x](media:id)",
+    "causes": [
+      {
+        "code": "nightfire.markdown_image",
+        "pointer": "",
+        "detail": "Line 1, column 3. Put the image alone in its own paragraph, list item or table cell."
+      }
+    ]
+  },
+  {
+    "name": "external image",
+    "content": "![x](https://example.com/image.svg)",
+    "causes": [
+      {
+        "code": "nightfire.markdown_image",
+        "pointer": "",
+        "detail": "Line 1, column 1. Write ![alt](media:ID) with the image's media ID."
+      }
+    ]
+  },
+  {
+    "name": "legacy media image",
+    "content": "![x](media://id)",
+    "causes": [
+      {
+        "code": "nightfire.markdown_image",
+        "pointer": "",
+        "detail": "Line 1, column 1. Write media:id here."
+      }
+    ]
+  },
+  {
+    "name": "legacy media link",
+    "content": "[x](media://id)",
+    "causes": [
+      {
+        "code": "nightfire.link_refused",
+        "pointer": "",
+        "detail": "Line 1, column 1. Write media:id here."
+      }
+    ]
+  },
+  {
+    "name": "link title",
+    "content": "[x](/path \"Title\")",
+    "causes": [
+      {
+        "code": "nightfire.markdown_link_title",
+        "pointer": "",
+        "detail": "Line 1, column 1. Write the link without its title, as [text](address)."
+      }
+    ]
+  },
+  {
+    "name": "undefined explicit reference",
+    "content": "[link][missing]",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 1, column 1. Write a link as [text](https://example.com), or put the footnote's words in the text."
+      }
+    ]
+  },
+  {
+    "name": "an angle email",
+    "content": "<a@example.com>",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "link": "mailto:a@example.com",
+            "text": "a@example.com"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "table extra cell would be lost",
+    "content": "| Top |\n| --- |\n| One | Two |",
+    "causes": [
+      {
+        "code": "nightfire.table_uneven",
+        "pointer": "",
+        "detail": "Line 3, column 1. This row has more cells than the heading. Add headings for the extra columns or move their text into another row."
+      }
+    ]
+  },
+  {
+    "name": "table with no heading",
+    "content": "| --- | --- |\n| One | Two |",
+    "causes": [
+      {
+        "code": "nightfire.table_uneven",
+        "pointer": "",
+        "detail": "Line 1, column 1. Add a heading row above the pipe table's delimiter row."
+      }
+    ]
+  },
+  {
+    "name": "unescaped pipe in a table formula",
+    "content": "| Formula |\n| --- |\n| \\(a|b\\) |",
+    "causes": [
+      {
+        "code": "nightfire.markdown_math",
+        "pointer": "",
+        "detail": "Line 3, column 3. Use inline maths in a table cell and escape each pipe, as in \\(a\\|b\\)."
+      }
+    ]
+  }
+]

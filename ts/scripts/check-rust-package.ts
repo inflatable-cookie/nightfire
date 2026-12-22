@@ -38,7 +38,7 @@ const packages = [
   {
     name: "nightfire",
     fixtureRoot: root,
-    fixtures: ["accepted", "upgraded", "refused", "tidied"].map(
+    fixtures: ["accepted", "upgraded", "refused", "tidied", "markdown"].map(
       (name) => `fixtures/wire/v2/${name}.json`
     )
   }

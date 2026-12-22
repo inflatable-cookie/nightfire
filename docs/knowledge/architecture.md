@@ -1,7 +1,7 @@
 # Architecture
 
-This describes the repository through stage 1b: Rust reads format 1.0 and
-TypeScript still reads 0.x. The approved 1.0 design is in
+Through stage 1c, Rust reads format 1.0 and makes the reading form, including
+parsed markdown. TypeScript still reads 0.x. The approved 1.0 design is in
 [content format](domain/content-format.md) and
 [format interfaces](contracts/format-interfaces.md); each build stage updates
 this file.

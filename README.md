@@ -218,6 +218,8 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
 - `serde` and `serde_json`: Rust JSON values and refusal serialization.
 - `serde_jcs`, `sha2`, `hex`, and `serde_stacker`: canonical JSON, digest
   bytes, and stack growth during admission in [nightfire-json](rust/nightfire-json/README.md).
+- Rust Markdown runs through `pulldown-cmark` offset events and returns typed
+  blocks. See [nightfire](rust/nightfire/README.md).
 
 Test-only packages provide Bun types, TypeScript/Svelte checking, jsdom, and DOM
 component assertions. The completed repository must contain no Underlay,

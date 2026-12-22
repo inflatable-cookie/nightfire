@@ -114,6 +114,16 @@ stored ProseMirror JSON vocabulary to semantic HTML without TipTap or Poodle.
 Underlay, SvelteKit, Vite, bits-ui, lucide-svelte, zod, and smol-toml are not
 dependencies or transitive framework assumptions of the retained source.
 
+## Rust markdown source
+
+Nightfire uses [pulldown-cmark 0.13.6](https://github.com/pulldown-cmark/pulldown-cmark/tree/v0.13.6)
+with default features disabled. Its retained parser surface is
+`src/parse.rs` (offset events and reference definitions), `src/firstpass.rs`
+(block structure and GFM tables), and the event vocabulary and extension flags
+in `src/lib.rs`. Nightfire converts those events directly into typed content.
+Dialect checks, TeX delimiters and bare links are local. The bare link rules
+follow the [GFM specification](https://github.github.com/gfm/#autolinks-extension-).
+
 ## Static tooling
 
 Five devDependencies carry the TypeScript and Svelte static gates:

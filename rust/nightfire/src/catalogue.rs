@@ -3,6 +3,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
+    sync::OnceLock,
 };
 
 use nightfire_json::canonical::{canonical_bytes, domain_digest, CanonicalError};
@@ -14,7 +15,8 @@ use crate::{
     check::{self, Checker},
     code::{Cause, Refusal},
     declare::{BlockType, Decl, Document, Field, HostField, Kind, Narrow},
-    starter, syntax, tidy, upgrade,
+    markdown::Expansions,
+    read, starter, syntax, tidy, upgrade,
     walk::{self, Visit},
 };
 
@@ -35,6 +37,8 @@ pub struct Catalogue {
     pub(crate) documents: BTreeMap<String, DocumentDecl>,
     pub(crate) members: Members,
     pub(crate) shallowest: Shallowest,
+    pub(crate) markdown_accepts: BTreeSet<String>,
+    pub(crate) declaration_key: OnceLock<Result<String, CanonicalError>>,
 }
 
 impl fmt::Debug for Catalogue {
@@ -162,17 +166,24 @@ impl Catalogue {
 
     fn finish<'a>(&'a self, root: Root<'a>, stored: Value) -> Result<Checked<'a>, Refusal> {
         let passed = Checker::new(self, Some(root.narrow())).root(root, &stored)?;
-        let current = if passed.outdated {
-            Some(upgrade::upgrade(self, root, &stored)?)
+        read::check_expanded(&stored, &passed.markdown)?;
+        let (current, current_markdown) = if passed.outdated {
+            let (current, passed) = upgrade::upgrade(self, root, &stored)?;
+            (Some(current), Some(passed.markdown))
         } else {
-            None
+            (None, None)
         };
+        if let Some((value, markdown)) = current.as_ref().zip(current_markdown.as_ref()) {
+            read::check_expanded(value, markdown).map_err(upgrade::after_upgrading)?;
+        }
         Ok(Checked {
             catalogue: self,
             root,
             stored,
             current,
             warnings: passed.warnings,
+            stored_markdown: passed.markdown,
+            current_markdown,
         })
     }
 
@@ -302,6 +313,8 @@ pub struct Checked<'a> {
     stored: Value,
     current: Option<Value>,
     warnings: Vec<Cause>,
+    stored_markdown: Expansions,
+    current_markdown: Option<Expansions>,
 }
 
 impl fmt::Debug for Checked<'_> {
@@ -344,9 +357,36 @@ impl Checked<'_> {
         &self.warnings
     }
 
+    /// Makes the renderer's reading form from the checked, current content.
+    #[must_use]
+    pub fn read(&self) -> Value {
+        read::reading(
+            self.catalogue,
+            self.root,
+            self.current(),
+            self.current_markdown
+                .as_ref()
+                .unwrap_or(&self.stored_markdown),
+        )
+    }
+
+    /// The cache key for [Self::read], scoped to the host's build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input can't be written as canonical JSON.
+    pub fn cache_key(&self, build_id: &str) -> Result<String, CanonicalError> {
+        read::cache_key(self.catalogue, self.root, &self.stored, build_id)
+    }
+
     /// Visits the stored form in document order, at every depth.
     #[must_use]
     pub fn walk(&self) -> Vec<Visit<'_>> {
-        walk::walk(self.catalogue, self.root, &self.stored)
+        walk::walk(
+            self.catalogue,
+            self.root,
+            &self.stored,
+            &self.stored_markdown,
+        )
     }
 }

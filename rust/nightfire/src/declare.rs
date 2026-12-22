@@ -2,6 +2,7 @@
 
 use std::{collections::BTreeSet, fmt, ops::RangeInclusive, sync::Arc};
 
+use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -21,7 +22,7 @@ pub(crate) type Step = Arc<dyn Fn(Fields) -> Result<Fields, StepError> + Send + 
 type OpaqueCheck = Arc<dyn Fn(&Value) -> Result<(), String> + Send + Sync>;
 
 /// One named field of a block, part, variant or document.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Field {
     pub(crate) name: String,
     pub(crate) required: bool,
@@ -50,7 +51,7 @@ pub fn optional(name: &str, kind: impl Into<FieldKind>) -> Field {
 #[derive(Debug, Clone)]
 pub struct FieldKind(pub(crate) Kind);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) enum Kind {
     Text(Text),
     Inline(Inline),
@@ -79,7 +80,7 @@ macro_rules! field_kinds {
 field_kinds!(Text Inline Integer Choice Set Children Parts Opaque);
 
 /// How a string is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum TextStyle {
     /// Words to display. A newline displays as a space.
     Plain,
@@ -87,10 +88,12 @@ pub enum TextStyle {
     Code,
     /// TeX, kept exactly.
     Tex,
+    /// Strict Markdown source.
+    Markdown,
 }
 
 /// A string field.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Text {
     pub(crate) style: TextStyle,
     pub(crate) min: usize,
@@ -104,7 +107,7 @@ impl Text {
             min: 1,
             max: match style {
                 TextStyle::Plain => limits::PLAIN_CHARS,
-                TextStyle::Code | TextStyle::Tex => limits::LONG_CHARS,
+                TextStyle::Code | TextStyle::Tex | TextStyle::Markdown => limits::LONG_CHARS,
             },
         }
     }
@@ -140,8 +143,14 @@ pub fn tex() -> Text {
     Text::new(TextStyle::Tex)
 }
 
+/// Text in the frozen Nightfire Markdown dialect.
+#[must_use]
+pub fn markdown() -> Text {
+    Text::new(TextStyle::Markdown)
+}
+
 /// Text with styles, links, breaks, maths and [`INLINE`] blocks.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Inline {
     pub(crate) accepts: BTreeSet<String>,
     pub(crate) min: usize,
@@ -183,7 +192,7 @@ pub fn inline() -> Inline {
 }
 
 /// A whole number.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Integer {
     pub(crate) range: RangeInclusive<i64>,
     pub(crate) default: Option<i64>,
@@ -216,7 +225,7 @@ pub fn flag() -> FieldKind {
 }
 
 /// One of several words.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Choice {
     pub(crate) words: Vec<String>,
     pub(crate) default: Option<String>,
@@ -242,7 +251,7 @@ pub fn choice<'n>(words: impl IntoIterator<Item = &'n str>) -> Choice {
 }
 
 /// Some of several words, written in their declared order.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Set {
     pub(crate) words: Vec<String>,
     pub(crate) min: usize,
@@ -277,7 +286,7 @@ pub fn link() -> FieldKind {
 }
 
 /// What a [`reference()`] points at.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum Target {
     /// A block, by type name.
     Block(String),
@@ -304,7 +313,7 @@ pub fn reference(target: Target) -> FieldKind {
 }
 
 /// A named array of blocks.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Children {
     pub(crate) accepts: BTreeSet<String>,
     pub(crate) min: usize,
@@ -343,7 +352,7 @@ pub fn children(accepts: &str) -> Children {
 }
 
 /// A named array of parts.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Parts {
     pub(crate) fields: Vec<Field>,
     pub(crate) ids: Id,
@@ -409,6 +418,12 @@ pub fn variants<'n, F: IntoIterator<Item = Field>>(
 #[derive(Clone)]
 pub struct Opaque(pub(crate) OpaqueCheck);
 
+impl Serialize for Opaque {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_unit()
+    }
+}
+
 impl fmt::Debug for Opaque {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Opaque")
@@ -425,10 +440,18 @@ pub fn opaque(check: impl Fn(&Value) -> Result<(), String> + Send + Sync + 'stat
 type IdFormat = (String, fn(&str) -> bool);
 
 /// Whether something needs an ID, and any stricter grammar for it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Id {
     pub(crate) required: bool,
+    #[serde(serialize_with = "id_format_name")]
     pub(crate) format: Option<IdFormat>,
+}
+
+fn id_format_name<S: Serializer>(
+    format: &Option<IdFormat>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    format.as_ref().map(|(name, _)| name).serialize(serializer)
 }
 
 impl Id {
@@ -525,13 +548,15 @@ pub struct Document {
 }
 
 /// Which blocks may appear anywhere under a root, and how deep.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct Narrow {
     pub(crate) allow: Option<BTreeSet<String>>,
     pub(crate) max_depth: usize,
     /// The catalogue's members that `allow` leaves in, once it is built.
+    #[serde(skip)]
     pub(crate) members: Option<Members>,
     /// The same for the catalogue's shallowest types.
+    #[serde(skip)]
     pub(crate) shallowest: Option<Shallowest>,
 }
 
@@ -667,6 +692,7 @@ fn owned<'n>(names: impl IntoIterator<Item = &'n str>) -> BTreeSet<String> {
 }
 
 /// A declaration the catalogue has checked.
+#[derive(Serialize)]
 pub(crate) struct Decl {
     pub(crate) name: String,
     pub(crate) owner: Owner,
@@ -676,7 +702,7 @@ pub(crate) struct Decl {
 }
 
 /// Which key carries `name@version`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub(crate) enum Owner {
     Block,
     Document,
@@ -698,11 +724,14 @@ impl Owner {
     }
 }
 
+#[derive(Serialize)]
 pub(crate) struct Version {
     pub(crate) number: u32,
     pub(crate) fields: Vec<Field>,
+    #[serde(skip)]
     pub(crate) rules: Vec<Rule>,
     /// The step to the next version. Present on all but the last.
+    #[serde(skip)]
     pub(crate) upgrade: Option<Step>,
 }
 

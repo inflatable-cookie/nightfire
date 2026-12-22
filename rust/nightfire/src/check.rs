@@ -17,6 +17,7 @@ use crate::{
         TextStyle, Version,
     },
     limits,
+    markdown::{self, Expansions, Position},
     shape::{self, Problem, Shape},
     syntax::{self, Address, STYLES},
     tidy,
@@ -29,6 +30,7 @@ pub(crate) struct Passed {
     /// Whether any block or the document is older than its current version.
     pub(crate) outdated: bool,
     pub(crate) warnings: Vec<Cause>,
+    pub(crate) markdown: Expansions,
 }
 
 /// What an ID belongs to.
@@ -67,7 +69,9 @@ pub(crate) struct Checker<'a> {
     outdated: bool,
     ids: BTreeMap<String, Named>,
     /// Pointer, ID and what it should name. A link may name anything.
-    references: Vec<(String, String, Option<&'a Target>)>,
+    references: Vec<(String, String, Option<&'a Target>, Option<Position>)>,
+    markdown: Expansions,
+    markdown_site: Option<(usize, Position)>,
 }
 
 impl<'a> Checker<'a> {
@@ -86,6 +90,8 @@ impl<'a> Checker<'a> {
             outdated: false,
             ids: BTreeMap::new(),
             references: Vec::new(),
+            markdown: Expansions::new(),
+            markdown_site: None,
         }
     }
 
@@ -114,6 +120,7 @@ impl<'a> Checker<'a> {
             None => Ok(Passed {
                 outdated: self.outdated,
                 warnings: self.warnings,
+                markdown: self.markdown,
             }),
         }
     }
@@ -156,8 +163,9 @@ impl<'a> Checker<'a> {
 
     fn refuse(&mut self, code: Code, detail: impl Into<String>) {
         self.refused += 1;
-        self.causes
-            .push_with_detail(code, self.pointer.as_str(), detail);
+        let (pointer, detail) = self.location(detail.into());
+        let cause = Cause::with_detail(code, pointer, detail);
+        self.causes.push_cause(cause);
     }
 
     /// Whether a refusal already has more causes than it keeps. Checking on would
@@ -168,8 +176,16 @@ impl<'a> Checker<'a> {
 
     fn warn(&mut self, code: Code, detail: impl Into<String>) {
         if self.warnings.len() < MAX_CAUSES {
-            let warning = Cause::with_detail(code, self.pointer.as_str(), detail);
+            let (pointer, detail) = self.location(detail.into());
+            let warning = Cause::with_detail(code, pointer, detail);
             self.warnings.push(warning);
+        }
+    }
+
+    fn location(&self, detail: String) -> (&str, String) {
+        match self.markdown_site {
+            Some((length, position)) => (&self.pointer[..length], position.detail(&detail)),
+            None => (&self.pointer, detail),
         }
     }
 
@@ -441,11 +457,19 @@ impl<'a> Checker<'a> {
 
     fn record(&mut self, findings: Findings) {
         for cause in findings.refusals {
+            if self.markdown_site.is_some() {
+                self.refuse(cause.code, cause.detail.unwrap_or_default());
+                continue;
+            }
             self.refused += 1;
             let pointer = format!("{}{}", self.pointer, cause.pointer);
             self.causes.push_cause(Cause { pointer, ..cause });
         }
         for cause in findings.warnings {
+            if self.markdown_site.is_some() {
+                self.warn(cause.code, cause.detail.unwrap_or_default());
+                continue;
+            }
             if self.warnings.len() < MAX_CAUSES {
                 let pointer = format!("{}{}", self.pointer, cause.pointer);
                 self.warnings.push(Cause { pointer, ..cause });
@@ -519,12 +543,16 @@ impl<'a> Checker<'a> {
 
     fn enter(&mut self, scope: &mut Scope<'a>, kind: &'a Kind, value: &Value) {
         match (kind, value) {
+            (Kind::Text(rule), Value::String(words)) if rule.style == TextStyle::Markdown => {
+                self.markdown(rule, words);
+            }
             (Kind::Text(rule), Value::String(words)) => self.advise(rule.style, words),
             (Kind::Inline(rule), _) => self.inline(Some(rule), value),
             (Kind::Link, Value::String(address)) => self.address(address),
             (Kind::Reference(target), Value::String(id)) => {
                 let pointer = self.pointer.clone();
-                self.references.push((pointer, id.clone(), Some(target)));
+                self.references
+                    .push((pointer, id.clone(), Some(target), None));
             }
             (Kind::Children(rule), Value::Array(blocks)) => {
                 for (index, block) in blocks.iter().enumerate() {
@@ -672,7 +700,7 @@ impl<'a> Checker<'a> {
     }
 
     fn resolve_references(&mut self) {
-        for (pointer, id, target) in std::mem::take(&mut self.references) {
+        for (pointer, id, target, site) in std::mem::take(&mut self.references) {
             if self.full() {
                 return;
             }
@@ -696,15 +724,58 @@ impl<'a> Checker<'a> {
                 _ => continue,
             };
             self.refused += 1;
+            let detail = match site {
+                Some(position) => position.detail(&detail),
+                None => detail,
+            };
             self.causes.push_with_detail(code, pointer, detail);
         }
     }
 
     fn address(&mut self, address: &str) {
         if let Some(Address::Internal(id)) = syntax::parse_address(address) {
-            let pointer = self.pointer.clone();
-            self.references.push((pointer, id.to_owned(), None));
+            let (pointer, site) = self
+                .markdown_site
+                .map_or((self.pointer.as_str(), None), |(length, site)| {
+                    (&self.pointer[..length], Some(site))
+                });
+            self.references
+                .push((pointer.to_owned(), id.to_owned(), None, site));
         }
+    }
+
+    fn markdown(&mut self, rule: &Text, words: &str) {
+        let parsed = match markdown::parse(self.catalogue, words) {
+            Ok(parsed) => parsed,
+            Err(problem) => {
+                self.refuse(problem.code, problem.detail());
+                return;
+            }
+        };
+        if parsed.blocks.is_empty() && rule.min > 0 {
+            self.refuse(
+                Code::FieldInvalid,
+                "Line 1, column 1. Write at least one Markdown block.",
+            );
+            return;
+        }
+        if let Some(position) = parsed.dollars {
+            self.warn(Code::MarkdownDollars, position.detail(
+                r"Double dollar signs display as written. Use \(a+b\) for inline maths or \[a+b\] on its own line.",
+            ));
+        }
+        let flow = &self.catalogue.markdown_accepts;
+        let length = self.pointer.len();
+        for (index, (block, position)) in parsed.blocks.iter().zip(parsed.positions).enumerate() {
+            self.markdown_site = Some((length, position));
+            self.at_index(index, |this| this.block(flow, block, Home::Children));
+            self.markdown_site = None;
+            if self.full() {
+                return;
+            }
+        }
+        self.markdown
+            .insert(self.pointer.clone(), parsed.blocks.into());
     }
 
     // Text
@@ -720,7 +791,7 @@ impl<'a> Checker<'a> {
 
     fn advise(&mut self, style: TextStyle, words: &str) {
         match style {
-            TextStyle::Plain => {
+            TextStyle::Plain if self.markdown_site.is_none() => {
                 if let Some(marker) = markdown_marker(words) {
                     let detail = format!(
                         "This is plain text, so {marker} displays as written. For formatting, use \
@@ -737,7 +808,7 @@ impl<'a> Checker<'a> {
             TextStyle::Tex if words.contains('\t') => {
                 self.warn(Code::TexTab, shape::undoubled("t", "times"));
             }
-            TextStyle::Code | TextStyle::Tex => {}
+            TextStyle::Plain | TextStyle::Code | TextStyle::Tex | TextStyle::Markdown => {}
         }
     }
 

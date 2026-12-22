@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use crate::{
     catalogue::{Catalogue, Root},
     declare::{Decl, Field, Kind, TextStyle, Version},
+    markdown::Expansions,
     syntax::{self, Address},
 };
 
@@ -48,6 +49,8 @@ pub struct Visit<'a> {
     /// Its JSON Pointer in the stored content.
     pub pointer: String,
     anchor: Anchor<'a>,
+    /// Zero-based position among the Markdown field's media, if applicable.
+    pub markdown_media: Option<usize>,
 }
 
 /// The nearest object with an ID, and the length of the pointer to it.
@@ -58,10 +61,14 @@ impl Visit<'_> {
     /// from the root when none has.
     #[must_use]
     pub fn locator(&self) -> String {
-        match self.anchor {
+        let mut locator = match self.anchor {
             Some((id, length)) => format!("{id}#{}", &self.pointer[length..]),
             None => format!("#{}", self.pointer),
+        };
+        if let Some(index) = self.markdown_media {
+            locator.push_str(&format!("#{index}"));
         }
+        locator
     }
 }
 
@@ -69,9 +76,12 @@ pub(crate) fn walk<'a>(
     catalogue: &'a Catalogue,
     root: Root<'a>,
     stored: &'a Value,
+    markdown: &'a Expansions,
 ) -> Vec<Visit<'a>> {
     let mut walker = Walker {
         catalogue,
+        markdown,
+        inside_markdown: None,
         pointer: String::new(),
         anchor: None,
         visits: Vec::new(),
@@ -94,6 +104,8 @@ pub(crate) fn walk<'a>(
 
 struct Walker<'a> {
     catalogue: &'a Catalogue,
+    markdown: &'a Expansions,
+    inside_markdown: Option<usize>,
     pointer: String,
     anchor: Anchor<'a>,
     visits: Vec<Visit<'a>>,
@@ -101,14 +113,28 @@ struct Walker<'a> {
 
 impl<'a> Walker<'a> {
     fn found(&mut self, item: Item<'a>) {
+        let markdown_media = if matches!(item, Item::Media { .. }) {
+            self.inside_markdown.as_mut().map(|index| {
+                let current = *index;
+                *index += 1;
+                current
+            })
+        } else {
+            None
+        };
         self.visits.push(Visit {
             item,
             pointer: self.pointer.clone(),
             anchor: self.anchor,
+            markdown_media,
         });
     }
 
     fn at(&mut self, segment: &str, visit: impl FnOnce(&mut Self)) {
+        if self.inside_markdown.is_some() {
+            visit(self);
+            return;
+        }
         let length = self.pointer.len();
         // Declared names and indexes need no escaping.
         self.pointer.push('/');
@@ -143,6 +169,13 @@ impl<'a> Walker<'a> {
 
     fn field(&mut self, kind: &'a Kind, value: &'a Value) {
         match (kind, value) {
+            (Kind::Text(rule), _) if rule.style == TextStyle::Markdown => {
+                if let Some(Value::Array(blocks)) = self.markdown.get(&self.pointer) {
+                    self.inside_markdown = Some(0);
+                    self.each(blocks, Self::block);
+                    self.inside_markdown = None;
+                }
+            }
             (Kind::Text(rule), Value::String(words)) => self.found(Item::Text(rule.style, words)),
             (Kind::Inline(_), _) => self.inline(value),
             (Kind::Media(role), Value::String(id)) => self.found(Item::Media { id, role }),

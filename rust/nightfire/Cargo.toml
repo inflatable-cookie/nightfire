@@ -10,6 +10,7 @@ repository = "https://github.com/inflatable-cookie/nightfire"
 
 [dependencies]
 nightfire-json = { workspace = true }
+pulldown-cmark = { version = "=0.13.6", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
