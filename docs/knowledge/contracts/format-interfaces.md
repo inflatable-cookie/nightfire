@@ -45,8 +45,8 @@ pub fn tip() -> BlockType {
 | `media(role)` | A media ID, with a role the host understands |
 | `link` | An address |
 | `reference(to)` | An ID in this document: a block type or a named part |
-| `children(accepts)` | Blocks, with a minimum and maximum |
-| `parts(fields)` | Parts, with their own fields and an ID rule |
+| `children(accepts)` | Blocks, with a minimum (1 by default) and maximum |
+| `parts(fields)` | Parts, with their own fields, an ID rule and the same minimum |
 | `variants` | One of several objects, by `kind` |
 | `opaque(check)` | JSON another format owns, such as a workbook. It cannot hold Nightfire blocks |
 
@@ -58,11 +58,13 @@ without changing either. A type may be in both.
 
 **What a document allows.** A document may narrow the whole tree with a list of
 names or groups and a lower depth limit. The Aikido Board's page body leaves out
-images this way. Learner answers allow `paragraph`, `heading`, `list` and `table`
+`image`, `video` and `download` this way, because the Board has no media library
+yet. Learner answers allow `paragraph`, `heading`, `list` and `table`
 at depth 2, which also makes lists flat.
 
 **Rules a declaration cannot say** are functions on a block type or document,
-such as "every row covers the same width". They run after the declared checks.
+such as "every row covers the same width". Each belongs to one version and runs
+after that version's declared checks.
 
 ## The catalogue
 
@@ -74,10 +76,10 @@ let catalogue = Catalogue::starter()
     .document(document("acow.lesson", 1, [required("body", children(FLOW))]))
     .build()?;
 
-let checked = catalogue.check_bytes(stored)?;     // strict JSON, then every block
+let checked = catalogue.check_bytes(stored)?;     // strict JSON, every block, every upgrade
 let digest = checked.digest("acow.lesson")?;      // stored form
-let reading = checked.read()?;                    // for renderers
-let editing = checked.current()?;                 // current versions, markdown as text
+let reading = checked.read();                     // for renderers
+let editing = checked.current();                  // current versions, markdown as text
 ```
 
 `check_field` does the same for one field in a host's own record. `tidy` puts
@@ -85,8 +87,22 @@ content in its one canonical form. Checked content carries its warnings.
 
 A catalogue is a value, not a global. `build` refuses a repeated name, a product
 name without a prefix, a missing upgrade step, an accept list naming nothing, a
-reserved field name, parts nested over two deep, and a block that can only
-contain itself.
+reserved field name, parts nested over two deep, a block that can only contain
+itself, a minimum of 0 on an optional field, a default on a required one, and one
+field name holding different kinds of thing in two variants.
+
+**Upgrade order** is in
+[content format](../domain/content-format.md#versions-and-upgrades). `check_bytes`
+runs all of it and parses markdown, so content that passes the check before a save
+can always be read by the same catalogue. Blocks reach an upgrade function as a sealed `Child` type with no way to look inside, and
+the caller counts them in and out.
+
+**Read key.** `catalogue.read_key(build_id)` is a SHA-256 over Nightfire's
+version, every declaration and an ID for the app's build. Upgrade functions can't
+be hashed, so the build ID covers them: each deployment starts a fresh cache. A
+host caches a reading form under the content digest and this key together. An app
+with no build ID doesn't cache. Making a reading form is cheap, so losing the
+cache costs little.
 
 **Checking follows the declaration directly.** Each block is checked against its
 own fields, then its child fields are entered. Every object is closed and every
@@ -140,7 +156,7 @@ product's `catalogue.json`, so a product builds no WASM of its own.
 ## Rendering
 
 ```svelte
-<NightfireRenderer content={reading} {renderers} {media} {maths} />
+<NightfireRenderer {reading} {renderers} {media} {maths} {links} />
 ```
 
 ```svelte
@@ -158,17 +174,37 @@ product's `catalogue.json`, so a product builds no WASM of its own.
 - A renderer is registered for a name and version. `assertRenderers(catalogue,
   renderers)` fails a product's tests when one is missing. At runtime a missing
   renderer leaves a visible `data-nightfire-missing` marker, reports through
-  `onProblem`, and still renders the block's child fields in declared order.
+  `onProblem`, and still renders the block's child and inline fields in declared
+  order.
+- The reading form carries what that needs, so the renderer takes no catalogue.
+  `fields` has one entry for the root and one for each block type present, listing
+  only the fields that hold blocks or inline text, in declared order and including
+  those inside parts and variants:
+
+  ```json
+  { "read": "nightfire.read@1",
+    "fields": {
+      "acow.lesson@1": [["body", "blocks"]],
+      "acow.columns@1": [["stem", "blocks"], ["columns", [["title", "inline"], ["body", "blocks"]]]] },
+    "content": { "schema": "acow.lesson@1", "body": [
+      { "type": "acow.columns@1", "stem": ["Pick one."], "columns": [{ "title": "Left", "body": ["Plain"] }] }] } }
+  ```
+
+  For a single field read with `check_field`, `content` is that field's value and
+  `fields` has `"root": "blocks"` or `"root": "inline"` in place of the schema.
 - Today's renderer skips a block it doesn't know without saying so. That ends.
 - Renderers build elements, never HTML strings, so there is no `{@html}`,
   `marked` or DOMPurify in the finished package. A boundary check keeps it so. The
   renderer checks link addresses again before writing them.
-- A video frame is built from `provider` and `video_id`. Pasted embed HTML is
-  gone.
+- A video frame is built from the block's own fields. Pasted embed HTML is gone.
+- `links` is the product's rule for a link's `target` and `rel`. Without one, links
+  open in the same page.
 - Maths is the product's component. It receives `tex` and `display`. Without
   one, the TeX shows as text.
 - `media.resolve(id)` stays synchronous and gives the address, width, height and
   file facts. An unknown ID renders inert.
+- Neighbouring table rows whose cells are all headers form a `<thead>`; the rest
+  form a `<tbody>`, as today.
 - A list without `loose`, and a cell holding one paragraph, render that text
   without a `<p>`. A header cell carries `scope`.
 - Passing stored content instead of the reading form is a clear error.
@@ -250,7 +286,9 @@ its name, position and depth.
 | Unknown type or newer version | Shows a card with its name. The block is kept exactly, and can be moved, copied or deleted but not edited or retyped. Saving is refused, naming the block, until it goes or the server learns it |
 
 The host opens such a document with `catalogue.open(stored)`, which returns the
-editing form and the causes instead of a refusal. Only an editor may use it.
+editing form and the causes instead of a refusal. A block that fails its check
+stays sealed exactly as stored, and the blocks around it still upgrade. Only an
+editor may use it.
 
 **Saving.** The editor shows causes and warnings beside the block they point to.
 An unfinished block, such as an image without media, stays in the editor and is
@@ -297,26 +335,50 @@ Nucleus holds the tasks. This is the order the code needs and what each stage
 removes. `main` cannot be released from stage 1 until stage 5, so `0.7.x` fixes
 come from a branch cut at `v0.7.8`.
 
+Each stage is one pull request that can pass every check in `effigy qa` by itself. It deletes or ports every test and gate that touches
+what it removes, in the same pull request, and updates the knowledge files it
+makes untrue.
+
 | Stage | Adds | Deletes |
 | --- | --- | --- |
 | 1a. Rust JSON | `nightfire-json`, with vectors and digest proof | `hash.rs` and `blake3` |
-| 1b. Rust core | Declarations, catalogue, checking, tidy, upgrades, walker, starter blocks, limits, fixtures v2 | `block`, `value`, `registry`, `strategy`, `validation` and `media_locator` in Rust, about 1,050 lines, and their tests |
-| 1c. Markdown | The dialect, its conformance set, the reading form | Nothing |
-| 2. TypeScript core | WASM crate and loader, generator, generated types and schemas | Hand-written `schemas/`, `check-schemas`, the npm Git-install proof |
+| 1b. Rust core | Declarations, catalogue, checking, tidy, upgrades, walker, starter blocks except `markdown`, limits, fixtures v2 | `block`, `value`, `registry`, `strategy`, `validation` and `media_locator` in Rust, about 1,050 lines, and their tests |
+| 1c. Markdown | The dialect and its conformance set, the `markdown` field and block, walking into markdown, the reading form | Nothing |
+| 2. TypeScript core | WASM crate and loader, generator, generated types and schemas | The npm Git-install proof |
 | 3. Renderer | `NightfireRenderer`, `Blocks`, `Inline`, starter renderers | All 0.x renderers, `rich-text/` rendering and its inline-node registry, `render-embed`, the render registry |
-| 4. Editor | Store, `BlockList`, writing surface, field components, starter editors | All 0.x editors, `safe-markdown`, `html.ts`, `marked` and `isomorphic-dompurify` (their table and markdown previews use them until now), `strategies`, the editor and validator registries, `block-versions`, `media-locator`, `utils`, `types` and the other 0.x core modules; fixtures v1 |
+| 4. Editor | Store, `BlockList`, writing surface, field components, starter editors | All 0.x editors, `safe-markdown`, `html.ts`, `marked` and `isomorphic-dompurify` (their table and markdown previews use them until now), `strategies`, the editor and validator registries, `block-versions`, `media-locator`, `utils`, `types` and the other 0.x core modules; hand-written `schemas/` and `check-schemas`; fixtures v1 |
 | 5. Release candidate | `nightfire-convert` ([mapping](../domain/format-mapping.md)), prerelease publishing under a `next` tag, consumer guide | On `1.0.0`: `nightfire-convert` |
 
-- Each stage is one reviewable pull request with its own tests, and updates the
-  knowledge files it makes untrue.
-- 1b must prove: 160 nesting block types check in time proportional to the
-  document; a 32-deep document passes and 33 is refused; every refusal code has a
-  fixture; an old upgrade that produces old children still works.
-- 1c must prove: a corpus comparison against today's `marked`, listing every
-  difference; random input never panics.
-- 3 must prove: server output needs no WASM, and a custom block renders inside a
-  list inside a table cell.
-- 4 must prove: every key in the table at depth 1 and depth 5, undo across
+**Tests and gates that move with each stage**
+
+| Stage | What changes with it |
+| --- | --- |
+| 1a | `hash_tests` goes. The Rust package proof covers both crates |
+| 1b | The old Rust tests and `wire_conformance.rs` go. The Rust package and Cargo Git-consumer proofs move to the new API and fixtures v2. TypeScript keeps checking fixtures v1 |
+| 2 | `check-exports`, `check-pack` and the boundary check learn the new entry points and WASM file. A new conformance test runs fixtures v2 through WASM |
+| 3 | Tests of only the old renderers go. The item list, rich text, image, video, download and self-registration tests keep their editor half and lose their renderer half and its imports. The boundary check stops opening `render-registry.ts` and the old render entry points, and starts refusing `{@html}` in the new ones. The export, pack and renderer-consumer checks follow. The sanitizer tests keep the markdown preview cases |
+| 4 | The remaining 0.x tests, the sanitizer gate, the schema checks and the payload proof that uses them go. Every check still reading fixtures v1 moves to v2 |
+
+**What each stage must prove**
+
+- 1b: 160 nesting block types check in time proportional to the document. A
+  32-deep document passes and 33 is refused. Every refusal code outside
+  `markdown_*` has a fixture. With a test-only `paragraph@2`, stored strings still
+  read, and the new version is never written as a string.
+- 1b, upgrades: these each have a fixture. A parent step that would replace a
+  field holding an unknown block with no ID is never run, and the refusal points
+  at that stored block. A step that drops a valid child is refused. A step whose
+  result is wrong is refused even when the next step would mend it. A step that
+  writes an older child still works.
+- 1c: every `markdown_*` code has a fixture. A comparison with today's `marked`
+  over the real content lists every difference. Random input never panics. The
+  read key changes with a declaration and with the build ID.
+- 3: server output needs no WASM. A custom block renders inside a list inside a
+  table cell. With its renderer missing, text and blocks inside its parts still
+  render, in order.
+- 4: every key in the table at depth 1 and depth 5, undo across
   blocks, and an unknown block surviving open, move and undo unchanged.
+- 5: every row of the [mapping](../domain/format-mapping.md) has a fixture,
+  including each one that goes to a person.
 - `1.0.0` waits until every consumer has converted its content with the
   candidate.

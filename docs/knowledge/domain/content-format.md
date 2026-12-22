@@ -62,8 +62,11 @@ Styles are `strong`, `emphasis`, `strike`, `code`, `superscript` and
 blocks.
 
 **String shorthand.** A string in a child field is a `paragraph@1` with exactly
-that text. It is never read as markdown. It means `paragraph@1` for ever: if
-`paragraph@2` ships, strings upgrade like any other `paragraph@1`.
+that text, and is never read as markdown. It is the short form of `paragraph@1`
+only, for ever. If `paragraph@2` ships, a stored string still means
+`paragraph@1` and upgrades like one, and a new paragraph is always written as an
+object: `{ "type": "paragraph@2", "text": "Plain" }`. No other type or version
+has a short form.
 
 **Variant.** An unversioned object chosen by `kind`, such as a number input
 against a text input. `kind` appears nowhere else.
@@ -84,7 +87,7 @@ Every one is at `@1` and may carry an `id`. `?` marks an optional field.
 | --- | --- |
 | `paragraph` | `text` inline |
 | `heading` | `level` 1–6, `text` inline |
-| `list` | `ordered?`, `start?` (default 1, ordered only), `loose?`, `items`: parts `{ id?, body }` |
+| `list` | `ordered?`, `start?` (default 1, ordered only), `loose?`, `items`: parts `{ id?, body? }` |
 | `table` | `caption?` inline, `rows`: parts `{ id?, cells }`; each cell `{ id?, body?, header?, colspan?, rowspan?, align?, valign?, borders? }` |
 | `quote` | `body`, `cite?` inline |
 | `code` | `text` plain, `language?` |
@@ -92,11 +95,14 @@ Every one is at `@1` and may carry an `id`. `?` marks an optional field.
 | `math` | `tex`: display maths |
 | `markdown` | `text`: a markdown field |
 | `image` | `media`, `alt?`, `decorative?`, `title?`, `caption?` inline, `size?`: `small`, `medium`, `large` or `full` |
-| `video` | `provider`: `youtube`, `vimeo` or `audioboom`; `video_id`, `hash?`, `start?` in seconds, `title?`, `caption?` inline |
+| `video` | `provider`: `youtube`, `vimeo` or `audioboom`; `video_id`, `start?` in seconds (YouTube, Vimeo), `hash?` (Vimeo), `no_cookie?` (YouTube), `title?`, `caption?` inline |
 | `download` | `description?`, `files`: parts `{ id?, media, title?, description? }` |
 
 - `body` is a child field that accepts ordinary content. A cell's `header` is
-  `column` or `row`. `borders` lists edges in the order top, right, bottom, left.
+  `column` or `row`. `align` is `left`, `center`, `right` or `justify`. `valign`
+  is `top`, `middle`, `bottom` or `baseline`. `borders` lists edges in the order
+  top, right, bottom, left.
+- `no_cookie` uses YouTube's privacy-enhanced host.
 - Every table row covers the same number of columns, counting spans.
 - An image is always a block, never inline. `alt` and `decorative` exclude each
   other. Having neither is a warning.
@@ -107,17 +113,22 @@ Every one is at `@1` and may carry an `id`. `?` marks an optional field.
 
 ## One way to write each thing
 
-Stored content has one form for each meaning, so equal content has an equal
-digest. The checker refuses any other form and says how to fix it. `tidy`
+At a given set of versions, stored content has one form for each meaning, so
+equal content has an equal digest. The checker refuses any other form and says how to fix it. `tidy`
 rewrites it, for editors and importers.
 
-1. A paragraph that is one plain string and has no `id` is written as the string.
+1. A `paragraph@1` in a child field whose text is one plain string, with no `id`,
+   is written as the string. Any other version is written as an object.
 2. Inline text that is one plain string is written as that string. Neighbouring
    pieces with the same styles are joined. Empty pieces are not allowed.
-3. Absent means absent. Never write `null`, an empty optional string, an empty
-   child field or a value equal to its default. A flag is `true` or left out.
-4. Styles and other sets follow their declared order.
-5. Numbers are whole and within ±(2^53 − 1). Write a decimal as a string.
+3. An optional field with nothing in it is left out. Never write it as `null`,
+   `""`, `[]` or its default value. A flag is `true` or left out.
+4. A required field is always written. `""` or `[]` is allowed only where its
+   declaration sets a minimum of 0. The minimum is 1 unless it says otherwise.
+5. Styles and other sets follow their declared order.
+6. Numbers are whole and within ±(2^53 − 1). Write a decimal as a string.
+
+`tidy` never changes a block's version.
 
 A newline in plain text is allowed and displays as a space, with a warning. Other
 control characters except tab are refused.
@@ -140,10 +151,10 @@ links, quotes, rules, and line breaks from two spaces or a backslash.
   before backslash escapes and emphasis, but never inside code. Write `\\(` for a
   literal `\(`.
 - **`$` is always currency.** `$$` is literal too, with a warning.
-- **Images.** `![alt](media:ID)`, alone in its paragraph, list item or cell.
+- **Images.** `![alt](media:ID)` or `![alt](media:ID "title")`, alone in its paragraph, list item or cell.
   `[text](media:ID)` links to a file.
 - **Refused, with the line:** raw HTML and comments, indented code, reference
-  links, footnotes, unclosed maths, an image inside a sentence, and an image with
+  links, link titles, footnotes, unclosed maths, an image inside a sentence, and an image with
   any address but `media:`.
 
 Custom blocks do not go in markdown. A product that needs them uses a child
@@ -175,14 +186,29 @@ digit, so UUIDs fit. A declaration may be stricter.
   still reads, and one pure upgrade for each step.
 - Readers upgrade in memory, at every depth. Stored content and its digest never
   change. Saving an edited document writes current versions.
-- A block is checked against the version it was written in, upgraded, then
-  checked against the current version. Then its child fields are read.
-- That order is top down, so an old upgrade may produce old child blocks. They
-  are upgraded next, and the old upgrade never needs editing.
 - An upgrade returns one block of the same name. It may not add, remove or change
   an ID, because private records refer to them.
 - Parents accept children by name, never by version.
 - A newer, retired or unknown version is refused.
+- A document's `schema` upgrades by the same rules, as the outermost step.
+
+Reading runs in this order:
+
+1. **Check everything stored.** Every block, at every depth, is checked against
+   the version it was written in, along with IDs, references and limits. No
+   upgrade runs until the whole document passes, so an upgrade can never hide a
+   bad child.
+2. **Upgrade from the top down.** A block moves one version at a time. After each
+   step the result is checked against that version's declaration. Any child block
+   the step made is checked like a stored one. A step may write an older version
+   of a child, which is upgraded when its turn comes, so old steps never need
+   editing.
+3. **Check the finished document** again: references, limits, the document's
+   allowed blocks and product rules.
+
+A step receives the blocks in its child and inline fields sealed. It can move
+them within the block but cannot open, change, copy or drop them. Losing one is a
+fault in the step, and the document is refused.
 
 ## Canonical form and digest
 
@@ -196,9 +222,14 @@ The digest always covers stored content, never the upgraded or read form.
 
 Renderers take a **reading form**, made by Rust from checked content: every block
 at its current version and every markdown field replaced by its blocks. It is
-wrapped as `{ "read": "nightfire.read@1", "document": … }` so it cannot be
-mistaken for stored content. It is never stored or hashed. A host may cache it by
-content digest and Nightfire version.
+wrapped as `{ "read": "nightfire.read@1", "fields": …, "content": … }` so it cannot be
+mistaken for stored content. It also lists where each block type present keeps its
+child and inline fields, so a renderer never guesses
+([rendering](../contracts/format-interfaces.md#rendering)).
+
+It is never stored as content or hashed. The same stored content reads differently
+once a product changes a block, so a cache key needs both the content digest and
+the catalogue's [read key](../contracts/format-interfaces.md#the-catalogue).
 
 ## Refusals
 
@@ -218,10 +249,10 @@ and carries on with its siblings. Nothing is dropped, retyped or repaired.
 | `id_missing`, `id_malformed`, `id_duplicate` | An ID rule |
 | `reference_missing`, `reference_wrong` | No such ID, or the wrong kind of thing |
 | `link_refused` | An address outside `http`, `https`, `mailto`, `tel`, `media`, `/path` and `#id` |
-| `markdown_html`, `markdown_indented`, `markdown_reference`, `markdown_math`, `markdown_image` | Outside the dialect |
+| `markdown_html`, `markdown_indented`, `markdown_reference`, `markdown_math`, `markdown_image`, `markdown_link_title` | Outside the dialect |
 | `table_uneven` | Rows of different widths |
 | `depth_exceeded`, `limit_exceeded` | See limits |
-| `upgrade_failed`, `upgrade_changed_ids` | A fault in the type's own upgrade |
+| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or it lost a block |
 
 Strict JSON refusals, such as a duplicate key, keep their existing `core.*`
 codes. A product's own rules use its own prefix.
@@ -252,7 +283,8 @@ present 64 would stop at 10.
 
 ## Examples
 
-**1. A page**
+**1. A page.** The Aikido Board's page body doesn't accept images yet; a product
+whose document does could put one in a cell.
 
 ```json
 { "schema": "bab.page-body@1", "body": [
@@ -261,7 +293,7 @@ present 64 would stop at 10.
   { "type": "list@1", "ordered": true, "start": 3, "items": [{ "body": ["Find a dojo"] }, { "body": ["Book a visit"] }] },
   { "type": "table@1", "rows": [
     { "cells": [{ "header": "column", "body": ["Grade"] }, { "header": "column", "body": ["Badge"] }] },
-    { "cells": [{ "body": ["5th kyu"] }, { "body": [{ "type": "image@1", "media": "0190f3aa-5d1e-7c22-8b01-9a4be6f0c111", "alt": "Yellow badge" }] }] },
+    { "cells": [{ "body": ["5th kyu"] }, { "body": [{ "type": "list@1", "items": [{ "body": ["Yellow"] }, { "body": ["One stripe"] }] }] }] },
     { "cells": [{ "body": ["Ungraded"] }, {}] }] }] }
 ```
 

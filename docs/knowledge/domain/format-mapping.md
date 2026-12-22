@@ -5,8 +5,20 @@ How each 0.x block and field becomes [content format 1.0](content-format.md).
 candidate only. Each product maps its own blocks. This file goes with the
 converter when `1.0.0` ships.
 
-The converter never guesses. Content it cannot map exactly is listed for a person
-with its pointer, and the document is left alone.
+## Exact, or a person
+
+- **Exact** means the same words, order, structure, settings and addresses reach
+  the reader. HTML wrappers and `data-` hooks may change with the new renderer.
+- **Anything a reader can see or use today** either has an exact form below or
+  goes to a person, with its pointer and a suggested result. The document is left
+  alone until they decide.
+- **A person may accept one kind of loss for a whole run**, such as every empty
+  paragraph. The report records who accepted what, and how many times it applied.
+- **Settings no 0.x renderer uses** are dropped and counted in the report. Words
+  and whole blocks never are: a block nobody maps goes to a person.
+- **The result is checked against the product's own 1.0 declaration.** A block that
+  declaration doesn't accept goes to a person, who removes it or asks the product
+  to accept it. So does any other refusal.
 
 ## Envelope
 
@@ -14,7 +26,7 @@ with its pointer, and the document is left alone.
 | --- | --- |
 | `{ schema, blocks }` | A document `{ schema, body }`, or just the field's value inside a host record |
 | `schema: "app:area/field"` | `schema: "app.area-field@1"`, named by the product |
-| `blocks: []` | `body` left out |
+| `blocks: []` | `body` left out where it is optional, `[]` where it is required with a minimum of 0, otherwise a person |
 | `type` and `version: "initial"` | `type: "name@1"` |
 | Any other `version` | The product says which number it becomes |
 | `data` | Its fields move up onto the block |
@@ -31,31 +43,45 @@ with its pointer, and the document is left alone.
 | `markdown.text` | `markdown@1.text`, or the field itself where a host stores one markdown value |
 | `rich_text.document` | One block for each top-level node, spliced in where the block stood |
 | `table.caption` | `caption` |
-| `table.rows[].section` | Dropped. No editor writes it |
+| `table.rows[].section` | A person. It splits rows into groups that apps can style, and 1.0 has no such groups. No editor writes it |
 | `table.rows[].cells[].markdown` | The cell's `body`, parsed; left out when empty |
-| `cells[].is_header` | `header: "column"` when the whole row is headers, otherwise `"row"` |
+| `cells[].is_header` | `header: "column"` when the whole row is headers, otherwise `"row"`. Head and body groups come out as today |
 | `cells[].colspan`, `rowspan` | Same; left out when 1 |
 | `cells[].horizontal_align`, `vertical_align` | `align`, `valign` |
 | `cells[].borders` | A list of the true edges |
-| Rows of different widths | Padded with empty cells |
-| `item_list.title`, `items[].title` | A paragraph in `strong`, before the list or first in the item |
-| `item_list.intro` | A paragraph before the list. It was never displayed, so each one is listed |
-| `item_list.variant` | `ordered: true` when it matched today's ordered rule. Any other value is listed |
+| Rows of different widths | A person. The suggestion pads with empty cells |
 | `item_list.items[].body` | `list@1` item `body`, each block converted. The list is `loose` |
-| `image.media_id` | `media` |
-| `image.alt`, `title`, `caption` | Same. An empty `alt` is left out, which gives a warning |
+| `item_list.title`, `items[].title` | A person. The suggestion is a `strong` paragraph before the list or first in the item |
+| `item_list.intro` | A person. It is written but never shown. The suggestion is a paragraph before the list |
+| `item_list.variant` | A person, because apps can style by it. The suggestion sets `ordered` by today's rule |
+| `image.media_id` | `media`. A person when empty |
+| `image.alt`, `title`, `caption` | Same. An empty `alt` is left out, which gives a warning and still renders `alt=""` |
 | `image.sizing` | `size` |
 | `video.embed.provider`, `id` | `provider`, `video_id` |
-| `video.embed.originalUrl` | `start` and `hash`, when today's rules accept them. The rest is dropped |
-| `video.embed.originalEmbed`, or provider `generic` | A person. Pasted HTML is not kept |
+| `video.embed.originalUrl` | `start`, `hash` and `no_cookie`, [compared by address](#video-addresses) |
+| `video.embed.originalEmbed` | Dropped for YouTube, Vimeo and Audioboom, whose renderer ignores it. A person for any other provider |
+| `video.embed` with no provider or ID | A person |
 | `video.embed.width`, `height`, `embedType` | Dropped. No renderer reads them |
 | `video.title`, `caption` | Same |
-| `download_card` | `download@1` |
+| `download_card` | `download@1`. A person when it has no files |
 | `download_card.files[].media_id` | `media`. `title` and `description` stay |
 
 Markdown is checked against the new dialect. `$$…$$` is rewritten to `\[…\]`.
-Raw HTML, indented code, tables without a heading row and reference links go to a
-person. A markdown image needs its media ID from the host.
+Raw HTML, indented code, tables without a heading row, reference links and link
+titles go to a person. A markdown image needs its media ID from the host.
+
+### Video addresses
+
+The converter builds the 1.0 frame address and compares it with the one 0.x
+renders for the same block. Equal is exact. Anything else goes to a person.
+
+| 0.x frame address | Result |
+| --- | --- |
+| `https://www.youtube.com/embed/ID?start=42` | `start: 42` |
+| `https://www.youtube-nocookie.com/embed/ID` | `no_cookie: true` |
+| `https://player.vimeo.com/video/ID?h=abc#t=42s` | `hash: "abc"`, `start: 42` |
+| Any other host or parameter, such as `rel=0`, `si=…` or `theme=light` | A person |
+| An address today's rules reject, so the plain frame shows | Exact, with no extra fields |
 
 ### Rich-text nodes
 
@@ -63,15 +89,18 @@ person. A markdown image needs its media ID from the host.
 | --- | --- |
 | `paragraph`, `text`, `hardBreak` | A string or `paragraph@1`; `{ break }` |
 | `bold`, `italic`, `strike`, `code` | `strong`, `emphasis`, `strike`, `code` |
-| `link.href` | `link`. `title`, `target` and `rel` are dropped; the renderer decides |
+| `link.href` | `link` |
+| `link.target`, `link.rel` | Exact when they match what the app's `links` rule will render. Today's editor writes one default on every link, so an app that sets that default matches. Otherwise a person |
+| `link.title` | A person |
 | `heading.level` | `heading@1.level` |
 | `bulletList`, `orderedList.start` | `list@1`, always `loose`, with `start`. A lettered or roman `type` goes to a person |
 | `blockquote`, `codeBlock.language`, `horizontalRule` | `quote@1`, `code@1`, `rule@1` |
-| `table`, `tableHeader`, `tableCell` | `table@1`. Column widths are dropped |
+| `table`, `tableHeader`, `tableCell` | `table@1`, by the table rows above. Column widths are dropped; nothing shows them |
 | `image.src`, `alt`, `title` | `image@1`, when the host can turn `src` into a media ID; otherwise a person |
 | `math_inline.latex` | `{ math }` |
-| Any other custom node | The product's own inline block |
-| Empty paragraphs | Dropped |
+| Any other custom node | The product's own inline block, or a person if it declares none |
+| Any other mark, or a heading level outside 1–6 | A person |
+| Empty paragraphs and headings | A person, who will usually accept them all. The suggestion drops them |
 
 ## British Aikido Board
 
@@ -79,7 +108,14 @@ Page, news, course and lesson bodies use `bab:public/body`, which becomes
 `bab.page-body@1`. Its editors offer only `rich_text`, `markdown` and `table`,
 and the course importer writes one `markdown` block, so the tables above cover
 what its tools write. Its database requires these columns to hold an object, and
-a 1.0 document is one.
+a 1.0 document is one. `body` is optional there, so an empty page is only its
+`schema`.
+
+**Images.** The Board has no media library yet, so `bab.page-body@1` doesn't
+accept `image`, `video` or `download` anywhere, including from markdown. An image
+in rich text or markdown therefore goes to a person even when its address could be
+matched to a file. They remove it, or the Board adds a media library and accepts
+`image` first.
 
 Its website also reads these looser shapes. The converter handles them in case
 hand-written content uses them:
@@ -94,7 +130,8 @@ hand-written content uses them:
 | `callout`, `notice` | `bab.callout@1` `{ title, body, link?, link_label? }` |
 | `link`, `action`, `cta` | `bab.action@1` `{ link, label, description? }` |
 | `facts`, `key_values` | `bab.facts@1` `{ facts: [{ term, value, link? }] }` |
-| Any other type with some text | A person. Today it silently becomes a paragraph |
+| Any other type | A person. Today its text becomes a paragraph, or it vanishes |
+| A field not listed here, an unsafe link, or a block or entry today's site skips | A person |
 
 The last three custom blocks are declared only if converted content uses them.
 
