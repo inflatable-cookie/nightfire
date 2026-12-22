@@ -50,7 +50,11 @@ ideas or observations with `lead.add` (see the Nucleus skill). There is no
 - Keep `core` and `validation` free of framework runtime imports; keep Svelte
   imports in registry modules type-only; keep renderer imports free of editor
   modules and registration effects.
-- Reject unknown block versions and legacy envelopes. Do not invent migration.
+- Blocks upgrade only through their type's registered steps, one version at a
+  time. Refuse unknown and newer versions and the 0.x envelope. Never guess,
+  drop or retype content. See `docs/knowledge/domain/content-format.md`.
+- Until 1.0 is built, published 0.7.x has no upgrades: it refuses every version
+  it doesn't know.
 - Sanitize every markdown or HTML path before Svelte `{@html}`.
 - Add dependencies only with direct retained-source evidence, recorded in
   `PROVENANCE.md` and the package documentation.

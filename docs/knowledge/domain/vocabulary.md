@@ -1,5 +1,8 @@
 # Core vocabulary and seams
 
+This describes the format published 0.7.x stores. [Content format 1.0](content-format.md)
+replaces it.
+
 The core package is the **authority** for the generic block vocabulary: its schemas, block
 implementations, renderers, editors, validators, and the seams consumers hook into. It is not an
 Acowtancy package. Profile blocks interleave with this vocabulary and are owned elsewhere.

@@ -81,6 +81,13 @@ scope. File friction with those tools as a Nucleus papercut instead.
 Before `1.0`, remove obsolete paths cleanly unless a written consumer contract
 requires a migration window. No silent legacy parsing, no speculative shims.
 
+From `1.0`, a block type may change shape only by registering its next version
+and an upgrade from the last one, applied when content is read. This replaces
+the older "do not invent migration" rule (Tom, 2026-12-22). Moving from 0.x to
+1.0 is a one-off conversion, and no 0.x reader is kept after it. Both are
+defined in [content format](../domain/content-format.md) and
+[format mapping](../domain/format-mapping.md).
+
 ## Release rule
 
 Nucleus may merge approved work once its review and validation gates pass. No

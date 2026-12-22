@@ -18,6 +18,9 @@ framework.
   desktop WebView contexts.
 - Keeps serialized values conformant with the canonical wire fixtures.
 
+Custom blocks that nest other blocks are the core of Nightfire. Text, lists and
+tables are its starter set (Tom, 2026-12-22).
+
 ## Success
 
 - Immutable releases with reproducible package proof.
@@ -33,7 +36,8 @@ framework.
 - Not a home for product UI. Poodle supplies generic UI primitives.
 - Not the owner of consumer schemas, persistence, authorization, or application
   services.
-- Not a migrator: unknown versions fail closed until an explicit migration
-  contract exists.
+- Not a guesser: a block upgrades only through its type's own registered steps.
+  Unknown and newer versions are refused
+  ([content format](domain/content-format.md)).
 - Not a compatibility layer: before `1.0`, clear breaks beat permanent
   compatibility debt.
