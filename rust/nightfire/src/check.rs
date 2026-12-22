@@ -33,6 +33,14 @@ pub(crate) struct Passed {
     pub(crate) markdown: Expansions,
 }
 
+/// What an editor's first pass over stored content found.
+pub(crate) struct Survey {
+    /// The refusal, if the document or field itself is wrong.
+    pub(crate) root: Option<Refusal>,
+    /// Every block that is wrong itself, inner blocks before outer ones.
+    pub(crate) broken: Vec<String>,
+}
+
 /// What an ID belongs to.
 struct Named {
     /// `None` for the document itself.
@@ -72,6 +80,12 @@ pub(crate) struct Checker<'a> {
     references: Vec<(String, String, Option<&'a Target>, Option<Position>)>,
     markdown: Expansions,
     markdown_site: Option<(usize, Position)>,
+    /// Whether this finds every broken block, in place of stopping at the first
+    /// cause in one object.
+    surveying: bool,
+    /// How many of the causes so far belong to blocks inside this one.
+    inside: usize,
+    broken: Vec<String>,
 }
 
 impl<'a> Checker<'a> {
@@ -92,11 +106,57 @@ impl<'a> Checker<'a> {
             references: Vec::new(),
             markdown: Expansions::new(),
             markdown_site: None,
+            surveying: false,
+            inside: 0,
+            broken: Vec::new(),
         }
     }
 
     /// Checks whole content, with its IDs, references and limits.
-    pub(crate) fn root(mut self, root: Root<'a>, value: &Value) -> Result<Passed, Refusal> {
+    pub(crate) fn root(self, root: Root<'a>, value: &Value) -> Result<Passed, Refusal> {
+        match self.judge(root, value) {
+            (Some(refusal), _) => Err(refusal),
+            (None, passed) => Ok(passed),
+        }
+    }
+
+    /// Checks whole content, and keeps the warnings when it is refused.
+    pub(crate) fn judge(mut self, root: Root<'a>, value: &Value) -> (Option<Refusal>, Passed) {
+        self.visit_root(root, value);
+        self.resolve_references();
+        let passed = Passed {
+            outdated: self.outdated,
+            warnings: self.warnings,
+            markdown: self.markdown,
+        };
+        (self.causes.finish(), passed)
+    }
+
+    /// Finds every block that fails its own check, whatever is wrong around it.
+    pub(crate) fn survey(
+        catalogue: &'a Catalogue,
+        root: Root<'a>,
+        value: &Value,
+    ) -> Result<Survey, Refusal> {
+        let mut checker = Self {
+            surveying: true,
+            ..Self::new(catalogue, Some(root.narrow()))
+        };
+        checker.visit_root(root, value);
+        let own = checker.refused > checker.inside;
+        // Blocks past this limit were not looked at.
+        let unseen = checker.blocks > limits::BLOCKS;
+        let refusal = checker.causes.finish();
+        match refusal {
+            Some(refusal) if unseen => Err(refusal),
+            refusal => Ok(Survey {
+                root: refusal.filter(|_| own),
+                broken: checker.broken,
+            }),
+        }
+    }
+
+    fn visit_root(&mut self, root: Root<'a>, value: &Value) {
         match root {
             Root::Document(document) => {
                 if let Some((map, version)) = self.versioned(&document.decl, value) {
@@ -109,19 +169,10 @@ impl<'a> Checker<'a> {
                     parts: Vec::new(),
                 };
                 let shape = shape::kind(self.reach(), "This field", kind, value);
-                if self.passes(shape) {
+                if self.passes(shape) || self.surveying {
                     self.enter(&mut scope, kind, value);
                 }
             }
-        }
-        self.resolve_references();
-        match self.causes.finish() {
-            Some(refusal) => Err(refusal),
-            None => Ok(Passed {
-                outdated: self.outdated,
-                warnings: self.warnings,
-                markdown: self.markdown,
-            }),
         }
     }
 
@@ -171,7 +222,7 @@ impl<'a> Checker<'a> {
     /// Whether a refusal already has more causes than it keeps. Checking on would
     /// change nothing.
     fn full(&self) -> bool {
-        self.refused > MAX_CAUSES
+        self.refused > MAX_CAUSES && !self.surveying
     }
 
     fn warn(&mut self, code: Code, detail: impl Into<String>) {
@@ -217,11 +268,31 @@ impl<'a> Checker<'a> {
 
     /// Checks a block in a child field, or in a sentence.
     fn block(&mut self, accepts: &'a BTreeSet<String>, value: &Value, home: Home) {
+        let around = std::mem::take(&mut self.inside);
+        let before = self.refused;
+        self.visit_block(accepts, value, home);
+        let refused = self.refused - before;
+        if self.markdown_site.is_some() {
+            // Markdown is one string, so what is wrong in it is its owner's.
+            self.inside = around;
+            return;
+        }
+        // A string is always a paragraph, whatever its words.
+        if self.surveying && refused > self.inside && !value.is_string() {
+            self.broken.push(self.pointer.clone());
+        }
+        self.inside = around + refused;
+    }
+
+    fn visit_block(&mut self, accepts: &'a BTreeSet<String>, value: &Value, home: Home) {
         if self.full() {
             return;
         }
         if let Some(sealed) = Sealed::find(self.sealed, value) {
-            self.accepts(accepts, &sealed.name);
+            // A broken block stays where it is, even where it was never accepted.
+            if !sealed.broken {
+                self.accepts(accepts, &sealed.name);
+            }
             return;
         }
         if self.blocks == limits::BLOCKS {
@@ -432,7 +503,8 @@ impl<'a> Checker<'a> {
             Owner::Block => Some(Target::Block(decl.name.clone())),
             Owner::Document => None,
         };
-        if !self.closed(&[key, "id"], &version.fields, map) || !self.id(&decl.ids, map, what) {
+        let own = self.closed(&[key, "id"], &version.fields, map) && self.id(&decl.ids, map, what);
+        if !own && !self.surveying {
             return;
         }
         self.fields(&mut scope, &version.fields, map);
@@ -511,7 +583,7 @@ impl<'a> Checker<'a> {
             match map.get(&field.name) {
                 Some(value) => {
                     let shape = shape::field(reach, field, value);
-                    if !self.at(&field.name, |this| this.passes(shape)) {
+                    if !self.at(&field.name, |this| this.passes(shape)) && !self.surveying {
                         return;
                     }
                 }
@@ -522,7 +594,9 @@ impl<'a> Checker<'a> {
                         shape::expected(reach, &field.kind)
                     );
                     self.refuse(Code::FieldMissing, detail);
-                    return;
+                    if !self.surveying {
+                        return;
+                    }
                 }
                 None => {}
             }

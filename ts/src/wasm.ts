@@ -34,6 +34,19 @@ export type ReadSuccess = {
 
 export type ReadResult = ReadSuccess | CheckFailure;
 
+export type OpenSuccess = {
+  readonly ok: true;
+  /** The editing form. Blocks the catalogue can't read are exactly as stored. */
+  readonly current: unknown;
+  /** Why this can't be saved yet. Pointers are into `current`. */
+  readonly causes: ReadonlyArray<Cause>;
+  /** Whether there are more causes than are listed. */
+  readonly truncated: boolean;
+  readonly warnings: ReadonlyArray<Cause>;
+};
+
+export type OpenResult = OpenSuccess | CheckFailure;
+
 export type MarkdownSuccess = {
   readonly ok: true;
   readonly blocks: ReadonlyArray<unknown>;
@@ -65,6 +78,7 @@ type WasmExports = {
   readonly nf_catalogue_free: (handle: number) => void;
   readonly nf_check_document: (handle: number, ptr: number, len: number) => number;
   readonly nf_read_document: (handle: number, ptr: number, len: number) => number;
+  readonly nf_open_document: (handle: number, ptr: number, len: number) => number;
   readonly nf_tidy_document: (handle: number, ptr: number, len: number) => number;
   readonly nf_check_field: (
     handle: number,
@@ -74,6 +88,13 @@ type WasmExports = {
     len: number
   ) => number;
   readonly nf_read_field: (
+    handle: number,
+    fieldPtr: number,
+    fieldLen: number,
+    ptr: number,
+    len: number
+  ) => number;
+  readonly nf_open_field: (
     handle: number,
     fieldPtr: number,
     fieldLen: number,
@@ -123,9 +144,11 @@ function asWasmExports(exports: WebAssembly.Exports): WasmExports {
   const nf_catalogue_free = requireFn(exports, "nf_catalogue_free");
   const nf_check_document = requireFn(exports, "nf_check_document");
   const nf_read_document = requireFn(exports, "nf_read_document");
+  const nf_open_document = requireFn(exports, "nf_open_document");
   const nf_tidy_document = requireFn(exports, "nf_tidy_document");
   const nf_check_field = requireFn(exports, "nf_check_field");
   const nf_read_field = requireFn(exports, "nf_read_field");
+  const nf_open_field = requireFn(exports, "nf_open_field");
   const nf_tidy_field = requireFn(exports, "nf_tidy_field");
   const nf_parse_markdown = requireFn(exports, "nf_parse_markdown");
   const nf_generate = requireFn(exports, "nf_generate");
@@ -143,11 +166,14 @@ function asWasmExports(exports: WebAssembly.Exports): WasmExports {
     },
     nf_check_document: (handle, ptr, len) => nf_check_document(handle, ptr, len),
     nf_read_document: (handle, ptr, len) => nf_read_document(handle, ptr, len),
+    nf_open_document: (handle, ptr, len) => nf_open_document(handle, ptr, len),
     nf_tidy_document: (handle, ptr, len) => nf_tidy_document(handle, ptr, len),
     nf_check_field: (handle, fieldPtr, fieldLen, ptr, len) =>
       nf_check_field(handle, fieldPtr, fieldLen, ptr, len),
     nf_read_field: (handle, fieldPtr, fieldLen, ptr, len) =>
       nf_read_field(handle, fieldPtr, fieldLen, ptr, len),
+    nf_open_field: (handle, fieldPtr, fieldLen, ptr, len) =>
+      nf_open_field(handle, fieldPtr, fieldLen, ptr, len),
     nf_tidy_field: (handle, fieldPtr, fieldLen, ptr, len) =>
       nf_tidy_field(handle, fieldPtr, fieldLen, ptr, len),
     nf_parse_markdown: (handle, ptr, len) => nf_parse_markdown(handle, ptr, len),
@@ -219,6 +245,22 @@ function parseReadResult(value: unknown): ReadResult {
   return {
     ok: true,
     reading: parseReadingForm(value.reading),
+    warnings: parseCauses(value.warnings)
+  };
+}
+
+function parseOpenResult(value: unknown): OpenResult {
+  if (!isRecord(value) || typeof value.ok !== "boolean") {
+    throw new Error("unexpected open response from nightfire.wasm");
+  }
+  if (!value.ok) {
+    return { ok: false, refusal: parseRefusal(value.refusal) };
+  }
+  return {
+    ok: true,
+    current: value.current,
+    causes: parseCauses(value.causes),
+    truncated: value.truncated === true,
     warnings: parseCauses(value.warnings)
   };
 }
@@ -369,6 +411,19 @@ export class NightfireCatalogue {
     return parseReadResult(this.#bridge.unwrapResult(status));
   }
 
+  /**
+   * Opens a stored document for an editor, with what is wrong in it. Refuses only
+   * when there is nothing to open. `catalogue.json` holds current versions, so an
+   * older block opens as one that can't be read: open it on the server instead.
+   */
+  openDocument(content: unknown): OpenResult {
+    this.#assertLive();
+    const status = this.#bridge.withBytes(encodeJsonValue(content), (ptr, len) =>
+      this.#bridge.exports.nf_open_document(this.#handle, ptr, len)
+    );
+    return parseOpenResult(this.#bridge.unwrapResult(status));
+  }
+
   /** Tidies a document value into canonical form without changing block versions. */
   tidyDocument(content: unknown): unknown {
     this.#assertLive();
@@ -417,6 +472,17 @@ export class NightfireCatalogue {
       )
     );
     return parseReadResult(this.#bridge.unwrapResult(status));
+  }
+
+  /** Opens a standalone host field value the same way as `openDocument`. */
+  openField(field: string | Record<string, unknown>, content: unknown): OpenResult {
+    this.#assertLive();
+    const status = this.#bridge.withBytes(encodeFieldSpec(field), (fPtr, fLen) =>
+      this.#bridge.withBytes(encodeJsonValue(content), (cPtr, cLen) =>
+        this.#bridge.exports.nf_open_field(this.#handle, fPtr, fLen, cPtr, cLen)
+      )
+    );
+    return parseOpenResult(this.#bridge.unwrapResult(status));
   }
 
   /** Tidies a standalone host field value into canonical form. */

@@ -190,6 +190,8 @@ pub(crate) struct Sealed {
     place: Place,
     /// How many arrays and objects it nests as stored.
     height: usize,
+    /// Whether it failed its own check or step, so an editor keeps it as stored.
+    pub(crate) broken: bool,
 }
 
 /// Stands for a sealed block inside a step's result. No declaration has a field
@@ -277,43 +279,125 @@ impl Place {
     }
 }
 
+impl Sealed {
+    fn broken(name: &str, value: Value, place: Place) -> Self {
+        Self {
+            name: name.to_owned(),
+            height: height(&value),
+            value,
+            place,
+            broken: true,
+        }
+    }
+}
+
 /// Upgrades stored content that has passed every check, and checks the result.
 pub(crate) fn upgrade(
     catalogue: &Catalogue,
     root: Root<'_>,
     stored: &Value,
 ) -> Result<(Value, Passed), Refusal> {
-    let mut upgrader = Upgrader {
-        catalogue,
-        causes: Causes::new(),
-        refused: 0,
-        blocks: 0,
-        halted: false,
-        bytes: admit::size(stored)?,
-        sealed: Vec::new(),
-    };
-    let place = Place::root();
+    let mut upgrader = Upgrader::new(catalogue, stored)?;
     let mut current = stored.clone();
-    match root {
-        Root::Document(document) => {
-            if let Value::Object(map) = current {
-                current = Value::Object(upgrader.owner(&document.decl, map, &place, 0));
-            }
-        }
-        Root::Field(kind, _) => upgrader.enter(kind, &mut current, &place, 0),
-    }
-    if let Some(refusal) = upgrader.causes.finish() {
-        return Err(refusal);
-    }
-    // A part that held an old paragraph may have a short form now, or lost one.
-    match root {
-        Root::Document(_) => tidy::document(catalogue, &mut current),
-        Root::Field(kind, _) => tidy::field(catalogue, kind, &mut current),
-    }
+    upgrader.root(root, &mut current)?;
     // Each step was held to the size of the whole, so the running count is exact.
     debug_assert_eq!(Ok(upgrader.bytes), admit::size(&current));
     let passed = finished(catalogue, root, &current).map_err(after_upgrading)?;
     Ok((current, passed))
+}
+
+/// Upgrades what it can for an editor. Each block at a `broken` pointer, and each
+/// block whose own step fails, is left exactly as stored.
+///
+/// Returns the content, and what is wrong with the steps that failed. Those
+/// pointers are into that content.
+pub(crate) fn open(
+    catalogue: &Catalogue,
+    root: Root<'_>,
+    stored: &Value,
+    broken: &[String],
+) -> Result<(Value, Vec<Cause>), Refusal> {
+    let mut upgrader = Upgrader::new(catalogue, stored)?;
+    upgrader.opening = Some(Vec::new());
+    let mut current = stored.clone();
+    // Outer blocks come last. Once one is sealed, those inside it are gone.
+    for pointer in broken.iter().rev() {
+        let Some(value) = current.pointer_mut(pointer) else {
+            continue;
+        };
+        let place = Place {
+            pointer: pointer.clone(),
+            ..Place::root()
+        };
+        let written = value.get("type").and_then(Value::as_str);
+        let name = written.unwrap_or("block").to_owned();
+        let seal = Sealed::seal(upgrader.sealed.len());
+        let value = std::mem::replace(value, seal);
+        upgrader.sealed.push(Sealed::broken(&name, value, place));
+    }
+    upgrader.root(root, &mut current)?;
+    let faults = upgrader.opening.take().unwrap_or_default();
+    let mut found = Vec::new();
+    visit_root(root, &mut current, &mut |value, place| {
+        unseal(catalogue, &mut upgrader.sealed, value, place, &mut found);
+    });
+    let causes = faults.into_iter().flat_map(|(mark, refusal)| {
+        let place = found.iter().find(|(other, _)| *other == mark);
+        let pointer = place.map_or_else(String::new, |(_, pointer)| pointer.clone());
+        refusal.causes.into_iter().map(move |cause| Cause {
+            pointer: pointer.clone(),
+            ..cause
+        })
+    });
+    Ok((current, causes.collect()))
+}
+
+/// Visits every block the root holds directly.
+fn visit_root(root: Root<'_>, current: &mut Value, visit: &mut dyn FnMut(&mut Value, &Place)) {
+    match (root, current) {
+        (Root::Document(document), Value::Object(map)) => {
+            if let Some(version) = document.decl.version(document.decl.current()) {
+                visit_fields(&version.fields, map, &Place::root(), visit);
+            }
+        }
+        (Root::Field(kind, _), current) => visit_blocks(kind, current, &Place::root(), visit),
+        (Root::Document(_), _) => {}
+    }
+}
+
+/// Puts back each block that was kept aside, and notes where it is now.
+fn unseal(
+    catalogue: &Catalogue,
+    sealed: &mut [Sealed],
+    value: &mut Value,
+    place: &Place,
+    found: &mut Vec<(usize, String)>,
+) {
+    let mark = Sealed::mark(value);
+    if let Some(kept) = mark.and_then(|mark| sealed.get_mut(mark)) {
+        found.extend(mark.map(|mark| (mark, place.pointer.clone())));
+        // Only a block that a step made can hold seals of its own.
+        let made = kept.place.made;
+        *value = kept.value.take();
+        if !made {
+            return;
+        }
+    }
+    let Value::Object(map) = value else { return };
+    if let Some((_, version)) = catalogue.block_version(map) {
+        visit_fields(&version.fields, map, place, &mut |value, place| {
+            unseal(catalogue, sealed, value, place, found);
+        });
+    }
+}
+
+/// Whether anything here could be mistaken for a seal.
+pub(crate) fn forged(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(forged),
+        Value::Object(map) => map.contains_key(SEAL) || map.values().any(forged),
+        _ => false,
+    }
 }
 
 fn finished(catalogue: &Catalogue, root: Root<'_>, current: &Value) -> Result<Passed, Refusal> {
@@ -341,13 +425,64 @@ struct Upgrader<'a> {
     /// Every block sealed so far. A step can put one inside a block it makes, so
     /// its seal outlives that step, and marks are never reused.
     sealed: Vec<Sealed>,
+    /// For an editor, the blocks whose own steps failed, by their marks. For
+    /// anyone else a failed step refuses the content.
+    opening: Option<Vec<(usize, Refusal)>>,
 }
 
 impl<'a> Upgrader<'a> {
+    fn new(catalogue: &'a Catalogue, stored: &Value) -> Result<Self, Refusal> {
+        Ok(Self {
+            catalogue,
+            causes: Causes::new(),
+            refused: 0,
+            blocks: 0,
+            halted: false,
+            bytes: admit::size(stored)?,
+            sealed: Vec::new(),
+            opening: None,
+        })
+    }
+
+    /// Upgrades the whole content and puts it in canonical form.
+    fn root(&mut self, root: Root<'a>, current: &mut Value) -> Result<(), Refusal> {
+        let place = Place::root();
+        match (root, &mut *current) {
+            (Root::Document(document), Value::Object(map)) => {
+                match self.owner(&document.decl, std::mem::take(map), &place, 0) {
+                    Ok(upgraded) => *map = upgraded,
+                    Err(refusal) => self.refuse(refusal, &place),
+                }
+            }
+            (Root::Field(kind, _), current) => self.enter(kind, current, &place, 0),
+            (Root::Document(_), _) => {}
+        }
+        if let Some(refusal) = std::mem::take(&mut self.causes).finish() {
+            return Err(refusal);
+        }
+        // A part that held an old paragraph may have a short form now, or lost one.
+        match root {
+            Root::Document(_) => tidy::document(self.catalogue, current),
+            Root::Field(kind, _) => tidy::field(self.catalogue, kind, current),
+        }
+        Ok(())
+    }
+
+    fn refuse(&mut self, refusal: Refusal, place: &Place) {
+        for cause in refusal.causes {
+            let pointer = place.pointer.clone();
+            self.causes.push_cause(Cause { pointer, ..cause });
+            self.refused += 1;
+        }
+    }
+
     /// Opens a block's seal, if it has one, and upgrades the block.
     fn block(&mut self, value: &mut Value, place: &Place, depth: usize) {
         let mark = Sealed::mark(value);
         if let Some(found) = mark.and_then(|mark| self.sealed.get_mut(mark)) {
+            if found.broken {
+                return;
+            }
             *value = found.value.take();
             let place = Place {
                 pointer: found.place.pointer.clone(),
@@ -390,8 +525,25 @@ impl<'a> Upgrader<'a> {
             }
         }
         let Value::Object(map) = value else { return };
-        if let Some((decl, _)) = self.catalogue.block_version(map) {
-            *map = self.owner(decl, std::mem::take(map), place, depth + 1);
+        let Some((decl, version)) = self.catalogue.block_version(map) else {
+            return;
+        };
+        let steps = version.number < decl.current();
+        let kept = (steps && self.opening.is_some()).then(|| (map.clone(), self.bytes));
+        match (
+            self.owner(decl, std::mem::take(map), place, depth + 1),
+            kept,
+        ) {
+            (Ok(upgraded), _) => *map = upgraded,
+            (Err(refusal), Some((kept, bytes))) => {
+                self.bytes = bytes;
+                let mark = self.sealed.len();
+                let kept = Sealed::broken(&decl.name, Value::Object(kept), place.clone());
+                self.sealed.push(kept);
+                *value = Sealed::seal(mark);
+                self.opening.get_or_insert_default().push((mark, refusal));
+            }
+            (Err(refusal), None) => self.refuse(refusal, place),
         }
     }
 
@@ -410,14 +562,14 @@ impl<'a> Upgrader<'a> {
         mut map: Map<String, Value>,
         place: &Place,
         depth: usize,
-    ) -> Map<String, Value> {
+    ) -> Result<Map<String, Value>, Refusal> {
         let key = decl.owner.key();
         let number = map.get(key).and_then(Value::as_str);
         let Some(mut version) = number
             .and_then(crate::syntax::parse_type)
             .and_then(|(_, number)| decl.version(number))
         else {
-            return map;
+            return Ok(map);
         };
         let mut place = place.clone();
         while let Some(next) = decl.version(version.number + 1) {
@@ -427,39 +579,28 @@ impl<'a> Upgrader<'a> {
                 from: version,
                 to: next,
             };
-            match step.run(map, &mut self.sealed, &place) {
-                Ok(stepped) => {
-                    // A later step could bring the content back inside a limit.
-                    self.bytes = self.bytes + stepped.bytes - stepped.bytes_before;
-                    let over = if place.level + stepped.height > limits::JSON_DEPTH {
-                        Some((Code::DepthExceeded, "nests JSON more than 256 deep"))
-                    } else if self.bytes > limits::DOCUMENT_BYTES {
-                        Some((Code::LimitExceeded, "is over 8 MiB"))
-                    } else {
-                        None
-                    };
-                    if let Some((code, limit)) = over {
-                        self.halt(code, limit, &place);
-                        return Map::new();
-                    }
-                    map = stepped.map;
-                }
-                Err(refusal) => {
-                    for cause in refusal.causes {
-                        let pointer = place.pointer.clone();
-                        self.causes.push_cause(Cause { pointer, ..cause });
-                        self.refused += 1;
-                    }
-                    return Map::new();
-                }
+            let stepped = step.run(map, &mut self.sealed, &place)?;
+            // A later step could bring the content back inside a limit.
+            self.bytes = self.bytes + stepped.bytes - stepped.bytes_before;
+            let over = if place.level + stepped.height > limits::JSON_DEPTH {
+                Some((Code::DepthExceeded, "nests JSON more than 256 deep"))
+            } else if self.bytes > limits::DOCUMENT_BYTES {
+                Some((Code::LimitExceeded, "is over 8 MiB"))
+            } else {
+                None
+            };
+            if let Some((code, limit)) = over {
+                self.halt(code, limit, &place);
+                return Ok(Map::new());
             }
+            map = stepped.map;
             place.made = true;
             version = next;
         }
         visit_fields(&version.fields, &mut map, &place, &mut |value, place| {
             self.block(value, place, depth);
         });
-        map
+        Ok(map)
     }
 
     fn enter(&mut self, kind: &Kind, value: &mut Value, place: &Place, depth: usize) {
@@ -861,6 +1002,7 @@ impl Step<'_> {
                 value: std::mem::replace(value, Sealed::seal(mark)),
                 place: place.clone(),
                 height,
+                broken: false,
             });
         });
         marks

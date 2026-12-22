@@ -1,0 +1,145 @@
+[
+  {
+    "name": "nothing wrong",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["Plain", {"type": "rule@1"}]},
+    "current": {"body": ["Plain", {"type": "rule@1"}], "schema": "demo.lesson@1"}
+  },
+  {
+    "name": "an unknown block keeps its form while everything around it upgrades",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.wraps@1", "body": ["Before", {"type": "demo.hologram@4", "id": "holo", "beam": 7, "body": [{"type": "demo.tip@1", "text": "Unread"}]}, {"type": "demo.tip@1", "text": "Upgraded"}]}]},
+    "current": {"body": [{"body": [{"body": ["Before", {"beam": 7, "body": [{"text": "Unread", "type": "demo.tip@1"}], "id": "holo", "type": "demo.hologram@4"}, {"body": ["Upgraded"], "tone": "note", "type": "demo.tip@2"}], "type": "quote@1"}], "type": "demo.wraps@2"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.type_unknown", "pointer": "/body/0/body/0/body/1", "detail": "No block type is called demo.hologram."}]
+  },
+  {
+    "name": "a newer version is kept",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "quote@1", "body": [{"type": "demo.tip@3", "tone": "calm"}]}]},
+    "current": {"body": [{"body": [{"tone": "calm", "type": "demo.tip@3"}], "type": "quote@1"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.version_newer", "pointer": "/body/0/body/0", "detail": "This app reads demo.tip up to @2. A newer app wrote this, or the version is wrong."}]
+  },
+  {
+    "name": "a retired version is kept",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.old@1", "words": "Then"}]},
+    "current": {"body": [{"type": "demo.old@1", "words": "Then"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.version_retired", "pointer": "/body/0", "detail": "demo.old@1 is no longer read. Write demo.old@2."}]
+  },
+  {
+    "name": "an unfinished block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "image@1", "alt": "A chart"}, "After"]},
+    "current": {"body": [{"alt": "A chart", "type": "image@1"}, "After"], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.field_missing", "pointer": "/body/0", "detail": "Add \"media\". It holds a media ID: a string of letters, digits, \".\", \"_\" and \"-\"."}]
+  },
+  {
+    "name": "a block whose own field is wrong keeps the blocks inside it",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.columns@1", "stem": ["Stem"], "columns": [{"id": "left", "title": "", "body": [{"type": "quote@1", "body": [{"type": "demo.hologram@1"}]}]}]}]},
+    "current": {"body": [{"columns": [{"body": [{"body": [{"type": "demo.hologram@1"}], "type": "quote@1"}], "id": "left", "title": ""}], "stem": ["Stem"], "type": "demo.columns@1"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.field_invalid", "pointer": "/body/0/columns/0/title", "detail": "This text can't be empty. Write something, or remove what holds it."}]
+  },
+  {
+    "name": "a step that stops leaves its block as stored",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "quote@1", "body": ["Before", {"type": "demo.stops@1", "body": [{"type": "demo.tip@1", "text": "Inside"}]}]}]},
+    "current": {"body": [{"body": ["Before", {"body": [{"text": "Inside", "type": "demo.tip@1"}], "type": "demo.stops@1"}], "type": "quote@1"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.upgrade_failed", "pointer": "/body/0/body/1", "detail": "demo.stops can't move from @1 to @2: it stopped: there is no \"missing\" to take. The fault is in that block type's upgrade, not in this content."}]
+  },
+  {
+    "name": "a failed step inside a block that moves",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.wraps@1", "body": [{"type": "demo.stops@1", "body": ["Inside"]}]}]},
+    "current": {"body": [{"body": [{"body": [{"body": ["Inside"], "type": "demo.stops@1"}], "type": "quote@1"}], "type": "demo.wraps@2"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.upgrade_failed", "pointer": "/body/0/body/0/body/0", "detail": "demo.stops can't move from @1 to @2: it stopped: there is no \"missing\" to take. The fault is in that block type's upgrade, not in this content."}]
+  },
+  {
+    "name": "a step that drops a block is undone",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.drops@1", "body": ["Kept", "Dropped"]}]},
+    "current": {"body": [{"body": ["Kept", "Dropped"], "type": "demo.drops@1"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.upgrade_lost_block", "pointer": "/body/0", "detail": "demo.drops can't move from @1 to @2: it dropped the paragraph at \"/body/0/body/1\". The fault is in that block type's upgrade, not in this content."}]
+  },
+  {
+    "name": "a block where it is not accepted",
+    "as": "demo.answer",
+    "content": [{"type": "image@1", "media": "m1", "alt": "A chart"}, {"type": "demo.tip@1", "text": "Not here"}],
+    "current": [{"alt": "A chart", "media": "m1", "type": "image@1"}, {"text": "Not here", "type": "demo.tip@1"}],
+    "causes": [{"code": "nightfire.not_accepted", "pointer": "/0", "detail": "This content doesn't allow image anywhere. This place takes \"heading\", \"list\", \"paragraph\", \"table\"."}, {"code": "nightfire.not_accepted", "pointer": "/1", "detail": "This content doesn't allow demo.tip anywhere. This place takes \"heading\", \"list\", \"paragraph\", \"table\"."}]
+  },
+  {
+    "name": "warnings and causes together",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["**Bold**", {"type": "image@1", "media": "m1"}, {"type": "demo.hologram@1"}]},
+    "current": {"body": ["**Bold**", {"media": "m1", "type": "image@1"}, {"type": "demo.hologram@1"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.type_unknown", "pointer": "/body/2", "detail": "No block type is called demo.hologram."}],
+    "warnings": [{"code": "nightfire.markdown_marker", "detail": "This is plain text, so ** displays as written. For formatting, use styles, a link, maths or a list block.", "pointer": "/body/0"}, {"code": "nightfire.image_undescribed", "detail": "Describe this image in \"alt\", or write \"decorative\": true.", "pointer": "/body/1"}]
+  },
+  {
+    "name": "a duplicate ID and a missing reference",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "rule@1", "id": "a"}, {"type": "rule@1", "id": "a"}, {"type": "paragraph@1", "text": [{"link": "#gone", "text": "Gone"}]}]},
+    "current": {"body": [{"id": "a", "type": "rule@1"}, {"id": "a", "type": "rule@1"}, {"text": [{"link": "#gone", "text": "Gone"}], "type": "paragraph@1"}], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.id_duplicate", "pointer": "/body/1/id", "detail": "The ID \"a\" is already used at \"/body/0/id\". Give this one another."}, {"code": "nightfire.reference_missing", "pointer": "/body/2/text/0/link", "detail": "Nothing in this content has the ID \"gone\". Add it, or name another."}]
+  },
+  {
+    "name": "a form that is not canonical",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": "Long"}, "Next"]},
+    "current": {"body": [{"text": "Long", "type": "paragraph@1"}, "Next"], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.shorthand_required", "pointer": "/body/0", "detail": "Write this paragraph as the string \"Long\"."}]
+  },
+  {
+    "name": "markdown that is refused belongs to its field",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "markdown@1", "text": "<b>No</b>"}, "After"]},
+    "current": {"body": [{"text": "<b>No</b>", "type": "markdown@1"}, "After"], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.markdown_html", "pointer": "/body/0/text", "detail": "Line 1, column 1. Remove the HTML or comment. Write Markdown, or put literal markup inside backticks."}]
+  },
+  {
+    "name": "an empty document",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": []},
+    "current": {"body": [], "schema": "demo.lesson@1"},
+    "causes": [{"code": "nightfire.too_few", "pointer": "/body", "detail": "Write at least 1 block here."}]
+  },
+  {
+    "name": "an inline field",
+    "as": "demo.words",
+    "content": ["Before ", {"type": "demo.hologram@1"}],
+    "current": ["Before ", {"type": "demo.hologram@1"}],
+    "causes": [{"code": "nightfire.type_unknown", "pointer": "/1", "detail": "No block type is called demo.hologram."}]
+  },
+  {
+    "name": "a document that upgrades around a broken block",
+    "as": "document",
+    "content": {"schema": "demo.question@1", "id": "q", "sections": [{"id": "one", "body": [{"type": "demo.hologram@1"}]}]},
+    "current": {"id": "q", "marks": 0, "parts": [{"body": [{"type": "demo.hologram@1"}], "id": "one"}], "schema": "demo.question@2"},
+    "causes": [{"code": "nightfire.type_unknown", "pointer": "/parts/0/body/0", "detail": "No block type is called demo.hologram."}]
+  },
+  {
+    "name": "an unknown schema",
+    "as": "document",
+    "content": {"schema": "demo.nothing@1", "body": []},
+    "causes": [{"code": "nightfire.type_unknown", "pointer": "/schema", "detail": "No document is called demo.nothing. Write one of \"demo.lesson@1\", \"demo.page@1\", \"demo.question@2\"."}]
+  },
+  {
+    "name": "a newer schema",
+    "as": "document",
+    "content": {"schema": "demo.lesson@9", "body": ["Plain"]},
+    "causes": [{"code": "nightfire.version_newer", "pointer": "/schema", "detail": "This app reads demo.lesson up to @1. A newer app wrote this, or the version is wrong."}]
+  },
+  {
+    "name": "an outdated document that is wrong itself",
+    "as": "document",
+    "content": {"schema": "demo.question@1", "id": "q", "sections": []},
+    "causes": [{"code": "nightfire.too_few", "pointer": "/sections", "detail": "Write at least 1 item here."}]
+  },
+  {
+    "name": "content that is not an object",
+    "as": "document",
+    "content": ["Plain"],
+    "causes": [{"code": "nightfire.type_missing", "pointer": "", "detail": "A document is an object that names its \"schema\": one of \"demo.lesson@1\", \"demo.page@1\", \"demo.question@2\"."}]
+  }
+]

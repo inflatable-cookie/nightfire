@@ -6,14 +6,17 @@ use std::{
     sync::OnceLock,
 };
 
-use nightfire_json::canonical::{canonical_bytes, domain_digest, CanonicalError};
+use nightfire_json::{
+    canonical::{canonical_bytes, domain_digest, CanonicalError},
+    refusal::Causes,
+};
 use serde_json::Value;
 
 use crate::{
     admit,
     build::{self, Author, CatalogueError},
     check::{self, Checker},
-    code::{Cause, Refusal},
+    code::{Cause, Code, Refusal},
     declare::{BlockType, Decl, Document, Field, HostField, Kind, Narrow},
     markdown::Expansions,
     read, starter, syntax, tidy, upgrade,
@@ -170,6 +173,67 @@ impl Catalogue {
         self.finish(Root::Field(&field.0.kind, &field.0.narrow), stored)
     }
 
+    /// Opens a stored document in an editor, whatever is wrong inside it.
+    ///
+    /// A block that fails its check, or whose own upgrade fails, stays exactly as
+    /// stored. The blocks around it still upgrade. Only an editor may use this:
+    /// everything else needs [`Catalogue::check_bytes`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a refusal when there is nothing to open: the bytes are not strict
+    /// JSON, the document's own `schema` can't be read or upgraded, or a limit is
+    /// passed.
+    pub fn open(&self, stored: &[u8]) -> Result<Opened, Refusal> {
+        let stored = admit::parse(stored)?;
+        let document = check::document(self, &stored)?;
+        self.opened(Root::Document(document), &stored)
+    }
+
+    /// Opens one stored field the same way.
+    ///
+    /// # Errors
+    ///
+    /// Returns a refusal when the bytes are not strict JSON or a limit is passed.
+    pub fn open_field(&self, field: &ReadyField, stored: &[u8]) -> Result<Opened, Refusal> {
+        let stored = admit::parse(stored)?;
+        self.opened(Root::Field(&field.0.kind, &field.0.narrow), &stored)
+    }
+
+    fn opened(&self, root: Root<'_>, stored: &Value) -> Result<Opened, Refusal> {
+        let survey = Checker::survey(self, root, stored)?;
+        // The root's own steps can't run on fields that are wrong.
+        let outdated = match root {
+            Root::Document(document) => {
+                let written = stored["schema"].as_str().and_then(syntax::parse_type);
+                written.is_none_or(|(_, number)| number != document.decl.current())
+            }
+            Root::Field(..) => false,
+        };
+        if let Some(refusal) = survey.root.filter(|_| outdated) {
+            return Err(refusal);
+        }
+        if upgrade::forged(stored) {
+            let detail = "A field's name holds the control character U+0000. Remove it.";
+            return Err(Refusal::with_detail(Code::FieldUnknown, "", detail));
+        }
+        let (current, faults) = upgrade::open(self, root, stored, &survey.broken)?;
+        admit::recheck(&current)?;
+        let (refusal, passed) = Checker::new(self, Some(root.narrow())).judge(root, &current);
+        let mut causes = Causes::new();
+        for cause in faults {
+            causes.push_cause(cause);
+        }
+        if let Some(refusal) = refusal {
+            causes.extend_at("", refusal);
+        }
+        Ok(Opened {
+            current,
+            refusal: causes.finish(),
+            warnings: passed.warnings,
+        })
+    }
+
     fn finish<'a>(&'a self, root: Root<'a>, stored: Value) -> Result<Checked<'a>, Refusal> {
         let passed = Checker::new(self, Some(root.narrow())).root(root, &stored)?;
         read::check_expanded(&stored, &passed.markdown)?;
@@ -309,6 +373,35 @@ impl<'a> Reach<'a> {
     /// Whether required fields can be written in the levels left.
     pub(crate) fn fits(self, fields: &[Field]) -> bool {
         build::levels_in(fields, self.shallowest()).is_some_and(|levels| levels <= self.left)
+    }
+}
+
+/// Content opened for editing, which may not pass a check yet.
+#[derive(Debug)]
+pub struct Opened {
+    current: Value,
+    refusal: Option<Refusal>,
+    warnings: Vec<Cause>,
+}
+
+impl Opened {
+    /// The editing form: every block at its current version, except those kept
+    /// exactly as stored.
+    #[must_use]
+    pub const fn current(&self) -> &Value {
+        &self.current
+    }
+
+    /// Why this can't be saved yet. The pointers are into [`Opened::current`].
+    #[must_use]
+    pub const fn refusal(&self) -> Option<&Refusal> {
+        self.refusal.as_ref()
+    }
+
+    /// Advice that never blocks a save, with pointers into [`Opened::current`].
+    #[must_use]
+    pub fn warnings(&self) -> &[Cause] {
+        &self.warnings
     }
 }
 
