@@ -1,9 +1,9 @@
 //! The invented declarations fixtures v2 are written against.
 
 use nightfire::{
-    block, children, choice, document, field, flag, inline, integer, link, opaque, optional, parts,
-    plain, reference, required, set, to_block, to_part, variants, BlockType, Catalogue,
-    CatalogueBuilder, Content, Fields, Id, ReadyField, StepError, FLOW, INLINE,
+    block, children, choice, document, field, flag, inline, integer, link, markdown, opaque,
+    optional, parts, plain, reference, required, set, to_block, to_part, variants, BlockType,
+    Catalogue, CatalogueBuilder, Content, Fields, Id, ReadyField, StepError, FLOW, INLINE,
 };
 
 /// The host fields, by the name a fixture's `as` uses.
@@ -16,6 +16,7 @@ pub fn host_field(catalogue: &Catalogue, name: &str) -> ReadyField {
         "demo.note" => field(inline().min(0)),
         "demo.pair" => field(inline().min(2)),
         "demo.name" => field(plain().max(20)),
+        "demo.markdown" => field(markdown().min(0)),
         other => panic!("no host field is called {other}"),
     };
     catalogue.field(declared).expect("the host field is valid")

@@ -20,7 +20,7 @@
     "as": "document",
     "json": "{ \"schema\": \"demo.lesson@1\", \"body\": [{ \"type\": \"math@1\", \"tex\": \"\\frac{1}{2}\" }] }",
     "causes": [
-      {"code": "nightfire.field_invalid", "pointer": "/body/0/tex", "detail": "This text holds the control character JSON reads \"\\f\" as. For TeX such as \\frac, double the backslash: \"\\\\frac\"."}
+      {"code": "nightfire.field_invalid", "pointer": "/body/0/tex", "detail": "Line 1, column 1. This text holds the control character JSON reads \"\\f\" as. For TeX such as \\frac, double the backslash: \"\\\\frac\"."}
     ]
   },
   {

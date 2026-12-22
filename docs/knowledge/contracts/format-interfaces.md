@@ -1,8 +1,8 @@
 # Format interfaces
 
 How code declares, checks, reads, renders and edits
-[content format 1.0](../domain/content-format.md). Stages 1a and 1b provide the Rust
-crates. Later stages implement the rest.
+[content format 1.0](../domain/content-format.md). Stages 1a through 1c provide the Rust
+crates. Later stages implement the TypeScript interfaces.
 
 Stage 1a clarification: the copied refusal vector file includes eight reader
 cases. Praxis keeps running those cases because the readers stay there. Its
@@ -87,7 +87,7 @@ let checked = catalogue.check_bytes(stored)?;     // strict JSON, every block, e
 let digest = checked.digest("acow.lesson")?;      // stored form
 let reading = checked.read();                     // for renderers
 let editing = checked.current();                  // current versions, markdown as text
-let key = checked.cache_key(BUILD_ID);            // for caching `reading`
+let key = checked.cache_key(BUILD_ID)?;            // for caching `reading`
 ```
 
 A document takes `.version`, `.upgrade` and `.rule` as a block does, plus `.allow` and
@@ -169,8 +169,8 @@ what is stored. Media usage, link checks and word counts all use it.
 
 **Locator.** `<id>#<pointer>` from the nearest object that has an ID, or
 `#<pointer>` from the root when none has. Media inside a markdown field gives
-that field's pointer and its position among the field's media. A block with an ID is
-`<id>#`.
+that field's pointer and its zero-based position among the field's media, appended
+as `#0`, `#1` and so on. A block with an ID is `<id>#`.
 
 ## WASM
 
@@ -226,7 +226,9 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   ```
 
   For a single field read with `check_field`, `content` is that field's value and
-  `fields` has `"root": "blocks"` or `"root": "inline"` in place of the schema.
+  `fields` has `"root"` in place of the schema. Its descriptor is `"blocks"`
+  for children or parsed markdown, `"inline"` for inline text, or the nested
+  field list for parts and variants. A scalar has an empty field list.
 - Today's renderer skips a block it doesn't know without saying so. That ends.
 - Renderers build elements, never HTML strings, so there is no `{@html}`,
   `marked` or DOMPurify in the finished package. A boundary check keeps it so. The
@@ -393,7 +395,7 @@ pull request, and updates the knowledge files it makes untrue.
 | --- | --- |
 | 1a | `hash_tests` goes. The Rust package proof covers both crates |
 | 1b | The old Rust tests and `wire_conformance.rs` go. The Rust package and Cargo Git-consumer proofs move to the new API and fixtures v2. TypeScript keeps checking fixtures v1 |
-| 2 | `check-exports`, `check-pack` and the boundary check learn the new entry points and WASM file. A new conformance test runs fixtures v2 through WASM |
+| 1c | The markdown conformance set joins fixtures v2 and the Rust package proof |\n| 2 | `check-exports`, `check-pack` and the boundary check learn the new entry points and WASM file. A new conformance test runs fixtures v2 through WASM |
 | 3 | Tests of only the old renderers go. The item list, rich text, image, video, download and self-registration tests keep their editor half and lose their renderer half and its imports. The boundary check stops opening `render-registry.ts` and the old render entry points, and starts refusing `{@html}` in the new ones. The export, pack and renderer-consumer checks follow. The sanitizer tests keep the markdown preview cases |
 | 4 | The remaining 0.x tests, the sanitizer gate, the schema checks and the payload proof that uses them go. Every check still reading fixtures v1 moves to v2 |
 

@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 const ACCEPTED: &str = include_str!("../fixtures/wire/v2/accepted.json");
 const UPGRADED: &str = include_str!("../fixtures/wire/v2/upgraded.json");
 const REFUSED: &str = include_str!("../fixtures/wire/v2/refused.json");
+const MARKDOWN: &str = include_str!("../fixtures/wire/v2/markdown.json");
 const TIDIED: &str = include_str!("../fixtures/wire/v2/tidied.json");
 
 /// What content is read as: a document, or one of the host's fields.
@@ -141,7 +142,7 @@ fn tidy_writes_the_one_form() {
 #[test]
 fn every_code_has_a_fixture() {
     let mut seen = BTreeSet::new();
-    for source in [ACCEPTED, REFUSED] {
+    for source in [ACCEPTED, REFUSED, MARKDOWN] {
         let cases: Vec<Value> = serde_json::from_str(source).expect("the fixture parses");
         for case in &cases {
             for list in ["causes", "warnings"] {
@@ -160,4 +161,26 @@ fn every_code_has_a_fixture() {
         .filter(|code| !seen.contains(*code))
         .collect();
     assert!(missing.is_empty(), "no fixture gives {missing:?}");
+}
+
+#[test]
+fn markdown_dialect_is_frozen() {
+    let catalogue = support::catalogue();
+    let cases: Vec<Value> = serde_json::from_str(MARKDOWN).expect("the fixture parses");
+    for case in cases {
+        let name = case["name"].as_str().expect("named case");
+        let reader = Reader::new(&catalogue, "demo.markdown");
+        match reader.check_value(&case["content"]) {
+            Ok(checked) => {
+                let read = checked.read();
+                assert_eq!(read["read"], "nightfire.read@1", "{name}");
+                assert_eq!(read["fields"]["root"], "blocks", "{name}");
+                assert_eq!(read["content"], case["blocks"], "{name}");
+                assert_eq!(checked.current(), &case["content"], "{name}");
+                let warnings = case.get("warnings").cloned().unwrap_or_else(|| json!([]));
+                assert_eq!(json!(checked.warnings()), warnings, "{name}");
+            }
+            Err(refusal) => assert_eq!(json!(refusal.causes), case["causes"], "{name}"),
+        }
+    }
 }

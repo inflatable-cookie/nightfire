@@ -10,7 +10,7 @@ use crate::{
     catalogue::{accepted, BlockDecl, Catalogue, DocumentDecl, Shallowest},
     declare::{
         BlockType, Children, Decl, Document, Draft, Field, HostField, Kind, Narrow, Owner, Parts,
-        Target, Text, Version, FLOW, INLINE,
+        Target, Text, TextStyle, Version, FLOW, INLINE,
     },
     limits, syntax,
 };
@@ -149,6 +149,8 @@ pub(crate) fn catalogue(
         documents: BTreeMap::new(),
         members: BTreeMap::new(),
         shallowest: BTreeMap::new(),
+        markdown_accepts: BTreeSet::from([FLOW.to_owned()]),
+        declaration_key: Default::default(),
     };
     let mut groups = BTreeSet::from([FLOW.to_owned(), INLINE.to_owned()]);
     for (block, author) in blocks {
@@ -401,11 +403,23 @@ fn agree(at: &str, left: &[Field], right: &[Field]) -> Checked {
         let Some(b) = right.iter().find(|b| b.name == a.name) else {
             continue;
         };
-        if mem::discriminant(&a.kind) != mem::discriminant(&b.kind) {
+        let markdown =
+            |kind: &Kind| matches!(kind, Kind::Text(rule) if rule.style == TextStyle::Markdown);
+        if mem::discriminant(&a.kind) != mem::discriminant(&b.kind)
+            || markdown(&a.kind) != markdown(&b.kind)
+        {
             return wrong(at, Problem::VariantsDisagree(a.name.clone()));
         }
-        if let (Kind::Parts(a), Kind::Parts(b)) = (&a.kind, &b.kind) {
-            agree(at, &a.fields, &b.fields)?;
+        match (&a.kind, &b.kind) {
+            (Kind::Parts(a), Kind::Parts(b)) => agree(at, &a.fields, &b.fields)?,
+            (Kind::Variants(a), Kind::Variants(b)) => {
+                for (_, left) in a {
+                    for (_, right) in b {
+                        agree(at, left, right)?;
+                    }
+                }
+            }
+            _ => {}
         }
     }
     Ok(())

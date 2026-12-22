@@ -45,12 +45,16 @@ let stored = br#"{ "schema": "acme.lesson@1", "body": [
 
 let checked = catalogue.check_bytes(stored)?;
 let digest = checked.digest("acme.lesson")?;       // the stored form
+let reading = checked.read();                     // renderer input
+let cache_key = checked.cache_key("build-12")?;
 let editing = checked.current();                   // every block at its current version
 for visit in checked.walk() {
     if let Item::Media { id, role } = visit.item {
         println!("{id} is used as {role} at {}", visit.locator());
     }
 }
+# assert_eq!(reading["read"], "nightfire.read@1");
+# assert!(cache_key.starts_with("nightfire.read-sha256:"));
 # assert_eq!(editing["body"][0]["steps"][0]["body"][1]["type"], "acme.tip@2");
 # assert!(digest.starts_with("acme.lesson-sha256:"));
 # Ok::<(), Box<dyn std::error::Error>>(())
@@ -70,6 +74,7 @@ for visit in checked.walk() {
 - `serde_json`: the value type content is held in.
 - `serde`: serializing a refusal's codes.
 
-Markdown fields and the reading form come in the next build stage.
+- `pulldown-cmark` 0.13.6: offset events for CommonMark and GFM tables and
+  strikethrough. Nightfire checks the dialect and builds content from those events.
 
 MIT licensed.

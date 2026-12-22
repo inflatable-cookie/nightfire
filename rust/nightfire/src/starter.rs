@@ -4,8 +4,8 @@
 use serde_json::{Map, Value};
 
 use crate::{
-    block, children, choice, code as code_text, code::Code, flag, inline, integer, limits, media,
-    optional, parts, plain, required, set, tex, BlockType, Findings, FLOW,
+    block, children, choice, code as code_text, code::Code, flag, inline, integer, limits,
+    markdown, media, optional, parts, plain, required, set, tex, BlockType, Findings, FLOW,
 };
 
 pub(crate) fn blocks() -> Vec<BlockType> {
@@ -33,6 +33,7 @@ pub(crate) fn blocks() -> Vec<BlockType> {
         ),
         block("rule").version(1, []),
         block("math").version(1, [required("tex", tex())]),
+        block("markdown").version(1, [required("text", markdown())]),
         image(),
         video(),
         block("download").version(

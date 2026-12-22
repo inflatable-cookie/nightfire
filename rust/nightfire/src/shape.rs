@@ -161,7 +161,18 @@ pub(crate) fn text(rule: &Text, words: &str) -> Shape {
         );
         return problem(code, detail);
     }
-    characters(words)
+    characters(words).map_err(|mut problem| {
+        if matches!(rule.style, TextStyle::Tex | TextStyle::Markdown) {
+            let end = words
+                .find(|c: char| c.is_control() && !matches!(c, '\n' | '\t'))
+                .unwrap_or(0);
+            let prefix = &words[..end];
+            let line = prefix.bytes().filter(|&byte| byte == b'\n').count() + 1;
+            let column = prefix.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+            problem.detail = crate::markdown::Position { line, column }.detail(&problem.detail);
+        }
+        problem
+    })
 }
 
 fn characters(words: &str) -> Shape {
@@ -287,6 +298,7 @@ pub(crate) fn expected(reach: Reach<'_>, kind: &Kind) -> String {
         Kind::Text(rule) => match rule.style {
             TextStyle::Plain => "a string of plain text".to_owned(),
             TextStyle::Code => "a string of code".to_owned(),
+            TextStyle::Markdown => "a string of Markdown".to_owned(),
             TextStyle::Tex => "a string of TeX, without $ or \\( around it".to_owned(),
         },
         Kind::Inline(rule) if !(rule.min..=rule.max).contains(&3) => {

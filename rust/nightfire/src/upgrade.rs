@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use crate::{
     admit,
     catalogue::{Catalogue, Root},
-    check::Checker,
+    check::{Checker, Passed},
     code::{Cause, Code, Refusal},
     declare::{Decl, Field, Kind, Parts, Version},
     limits, tidy,
@@ -282,7 +282,7 @@ pub(crate) fn upgrade(
     catalogue: &Catalogue,
     root: Root<'_>,
     stored: &Value,
-) -> Result<Value, Refusal> {
+) -> Result<(Value, Passed), Refusal> {
     let mut upgrader = Upgrader {
         catalogue,
         causes: Causes::new(),
@@ -312,19 +312,17 @@ pub(crate) fn upgrade(
     }
     // Each step was held to the size of the whole, so the running count is exact.
     debug_assert_eq!(Ok(upgrader.bytes), admit::size(&current));
-    finished(catalogue, root, &current).map_err(after_upgrading)?;
-    Ok(current)
+    let passed = finished(catalogue, root, &current).map_err(after_upgrading)?;
+    Ok((current, passed))
 }
 
-fn finished(catalogue: &Catalogue, root: Root<'_>, current: &Value) -> Result<(), Refusal> {
+fn finished(catalogue: &Catalogue, root: Root<'_>, current: &Value) -> Result<Passed, Refusal> {
     admit::recheck(current)?;
-    Checker::new(catalogue, Some(root.narrow()))
-        .root(root, current)
-        .map(drop)
+    Checker::new(catalogue, Some(root.narrow())).root(root, current)
 }
 
 /// These pointers are into the upgraded content, so each message says so.
-fn after_upgrading(mut refusal: Refusal) -> Refusal {
+pub(crate) fn after_upgrading(mut refusal: Refusal) -> Refusal {
     for cause in &mut refusal.causes {
         let detail = cause.detail.take().unwrap_or_default();
         cause.detail = Some(format!("In the upgraded content: {detail}"));

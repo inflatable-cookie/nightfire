@@ -83,6 +83,20 @@ codes! {
     ReferenceWrong = "reference_wrong",
     /// An address outside the allowed forms.
     LinkRefused = "link_refused",
+    /// Raw HTML or a comment in Markdown.
+    MarkdownHtml = "markdown_html",
+    /// Indented code in Markdown.
+    MarkdownIndented = "markdown_indented",
+    /// A reference link or footnote in Markdown.
+    MarkdownReference = "markdown_reference",
+    /// Missing or misplaced maths delimiters in Markdown.
+    MarkdownMath = "markdown_math",
+    /// A Markdown image that cannot become a block.
+    MarkdownImage = "markdown_image",
+    /// A Markdown link has a title.
+    MarkdownLinkTitle = "markdown_link_title",
+    /// Warning: double dollar signs are literal in Markdown.
+    MarkdownDollars = "markdown_dollars",
     /// Table rows of different widths.
     TableUneven = "table_uneven",
     /// Blocks nested too deep.

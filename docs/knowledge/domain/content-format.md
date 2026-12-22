@@ -1,7 +1,7 @@
 # Content format 1.0
 
-The stored format approved for Nightfire 1.0. The Rust crates implement all of it
-but markdown fields and the reading form, which come in stage 1c. `0.7.8` uses the
+The stored format approved for Nightfire 1.0. The Rust crates implement it,
+including markdown fields and the reading form. `0.7.8` uses the
 format in [vocabulary](vocabulary.md).
 [Format interfaces](../contracts/format-interfaces.md) explains how code
 declares, checks, renders and edits the new format. [Format mapping](format-mapping.md)
@@ -170,13 +170,15 @@ links, quotes, rules, and line breaks from two spaces or a backslash.
 - **Maths.** `\(…\)` inline and `\[…\]` as a block. `\[` starts a line and `\]`
   ends one. Inside a table, a pipe in TeX is still written `\|`. Maths is found
   before backslash escapes and emphasis, but never inside code. Write `\\(` for a
-  literal `\(`.
+  literal `\(`. Inline delimiters stay on one line. Use the display form for
+  TeX across lines.
 - **`$` is always currency.** `$$` is literal too, with a warning.
 - **Images.** `![alt](media:ID)` or `![alt](media:ID "title")`, alone in its paragraph, list item or cell.
-  `[text](media:ID)` links to a file.
-- **Refused, with the line:** raw HTML and comments, indented code, reference
+  `[text](media:ID)` links to a file. Write `media:ID` in place of `media://ID`.
+- **Refused, with the line and column:** raw HTML and comments, indented code, reference
   links, link titles, footnotes, unclosed maths, an image inside a sentence, and an image with
-  any address but `media:`.
+  any address but `media:`. Pipe tables require a heading and delimiter row.
+  Short rows get empty cells. A row with extra cells is refused.
 
 Custom blocks do not go in markdown. A product that needs them uses a child
 field.
@@ -311,8 +313,7 @@ content carries up to 64.
 | `newline` | A newline in plain text |
 | `tex_tab` | A tab in TeX |
 | `image_undescribed` | An image with neither `alt` nor `decorative` |
-
-`$$` in markdown gets one too, in stage 1c.
+| `markdown_dollars` | `$$` displays literally outside code and maths |
 
 ## Limits
 
