@@ -7,7 +7,6 @@ import { join, resolve } from "node:path";
 import acceptedCases from "../../../fixtures/wire/v2/accepted.json";
 import refusedCases from "../../../fixtures/wire/v2/refused.json";
 import demoCatalogue from "../fixtures/demo-catalogue.json";
-import { buildWasm } from "../../scripts/build-wasm";
 import { loadSchemasFromDir, schemaAt, validate } from "../../scripts/schema-documents";
 import type { SchemaCatalog } from "../../scripts/schema-documents";
 import { loadNightfireWasm } from "../../src/wasm";
@@ -54,7 +53,7 @@ let combinedPath: string;
 
 beforeAll(async () => {
   if (!existsSync(wasmPath)) {
-    await buildWasm(repoRoot);
+    throw new Error(`missing ${wasmPath}; run \`effigy build:wasm\` first`);
   }
   const wasm = await loadNightfireWasm();
   const demo = wasm.loadCatalogue(demoCatalogue);

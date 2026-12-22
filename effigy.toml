@@ -264,6 +264,7 @@ run = [
   { task = "check:rust:format" },
   { task = "check:rust" },
   { task = "check:rust:clippy" },
+  { task = "build:wasm" },
   { task = "test:unit" },
   { task = "test:components" },
   { task = "check:poodle-floor" },

@@ -7,7 +7,6 @@ import markdownCases from "../../../fixtures/wire/v2/markdown.json";
 import refusedCases from "../../../fixtures/wire/v2/refused.json";
 import tidiedCases from "../../../fixtures/wire/v2/tidied.json";
 import demoCatalogue from "../fixtures/demo-catalogue.json";
-import { buildWasm } from "../../scripts/build-wasm";
 import { loadNightfireWasm } from "../../src/wasm";
 import type { NightfireCatalogue, NightfireWasm } from "../../src/wasm";
 
@@ -41,7 +40,7 @@ let catalogue: NightfireCatalogue;
 
 beforeAll(async () => {
   if (!existsSync(wasmPath)) {
-    await buildWasm(repoRoot);
+    throw new Error(`missing ${wasmPath}; run \`effigy build:wasm\` first`);
   }
   wasm = await loadNightfireWasm();
   catalogue = wasm.loadCatalogue(demoCatalogue);

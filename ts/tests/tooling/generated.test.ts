@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-import { buildWasm } from "../../scripts/build-wasm";
 import { loadSchemasFromDir } from "../../scripts/schema-documents";
 import { loadNightfireWasm } from "../../src/wasm";
 import type { NightfireWasm } from "../../src/wasm";
@@ -16,7 +15,7 @@ let wasm: NightfireWasm;
 
 beforeAll(async () => {
   if (!existsSync(wasmPath)) {
-    await buildWasm(repoRoot);
+    throw new Error(`missing ${wasmPath}; run \`effigy build:wasm\` first`);
   }
   wasm = await loadNightfireWasm();
 });
