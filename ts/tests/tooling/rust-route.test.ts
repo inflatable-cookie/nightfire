@@ -13,7 +13,7 @@ const RUNNER = join(import.meta.dir, "../../scripts/oxide-rust-runner.sh");
 const PACKAGE_PROOF = join(import.meta.dir, "../../scripts/check-rust-package.ts");
 const CONSUMER_PROOF = join(import.meta.dir, "../../scripts/check-git-consumer.ts");
 const VERSION = "9.9.9";
-const FIXTURE = '{"blocks":[]}';
+const FIXTURE = "[]";
 
 const OXIDE_STUB = `#!/bin/sh
 printf 'oxide %s\\n' "$*" >> "$STUB_LOG"
@@ -59,26 +59,25 @@ case "$1" in
     ;;
   package)
     mkdir -p "$target/package"
-    stage=$(mktemp -d "$STUB_SCRATCH/stage.XXXXXX")
-    name=$3
-    archive=$name-$STUB_VERSION
-    crate=$stage/$archive
-    case "$name" in
-      nightfire)
-        mkdir -p "$crate/fixtures/wire/v1"
-        printf '%s' "$STUB_FIXTURE" > "$crate/fixtures/wire/v1/nightfire-values.json"
-        ;;
-      nightfire-json)
+    for name in nightfire nightfire-json; do
+      stage=$(mktemp -d "$STUB_SCRATCH/stage.XXXXXX")
+      archive=$name-$STUB_VERSION
+      crate=$stage/$archive
+      if [ "$name" = nightfire ]; then
+        mkdir -p "$crate/fixtures/wire/v2"
+        for file in accepted upgraded refused tidied; do
+          printf '%s' "$STUB_FIXTURE" > "$crate/fixtures/wire/v2/$file.json"
+        done
+      else
         mkdir -p "$crate/fixtures/vectors"
         for rule in json-admission canonical-digest whitespace refusal-and-diff; do
           printf '%s' "$STUB_VECTOR" > "$crate/fixtures/vectors/$rule.json"
         done
-        ;;
-      *) exit 2 ;;
-    esac
-    printf '[package]\\nname = "%s"\\n' "$name" > "$crate/Cargo.toml"
-    tar -czf "$target/package/$archive.crate" -C "$stage" "$archive"
-    rm -rf "$stage"
+      fi
+      printf '[package]\\nname = "%s"\\n' "$name" > "$crate/Cargo.toml"
+      tar -czf "$target/package/$archive.crate" -C "$stage" "$archive"
+      rm -rf "$stage"
+    done
     ;;
 esac
 exit 0
@@ -299,10 +298,12 @@ describe("Rust route", () => {
 
 async function createProofRoot(sandbox: Sandbox): Promise<string> {
   const root = join(sandbox.dir, "repo");
-  await mkdir(join(root, "fixtures/wire/v1"), { recursive: true });
+  await mkdir(join(root, "fixtures/wire/v2"), { recursive: true });
   await writeFile(join(root, "package.json"), `{"version":"${VERSION}"}\n`);
   await writeFile(join(root, "Cargo.toml"), '[workspace]\nmembers = ["rust/nightfire"]\n');
-  await writeFile(join(root, "fixtures/wire/v1/nightfire-values.json"), FIXTURE);
+  for (const file of ["accepted", "upgraded", "refused", "tidied"]) {
+    await writeFile(join(root, `fixtures/wire/v2/${file}.json`), FIXTURE);
+  }
   const vectors = join(root, "rust/nightfire-json/fixtures/vectors");
   await mkdir(vectors, { recursive: true });
   for (const rule of ["json-admission", "canonical-digest", "whitespace", "refusal-and-diff"]) {
@@ -323,24 +324,27 @@ describe("proof script routing", () => {
       expect(calls).toContain(
         `oxide exec --manifest-path ${rootManifest} -- cargo metadata --no-deps --format-version 1`
       );
-      for (const name of ["nightfire", "nightfire-json"]) {
+      expect(calls).toContain(
+        `oxide exec --manifest-path ${rootManifest} -- cargo package --workspace --locked`
+      );
+      for (const [name, test] of [
+        ["nightfire-json", "cargo test --locked"],
+        ["nightfire", "cargo test"]
+      ]) {
         expect(result.stdout).toContain(`Cargo package proof passed: unpacked ${name} ${VERSION}`);
-        expect(calls).toContain(
-          `oxide exec --manifest-path ${rootManifest} -- cargo package -p ${name} --locked`
-        );
         const manifestSuffix = `/unpacked/${name}-${VERSION}/Cargo.toml`;
         expect(
           calls.some(
             (line) =>
               line.startsWith(`oxide exec --manifest-path ${sandbox.tmp}/nightfire-crate-`) &&
-              line.endsWith(`${manifestSuffix} -- cargo test --locked`)
+              line.endsWith(`${manifestSuffix} -- ${test}`)
           )
         ).toBe(true);
         expect(
           calls.some((line) => line.startsWith("prepared yes ") && line.endsWith(manifestSuffix))
         ).toBe(true);
       }
-      expect(calls.filter((line) => line === "cargo test --locked")).toHaveLength(2);
+      expect(calls.filter((line) => line.startsWith("cargo test"))).toHaveLength(2);
       expect(await readdir(sandbox.tmp)).toEqual([]);
     });
   }, 60_000);
@@ -374,9 +378,8 @@ describe("proof script routing", () => {
       const calls = await sandbox.calls();
       expect(calls.some((line) => line.startsWith("oxide"))).toBe(false);
       expect(calls.some((line) => line.startsWith("prepared"))).toBe(false);
-      expect(calls).toContain("cargo package -p nightfire --locked");
-      expect(calls).toContain("cargo package -p nightfire-json --locked");
-      expect(calls.filter((line) => line === "cargo test --locked")).toHaveLength(2);
+      expect(calls).toContain("cargo package --workspace --locked");
+      expect(calls.filter((line) => line.startsWith("cargo test"))).toHaveLength(2);
       expect(await readdir(sandbox.tmp)).toEqual([]);
     });
   }, 60_000);

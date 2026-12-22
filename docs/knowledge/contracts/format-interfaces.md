@@ -1,8 +1,8 @@
 # Format interfaces
 
 How code declares, checks, reads, renders and edits
-[content format 1.0](../domain/content-format.md). Stage 1a provides the shared
-JSON crate. Later stages implement the interfaces below.
+[content format 1.0](../domain/content-format.md). Stages 1a and 1b provide the Rust
+crates. Later stages implement the rest.
 
 Stage 1a clarification: the copied refusal vector file includes eight reader
 cases. Praxis keeps running those cases because the readers stay there. Its
@@ -44,13 +44,14 @@ pub fn tip() -> BlockType {
 
 | Field kind | Holds |
 | --- | --- |
-| `plain`, `inline`, `markdown` | Text |
+| `plain`, `inline`, `markdown` | Text. An `inline` minimum counts pieces, and a plain string is one |
+| `code`, `tex` | Text kept exactly, newlines included |
 | `integer`, `flag`, `choice`, `set` | Values |
 | `media(role)` | A media ID, with a role the host understands |
 | `link` | An address |
-| `reference(to)` | An ID in this document: a block type or a named part |
+| `reference(to)` | An ID in this document: `to_block("acow.tip")` or `to_part("table", "rows.cells")` |
 | `children(accepts)` | Blocks, with a minimum (1 by default) and maximum |
-| `parts(fields)` | Parts, with their own fields, an ID rule and the same minimum |
+| `parts(fields)` | Parts, with their own fields, an ID rule and the same minimum. `.short("body")` offers the [short form](../domain/content-format.md#grammar) |
 | `variants` | One of several objects, by `kind` |
 | `opaque(check)` | JSON another format owns, such as a workbook. It cannot hold Nightfire blocks |
 
@@ -58,7 +59,8 @@ pub fn tip() -> BlockType {
 declared. Nightfire defines two: `FLOW`, ordinary content, and `INLINE`, allowed
 in a sentence. Starter `body` fields accept `FLOW` and starter `text` fields
 accept `INLINE`, so a product's block works inside a Nightfire list or paragraph
-without changing either. A type may be in both.
+without changing either. A type may be in both. `children(FLOW).or("acow.tip")` takes
+more than one. A product's own group needs its prefix.
 
 **What a document allows.** A document may narrow the whole tree with a list of
 names or groups and a lower depth limit. The Aikido Board's page body leaves out
@@ -68,7 +70,8 @@ at depth 2, which also makes lists flat.
 
 **Rules a declaration cannot say** are functions on a block type or document,
 such as "every row covers the same width". Each belongs to one version and runs
-after that version's declared checks.
+after that version's declared checks pass. It sees the object as written, so it must
+expect a short part as a string.
 
 ## The catalogue
 
@@ -77,7 +80,7 @@ let catalogue = Catalogue::starter()
     .add(tip())
     .add(columns())
     .add(steps())
-    .document(document("acow.lesson", 1, [required("body", children(FLOW))]))
+    .document(document("acow.lesson").version(1, [required("body", children(FLOW))]))
     .build()?;
 
 let checked = catalogue.check_bytes(stored)?;     // strict JSON, every block, every upgrade
@@ -87,14 +90,20 @@ let editing = checked.current();                  // current versions, markdown 
 let key = checked.cache_key(BUILD_ID);            // for caching `reading`
 ```
 
-`check_field(&field, stored)` does the same for one field in a host's own record,
-against the declaration the host passes. `tidy` puts
-content in its one canonical form. Checked content carries its warnings.
+A document takes `.version`, `.upgrade` and `.rule` as a block does, plus `.allow` and
+`.max_depth` to narrow its whole tree.
+
+`check_field(&field, stored)` does the same for one field in a host's own record.
+The host declares it with `field(children(FLOW))` and proves it once with
+`catalogue.field(…)`. `tidy` and `tidy_field` put content in its one canonical form.
+Checked content carries its warnings.
 
 A catalogue is a value, not a global. `build` refuses a repeated name, a product
-name without a prefix, a missing upgrade step, an accept list naming nothing, a
-reserved field name, parts nested over two deep, a block that can only contain
-itself, a minimum of 0 on an optional field, a default on a required one, and one
+name without a prefix, a gap in the versions, a version past the largest, a
+name too long for its versions, a missing upgrade step, an accept list or reference
+naming nothing, a reserved field name, parts nested over two deep, a block that can
+only contain itself, a minimum of 0 on an optional field, a default on a required
+one, a required flag, a raised limit, a short form that can never apply, and one
 field name holding different kinds of thing in two variants.
 
 **Upgrade order** is in
@@ -134,6 +143,10 @@ types. JSON Schema is an output, never the checker.
 - one JSON Schema per block, plus one combined schema for editor tools
 - `catalogue.json`: the current declarations as data
 
+A short part is `string | { … }` in the types. In a schema it is a `oneOf`: a
+non-empty string, or the object, but not one holding only that field with one plain
+string. `catalogue.json` names the field.
+
 A test fails when a committed copy is stale. Another runs every shared fixture
 through both the Rust checker and the generated schemas and fails if they
 disagree on anything a schema can express.
@@ -149,13 +162,15 @@ for visit in checked.walk() {
 ```
 
 It visits blocks, media, links, references and text in document order, at every
-depth, and enters markdown. Everything comes from declarations. Nothing is
-guessed from a field's name or shape. It walks stored content, so pointers match
+depth, and enters markdown. A file that text links to is media with the role `link`.
+A short part gives one paragraph, at the part's own pointer. Everything comes from
+declarations. Nothing is guessed from a field's name or shape. It walks stored content, so pointers match
 what is stored. Media usage, link checks and word counts all use it.
 
 **Locator.** `<id>#<pointer>` from the nearest object that has an ID, or
 `#<pointer>` from the root when none has. Media inside a markdown field gives
-that field's pointer and its position among the field's media.
+that field's pointer and its position among the field's media. A block with an ID is
+`<id>#`.
 
 ## WASM
 
@@ -185,6 +200,8 @@ product's `catalogue.json`, so a product builds no WASM of its own.
 <aside data-tone={block.tone}><Blocks of={block.body} /></aside>
 ```
 
+- A short part stays a string in the reading form. It is that part's paragraph, and
+  `<Blocks>` takes it in place of the child field.
 - `<Blocks>` renders any child field and `<Inline>` any inline field. A custom
   renderer uses the same two components at every depth. The root passes the
   renderer set, media source and maths component down through Svelte context, so
@@ -303,8 +320,8 @@ its name, position and depth.
 | `opaque` field, no product editor | Shows a read-only summary, keeps the value |
 | Unknown type or newer version | Shows a card with its name. The block is kept exactly, and can be moved, copied or deleted but not edited or retyped. Saving is refused, naming the block, until it goes or the server learns it |
 
-The host opens such a document with `catalogue.open(stored)`, which returns the
-editing form and the causes instead of a refusal. A block that fails its check
+The host opens such a document with `catalogue.open(stored)`, added in stage 4. It
+returns the editing form and the causes instead of a refusal. A block that fails its check
 stays sealed exactly as stored, and the blocks around it still upgrade. Only an
 editor may use it.
 
@@ -324,7 +341,9 @@ refused on save, never dropped. Unsaved drafts are the host's own record.
 
 `nightfire-json` owns the generic refusal types and `JsonCode`. The latter
 keeps the existing wire strings for the JSON, canonicalization, digest and
-overflow codes. Praxis keeps `CoreCode`, adds a conversion from `JsonCode`,
+overflow codes. `JsonErrorKind::InvalidEscape` is new. It shares the wire code of
+`SyntaxInvalid`, so no vector changes, and `nightfire` turns it into the message
+about doubling backslashes. Praxis keeps `CoreCode`, adds a conversion from `JsonCode`,
 and re-exports the shared helpers when it adopts the crate.
 
 **This does not make Nightfire a framework.** Everything that moves is a pure

@@ -1,7 +1,8 @@
 # Content format 1.0
 
-The stored format approved for Nightfire 1.0. Stage 1a provides the shared
-JSON crate. `0.7.8` uses the format in [vocabulary](vocabulary.md).
+The stored format approved for Nightfire 1.0. The Rust crates implement all of it
+but markdown fields and the reading form, which come in stage 1c. `0.7.8` uses the
+format in [vocabulary](vocabulary.md).
 [Format interfaces](../contracts/format-interfaces.md) explains how code
 declares, checks, renders and edits the new format. [Format mapping](format-mapping.md)
 explains how today's content converts.
@@ -34,8 +35,9 @@ is a block. Nothing else in the format uses `type`.
 
 **Name.** Lower-case segments of `a-z`, `0-9`, `_` and `-`, joined by dots, each
 starting with a letter. The version is a whole number from 1 with no leading
-zero. The whole string is at most 128 characters. Names without a dot belong to
-Nightfire. A product must use a prefix: `acow.tip`, `praxis.pick`.
+zero. The whole string is at most 128 characters, so a name
+has to leave room for its versions. Names without a dot belong to Nightfire. A
+product must use a prefix: `acow.tip`, `praxis.pick`.
 
 **Child field.** A named array of blocks. Its declaration says which blocks it
 accepts and how many. It is always an array, even for one block. Nightfire never
@@ -44,6 +46,14 @@ says "slot"; Praxis keeps that word for a learner's answer place.
 **Part.** An object that belongs to its block, such as a row, cell, list item,
 option or token. A part has no `type` and no version. It may hold child fields,
 and may hold parts of its own, but parts nest at most two deep in one block.
+
+**Short part.** A list item or table cell whose only field is `body`, holding one
+plain string, is written as that string: `"Tax due"`. That is its only form. Any
+other item or cell is an object: one with an ID, a setting, no body, two blocks or
+styled text. The string is a `paragraph@1` with exactly that text, never
+markdown. A declaration may offer the same for its own parts, naming one child
+field that takes a paragraph. It is off unless declared, and elsewhere a string
+where a part belongs is refused.
 
 **Inline field.** Text inside a block: a paragraph's `text`, an image's
 `caption`. It is one plain string, or an array of these:
@@ -58,15 +68,16 @@ and may hold parts of its own, but parts nest at most two deep in one block.
 | A block in a sentence | `{ "type": "praxis.enter@1", "id": "gap-1", … }` |
 
 Styles are `strong`, `emphasis`, `strike`, `code`, `superscript` and
-`subscript`, in that order. A link's `text` is an inline field without links or
+`subscript`, in that order. Two links side by side stay two links. A link's `text` is an inline field without links or
 blocks.
 
 **String shorthand.** A string in a child field is a `paragraph@1` with exactly
 that text, and is never read as markdown. It is the short form of `paragraph@1`
-only, for ever. If `paragraph@2` ships, a stored string still means
-`paragraph@1` and upgrades like one, and a new paragraph is always written as an
-object: `{ "type": "paragraph@2", "text": "Plain" }`. No other type or version
-has a short form.
+only, for ever. If `paragraph@2` ships, a stored string, short parts included,
+still means `paragraph@1` and upgrades like one, and a new paragraph is always
+written as an object: `{ "type": "paragraph@2", "text": "Plain" }`. A part holding
+one is then an object too. In an inline field a string is only words, so a paragraph
+allowed there is always an object. No other type or version has a short form.
 
 **Variant.** An unversioned object chosen by `kind`, such as a number input
 against a text input. `kind` appears nowhere else.
@@ -87,23 +98,27 @@ Every one is at `@1` and may carry an `id`. `?` marks an optional field.
 | --- | --- |
 | `paragraph` | `text` inline |
 | `heading` | `level` 1–6, `text` inline |
-| `list` | `ordered?`, `start?` (default 1, ordered only), `loose?`, `items`: parts `{ id?, body? }` |
-| `table` | `caption?` inline, `rows`: parts `{ id?, cells }`; each cell `{ id?, body?, header?, colspan?, rowspan?, align?, valign?, borders? }` |
+| `list` | `ordered?`, `start?` (0 to 999,999,999, default 1, ordered only), `loose?`, `items`: short parts `{ id?, body? }` |
+| `table` | `caption?` inline, `rows`: parts `{ id?, cells }`; each cell a short part `{ id?, body?, header?, colspan?, rowspan?, align?, valign?, borders? }` |
 | `quote` | `body`, `cite?` inline |
-| `code` | `text` plain, `language?` |
+| `code` | `text`: code, `language?` |
 | `rule` | none |
 | `math` | `tex`: display maths |
 | `markdown` | `text`: a markdown field |
 | `image` | `media`, `alt?`, `decorative?`, `title?`, `caption?` inline, `size?`: `small`, `medium`, `large` or `full` |
-| `video` | `provider`: `youtube`, `vimeo` or `audioboom`; `video_id`, `start?` in seconds (YouTube, Vimeo), `hash?` (Vimeo), `no_cookie?` (YouTube), `title?`, `caption?` inline |
+| `video` | `provider`: `youtube`, `vimeo` or `audioboom`; `video_id`, `start?` in seconds from 1 (YouTube, Vimeo), `hash?` (Vimeo), `no_cookie?` (YouTube), `title?`, `caption?` inline |
 | `download` | `description?`, `files`: parts `{ id?, media, title?, description? }` |
 
 - `body` is a child field that accepts ordinary content. A cell's `header` is
   `column` or `row`. `align` is `left`, `center`, `right` or `justify`. `valign`
   is `top`, `middle`, `bottom` or `baseline`. `borders` lists edges in the order
   top, right, bottom, left.
+- `video_id` holds only letters, digits, `_` and `-`, and `hash` only letters and
+  digits, because both become part of the frame's address.
 - `no_cookie` uses YouTube's privacy-enhanced host.
-- Every table row covers the same number of columns, counting spans.
+- Every table row covers the same number of columns, counting spans, and a table has
+  at least one. A row that cells above cover completely has `"cells": []`. Cells don't
+  overlap, and no `rowspan` runs past the last row. A span is 1 to 1,000.
 - An image is always a block, never inline. `alt` and `decorative` exclude each
   other. Having neither is a warning.
 - Starter blocks are closed. A product that needs another field on a table cell
@@ -119,19 +134,25 @@ rewrites it, for editors and importers.
 
 1. A `paragraph@1` in a child field whose text is one plain string, with no `id`,
    is written as the string. Any other version is written as an object.
-2. Inline text that is one plain string is written as that string. Neighbouring
-   pieces with the same styles are joined. Empty pieces are not allowed.
-3. An optional field with nothing in it is left out. Never write it as `null`,
+2. A short part whose only field holds one plain string is written as the string.
+3. Inline text that is one plain string is written as that string, and empty text,
+   where allowed, as `""`. Neighbouring pieces with the same styles are joined.
+   Empty pieces are not allowed.
+4. An optional field with nothing in it is left out. Never write it as `null`,
    `""`, `[]` or its default value. A flag is `true` or left out.
-4. A required field is always written. `""` or `[]` is allowed only where its
+5. A required field is always written. `""` or `[]` is allowed only where its
    declaration sets a minimum of 0. The minimum is 1 unless it says otherwise.
-5. Styles and other sets follow their declared order.
-6. Numbers are whole and within ±(2^53 − 1). Write a decimal as a string.
+6. Styles and other sets follow their declared order.
+7. Numbers are whole and within ±(2^53 − 1). Write a decimal as a string.
 
 `tidy` never changes a block's version.
 
 A newline in plain text is allowed and displays as a space, with a warning. Other
-control characters except tab are refused.
+control characters except tab are refused. Code and TeX keep their newlines, with no
+warning.
+
+A media ID is 1–128 letters, digits, `.`, `_` and `-`, so it needs no escaping in
+an address or in markdown.
 
 ## Markdown fields
 
@@ -175,13 +196,15 @@ digit, so UUIDs fit. A declaration may be stricter.
 
 - Required only where the declaration says something refers to the item. Optional
   elsewhere.
-- Unique across the whole document, blocks and parts together.
+- Unique across the whole document: root, blocks and parts together.
 - Never added on save. Editors use their own in-memory keys.
 - A reference field names an ID in the same document. The checker proves the
   target exists and is the declared kind of thing. So does a `#id` link.
 
 ## Versions and upgrades
 
+- A name keeps one ID rule across its versions, because no step may add an ID.
+- The largest version is 4,294,967,294. A larger one in stored content is newer.
 - A type registers its current version, the declaration of every older version it
   still reads, and one pure upgrade for each step.
 - Readers upgrade in memory, at every depth. Stored content and its digest never
@@ -200,17 +223,25 @@ Reading runs in this order:
    bad child.
 2. **Upgrade from the top down.** A block moves one version at a time. After each
    step the result is checked against that version's declaration. Any child block
-   the step made is checked like a stored one. A step may write an older version
-   of a child, which is upgraded when its turn comes, so old steps never need
-   editing.
+   the step made is checked like a stored one, strict JSON rules included, before
+   another step can change it. A step may write an older version of a child, which
+   is upgraded when its turn comes, so old steps never need editing. After each
+   step the whole content also has to fit the byte and JSON depth limits, counted as
+   it would be stored.
 3. **Check the finished document** again: references, limits, the document's
-   allowed blocks and product rules.
+   allowed blocks and product rules. These pointers are into the upgraded content,
+   and the message says so.
 
 A step receives the blocks in its child and inline fields sealed. It can move
 them within the block, or wrap them in a new one, but cannot open, change, copy,
-drop or replace them. Each original must appear exactly once in the result,
-whatever new blocks the step adds. Otherwise the step is at fault and the document
-is refused.
+drop or replace them. Each original must appear exactly once in the result, in a
+child or inline field, whatever new blocks the step adds. JSON another format owns
+doesn't count. Otherwise the step is at fault and the document is refused.
+
+A step gets a short part spelled out as an object, so its block can be sealed.
+Nightfire writes each step's result in canonical form before checking it, because a
+step can't tell whether a sealed block is a plain string. That changes how the
+result is written, never what it says, so a wrong result is still refused.
 
 ## Canonical form and digest
 
@@ -239,14 +270,17 @@ digest alone.
 ## Refusals
 
 A refusal lists up to 64 causes, each with a code, a JSON Pointer and a message
-that says what to write instead. Checking stops at the first cause in one object
-and carries on with its siblings. Nothing is dropped, retyped or repaired.
+that gives the exact fix where there is one: the shape expected, the field to leave
+out, the string to write, the styles in their right order. Checking stops at the
+first cause in one object and carries on with its siblings. It stops altogether once
+a refusal is full. A replacement string over 80 characters is described, never cut
+short. Nothing is dropped, retyped or repaired.
 
 | Code | When |
 | --- | --- |
-| `type_missing`, `type_malformed` | No `type` where a block belongs; no `@version` |
+| `type_missing`, `type_malformed` | No `type` where a block belongs, or no `schema` on a document; no `@version` |
 | `kind_for_type`, `type_for_kind` | The two were swapped |
-| `old_envelope` | `version` and `data` beside `type`: the 0.x form |
+| `old_envelope` | The 0.x form: `version` and `data` beside `type`, or `blocks` beside `schema` |
 | `type_unknown`, `version_newer`, `version_retired` | Not readable here |
 | `not_accepted`, `too_few`, `too_many` | A child field's rule |
 | `field_unknown`, `field_missing`, `field_invalid` | A field's rule |
@@ -255,17 +289,30 @@ and carries on with its siblings. Nothing is dropped, retyped or repaired.
 | `reference_missing`, `reference_wrong` | No such ID, or the wrong kind of thing |
 | `link_refused` | An address outside `http`, `https`, `mailto`, `tel`, `media`, `/path` and `#id` |
 | `markdown_html`, `markdown_indented`, `markdown_reference`, `markdown_math`, `markdown_image`, `markdown_link_title` | Outside the dialect |
-| `table_uneven` | Rows of different widths |
+| `table_uneven` | Rows of different widths, or a span that doesn't fit |
 | `depth_exceeded`, `limit_exceeded` | See limits |
-| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or an original block is missing or repeated |
+| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or an original block is missing, repeated or where no block can go |
 
 Strict JSON refusals, such as a duplicate key, keep their existing `core.*`
-codes. A product's own rules use its own prefix.
+codes and gain a message. A product's own rules use its own prefix.
 
-**Warnings** never block a save: markdown markers in plain text (paired `**`,
-`__` or backticks, `](`, `\(`, or a line starting `# `, `- ` or `1. `), a newline
-in plain text, `$$` in markdown, and an image with neither `alt` nor
-`decorative`.
+**Backslashes.** JSON gives a single backslash its own meaning, so TeX in a stored
+file doubles each one: `"\\frac{1}{2}"`. `"\("` is not valid JSON, and the refusal
+says to double it. `"\frac"` and `"\beta"` are valid JSON for a control character and
+the rest of the word, so the refusal of that character says the same. `"\times"`
+holds a tab, which is allowed, so TeX with a tab gets a warning.
+
+**Warnings** never block a save. They have the same form as a cause, and checked
+content carries up to 64.
+
+| Code | When |
+| --- | --- |
+| `markdown_marker` | Paired `**`, `__` or backticks, `](`, `\(`, or a line starting `# `, `- ` or `1. `, in plain text |
+| `newline` | A newline in plain text |
+| `tex_tab` | A tab in TeX |
+| `image_undescribed` | An image with neither `alt` nor `decorative` |
+
+`$$` in markdown gets one too, in stage 1c.
 
 ## Limits
 
@@ -279,13 +326,12 @@ in plain text, `$$` in markdown, and an image with neither `alt` nor
 | Parts in one field | 1,024 |
 | Pieces in one inline field | 512 |
 | Characters in one plain string | 16,384 |
-| Characters in one code block, TeX or markdown field | 262,144 |
+| Characters in one code, TeX or markdown field | 262,144 |
+| Columns in one table | 1,024 |
 
 A declaration may lower a limit and never raise it. The same limits apply again
 after upgrading and to parsed markdown. JSON depth is 256 because one block level
-can use six containers, as a table does. Stage 1b passes 256 to the shared JSON
-parser when it admits content. The parser's default of 64 would stop at 10
-table levels.
+can use six containers, as a table does.
 
 ## Examples
 
@@ -296,11 +342,11 @@ whose document does could put one in a cell.
 { "schema": "bab.page-body@1", "body": [
   { "type": "heading@1", "level": 2, "text": "Join a club" },
   { "type": "paragraph@1", "text": ["Read ", { "link": "/safeguarding", "text": "our policy" }, " first."] },
-  { "type": "list@1", "ordered": true, "start": 3, "items": [{ "body": ["Find a dojo"] }, { "body": ["Book a visit"] }] },
+  { "type": "list@1", "ordered": true, "start": 3, "items": ["Find a dojo", "Book a visit"] },
   { "type": "table@1", "rows": [
     { "cells": [{ "header": "column", "body": ["Grade"] }, { "header": "column", "body": ["Badge"] }] },
-    { "cells": [{ "body": ["5th kyu"] }, { "body": [{ "type": "list@1", "items": [{ "body": ["Yellow"] }, { "body": ["One stripe"] }] }] }] },
-    { "cells": [{ "body": ["Ungraded"] }, {}] }] }] }
+    { "cells": ["5th kyu", { "body": [{ "type": "list@1", "items": ["Yellow", "One stripe"] }] }] },
+    { "cells": ["Ungraded", {}] }] }] }
 ```
 
 **2. A quiz question**, with a product's own root and block
@@ -368,11 +414,18 @@ with the block kept whole
  { "type": "image@1", "media": "0190f3aa", "alt": "Margin chart" }]
 ```
 
-**8. A paragraph in the long form where a string is required**
+**8. Long forms where a string is required**
 
 ```json
 { "body": [{ "type": "paragraph@1", "text": "Plain" }] }
 ```
 
-`nightfire.shorthand_required` at `/body/0`: write this paragraph as the string
-`"Plain"`.
+`nightfire.shorthand_required` at `/body/0`: "Write this paragraph as the string
+"Plain"."
+
+```json
+{ "type": "table@1", "rows": [{ "cells": [{ "body": ["Tax due"] }, { "body": ["£40"], "align": "right" }] }] }
+```
+
+The same code at `/rows/0/cells/0`: "Write this as the string "Tax due"." The second
+cell has a setting, so it stays an object.

@@ -19,14 +19,14 @@ they are the only built-in fallback values in `ts/src/styles.css` with no upstre
 Nightfire maps its colour tokens to Poodle CSS properties ahead of these fallbacks.
 
 Tests were extracted from the corresponding Nightfire unit and component tests
-at the same source commit. Wire fixtures mirror the Rust assertions named in
+at the same source commit. The v1 wire fixtures mirror the Rust assertions named in
 [fixtures/wire/v1/README.md](fixtures/wire/v1/README.md).
 
-The Rust implementation comes from the same commit and source tree
+The 0.x Rust implementation came from the same commit and source tree
 `rust/crates/underlay-nightfire` (Git tree
-`8f4f38289e40f4e00625745a68843a3e734e4dbb`). The retained modules and tests live
-in `rust/nightfire/src`. The root fixture integration test lives in
-`rust/nightfire/tests`. Stage 1a removed the block-data hash helper and its tests.
+`8f4f38289e40f4e00625745a68843a3e734e4dbb`). It ends at `v0.7.8`: stage 1b of
+[format 1.0](docs/knowledge/contracts/format-interfaces.md#build-stages) replaced
+it with locally authored code, tests and v2 fixtures.
 
 ## Shared JSON source
 
@@ -74,11 +74,6 @@ Changes are limited to the repository boundary:
 - the Rust package changed from `underlay-nightfire` to `nightfire` and inherits
   version, MIT licence, Rust 1.95 MSRV, edition 2021, and lint posture from the
   root workspace; the crate package carries the same MIT licence text;
-- Rust source changes are documentation-only: crate import examples use
-  `nightfire`, and source comments no longer name an application or former
-  repository owner;
-- the crate README removes source-repository integration guidance and keeps the
-  generic API and wire examples;
 - the Cargo member carries a tracked fixture symlink; Cargo dereferences the
   root fixture into the packaged crate, and the package gate compares the
   packaged bytes with the root before testing the unpacked artifact.
@@ -88,8 +83,8 @@ first tranche.
 
 ## Dependency boundary
 
-Runtime dependencies are recorded in [README.md](README.md). `nightfire` retains
-`serde`, `serde_json`, `uuid`, and `thiserror`. Svelte is a peer.
+Runtime dependencies are recorded in [README.md](README.md). `nightfire` uses
+`nightfire-json`, `serde_json` and `serde`. Svelte is a peer.
 `@inflatable-cookie/poodle-svelte` is an optional peer of editor entry points.
 `ts/src/video/render-embed.ts` starts from Poodle 0.4.4 `renderEmbed` in
 `packages/core/src/embed-input.ts`: the function and the

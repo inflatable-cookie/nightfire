@@ -1,0 +1,135 @@
+[
+  {
+    "name": "plain paragraphs",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["Before", "After"]},
+    "digest": "sha256:0c0e31c8aa62e5dcdf4951a1963d1f59df0ee70acc433b9096837dc4fc0572e1"
+  },
+  {
+    "name": "a page with every kind of cell and item",
+    "as": "document",
+    "content": {"schema": "demo.page@1", "body": [{"type": "heading@1", "level": 2, "text": "Join a club"}, {"type": "paragraph@1", "text": ["Read ", {"link": "/safeguarding", "text": "our policy"}, " first."]}, {"type": "list@1", "ordered": true, "start": 3, "items": ["Find a dojo", "Book a visit"]}, {"type": "table@1", "rows": [{"cells": [{"header": "column", "body": ["Grade"]}, {"header": "column", "body": ["Badge"]}]}, {"cells": ["5th kyu", {"body": [{"type": "list@1", "items": ["Yellow", "One stripe"]}]}]}, {"cells": ["Ungraded", {}]}]}]},
+    "digest": "sha256:edadee1200411d0b1025eee195bf6f6829503e574e2a02966d169e9216adb891"
+  },
+  {
+    "name": "an empty document whose body is optional",
+    "as": "document",
+    "content": {"schema": "demo.page@1"},
+    "digest": "sha256:469bcbbff7f2e57a59b3abd162a6912961146305774b9325bc1ef24d861c76a1"
+  },
+  {
+    "name": "every starter block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "id": "p1", "text": "A paragraph with an ID keeps its long form"}, {"type": "heading@1", "level": 1, "text": ["Area ", {"math": "x^2"}]}, {"type": "list@1", "loose": true, "items": [{"body": ["One", "Two"]}, {}, {"id": "item-3", "body": ["Three"]}]}, {"type": "table@1", "caption": "Rates", "rows": [{"cells": [{"body": ["A"], "colspan": 2, "align": "right", "valign": "top", "borders": ["top", "left"]}]}, {"cells": ["B", {"header": "row", "body": ["C"]}]}]}, {"type": "quote@1", "body": ["Quoted"], "cite": "Someone"}, {"type": "code@1", "text": "let x = `1`;\nlet y = **p;", "language": "rust"}, {"type": "rule@1"}, {"type": "math@1", "tex": "m = \\frac{40}{200}"}, {"type": "image@1", "media": "0190f3aa", "alt": "A chart", "caption": ["See ", {"text": "above", "styles": ["emphasis"]}], "size": "full"}, {"type": "image@1", "media": "0190f3ab", "decorative": true}, {"type": "video@1", "provider": "vimeo", "video_id": "76979871", "hash": "abc123", "start": 42}, {"type": "video@1", "provider": "youtube", "video_id": "dQw4_-9W", "no_cookie": true, "title": "A talk"}, {"type": "download@1", "description": "Papers", "files": [{"media": "f-1", "title": "Notes"}, {"media": "f-2", "description": "Answers"}]}]},
+    "digest": "sha256:56214b44b0040c672b2ece6714b739d439ea0cf732a24c4cdeb30fe9b28ce61d"
+  },
+  {
+    "name": "every inline piece",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["should be ", {"text": "not", "styles": ["strong", "emphasis"]}, {"text": "n", "styles": ["superscript"]}, {"break": true}, {"link": "https://example.com", "text": ["the ", {"text": "rules", "styles": ["strong"]}]}, {"math": "a+bx"}, {"link": "media:file-1", "text": "the file"}, {"link": "mailto:a@example.com", "text": "write"}, {"type": "demo.enter@1", "id": "gap-1", "input": {"kind": "number", "unit": "kg", "places": 2}}, {"text": "**kept**", "styles": ["code"]}]}]},
+    "digest": "sha256:aee047af7e7cc859e712ea5a0878f362149ce22196ee69837345b954198062ff"
+  },
+  {
+    "name": "spans that keep every row even",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": [{"body": ["A"], "rowspan": 2}, "B", "C"]}, {"cells": [{"body": ["D"], "rowspan": 2, "colspan": 2}]}, {"cells": ["E"]}]}]},
+    "digest": "sha256:8caa2e1e179e893c06f256a11252dfcd341cf686822c1a1c00b859399811b298"
+  },
+  {
+    "name": "a question in the current schema",
+    "as": "document",
+    "content": {"schema": "demo.question@2", "id": "q-1", "marks": 1, "parts": [{"id": "part-1", "body": ["Should goodwill be amortised?", {"type": "demo.pick@1", "id": "choice", "label": "Answer choice", "presentation": "radio", "min": 1, "max": 1, "options": [{"id": "opt-1", "label": "Yes"}, {"id": "opt-2", "label": "No"}]}]}]},
+    "digest": "sha256:fa3d3e927c6e77f7a0eed2391913135cf35d51d25843754cdf8f2c0217e562e5"
+  },
+  {
+    "name": "references by field and by link",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.compare@1", "id": "c1", "primary": ["Lorem ipsum", {"type": "paragraph@1", "text": ["Fill ", {"type": "demo.enter@1", "id": "gap", "input": {"kind": "text"}}, " or see ", {"link": "#7ddc", "text": "the first"}]}], "tokens": [{"id": "7ddc", "label": "Left"}, {"id": "19e9", "label": "Right"}], "first": "7ddc", "answer": "gap", "source": "https://example.com/a?b=c#d"}]},
+    "digest": "sha256:448316c6e37dcdf9eda490ecc4c270c2dda063a471ba10d0504f2c4afdfeba35"
+  },
+  {
+    "name": "three custom blocks nested, at current versions",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.steps@1", "steps": [{"title": "Compare", "body": [{"type": "demo.columns@1", "id": "c1", "stem": ["Lorem ipsum."], "columns": [{"id": "left", "title": "Left", "body": [{"type": "demo.tip@2", "tone": "note", "body": ["Nested three deep"]}]}, {"id": "right", "title": "Right", "body": ["Plain"]}]}]}]}]},
+    "digest": "sha256:bdd97d15e158e35a59f9b5489444ace3047027d31ff094601825d51812c31146"
+  },
+  {
+    "name": "a product's own parts in the short form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.checklist@1", "items": ["Bring a pen", {"text": ["Bring paper"], "checked": true}, {}]}]},
+    "digest": "sha256:8038384b0c21dabd8c629a6b77b67477ab035ba0d2811f3b8d1b08dc474f9f7c"
+  },
+  {
+    "name": "required fields that may be empty",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.card@1", "title": "", "body": []}, {"type": "demo.card@1", "title": "Full", "body": ["One"], "edges": ["top", "bottom"]}]},
+    "digest": "sha256:062ef4a5b2c30293da0bc19ac81936c2ad2ccf7a681ca3f586a2fd4f0028bcb1"
+  },
+  {
+    "name": "JSON another format owns",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.sheet@1", "workbook": {"sheets": [{"type": "not a block", "kind": null, "": []}]}}]},
+    "digest": "sha256:e4b327af73bf93b198ce40e845e1b84b7888cdd9ff368717a76782e3c7adac16"
+  },
+  {
+    "name": "a flat answer",
+    "as": "demo.answer",
+    "content": ["Text", {"type": "list@1", "items": ["One", "Two"]}],
+    "digest": "sha256:90e1c75ff7cc3ceaa31d2dea9b65167f55dbd42529709e7d365defecec660216"
+  },
+  {
+    "name": "a sentence stored on its own",
+    "as": "demo.words",
+    "content": ["Do ", {"text": "not", "styles": ["strong"]}, " enter"],
+    "digest": "sha256:0b6b3b988094b238a62143ba5f1d31b809f2b1f02ff8342a5a202cde468cad9e"
+  },
+  {
+    "name": "an empty sentence where one is allowed",
+    "as": "demo.note",
+    "content": "",
+    "digest": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126"
+  },
+  {
+    "name": "a plain string stored on its own",
+    "as": "demo.name",
+    "content": "**Hello**",
+    "digest": "sha256:c15d1f19f41de990b4dc3523d1e9cdae59ffcc18eb831cf3ef96a55294d46b57",
+    "warnings": [
+      {"code": "nightfire.markdown_marker", "pointer": "", "detail": "This is plain text, so ** displays as written. For formatting, use styles, a link, maths or a list block."}
+    ]
+  },
+  {
+    "name": "every warning",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": ["Use **bold**", "See [this](x)", "Maths \\(x\\)", "# Not a heading", "Two\nlines", {"type": "math@1", "tex": "a\times b"}, {"type": "image@1", "media": "m"}, {"type": "list@1", "items": ["1. Not a list"]}]},
+    "digest": "sha256:d42d052ba70eb6dcbad2aea59800ffb5f1338d094bac1a70a68da8d25f502370",
+    "warnings": [
+      {"code": "nightfire.markdown_marker", "pointer": "/body/0", "detail": "This is plain text, so ** displays as written. For formatting, use styles, a link, maths or a list block."},
+      {"code": "nightfire.markdown_marker", "pointer": "/body/1", "detail": "This is plain text, so ]( displays as written. For formatting, use styles, a link, maths or a list block."},
+      {"code": "nightfire.markdown_marker", "pointer": "/body/2", "detail": "This is plain text, so \\( displays as written. For formatting, use styles, a link, maths or a list block."},
+      {"code": "nightfire.markdown_marker", "pointer": "/body/3", "detail": "This is plain text, so # displays as written. For formatting, use styles, a link, maths or a list block."},
+      {"code": "nightfire.newline", "pointer": "/body/4", "detail": "A newline here displays as a space. Write { \"break\": true } for a line break, or start another block."},
+      {"code": "nightfire.tex_tab", "pointer": "/body/5/tex", "detail": "This text holds the control character JSON reads \"\\t\" as. For TeX such as \\times, double the backslash: \"\\\\times\"."},
+      {"code": "nightfire.image_undescribed", "pointer": "/body/6", "detail": "Describe this image in \"alt\", or write \"decorative\": true."},
+      {"code": "nightfire.markdown_marker", "pointer": "/body/7/items/0", "detail": "This is plain text, so 1. displays as written. For formatting, use styles, a link, maths or a list block."}
+    ]
+  },
+  {
+    "name": "a row covered by the cells above it",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": [{"body": ["A"], "rowspan": 2}]}, {"cells": []}]}, {"type": "table@1", "rows": [{"cells": [{"rowspan": 3}, {"rowspan": 2}]}, {"cells": []}, {"cells": ["B"]}]}]},
+    "digest": "sha256:24e2cff2190c44fa567b537f21e43d305ca621f9d9b5a05249df0a4ab4703902"
+  },
+  {
+    "name": "a paragraph in a sentence keeps its long form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.speaks@2", "line": [{"type": "paragraph@1", "text": "Plain"}]}, {"type": "demo.speaks@2", "line": ["Words ", {"type": "paragraph@1", "text": "Plain"}, " more"]}]},
+    "digest": "sha256:96a9af2988c5d0202167ae3724f27fe25c7d6545d673ee74a52b24c032f3117d"
+  },
+  {
+    "name": "a sentence with the fewest pieces",
+    "as": "demo.pair",
+    "content": ["A", {"break": true}],
+    "digest": "sha256:750e92d0b9484ea2dca38f371b86651eaf524e0497185662573d6478afd24332"
+  }
+]

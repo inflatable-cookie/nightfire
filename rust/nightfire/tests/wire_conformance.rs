@@ -1,265 +1,163 @@
-use std::num::NonZeroUsize;
+//! Replays fixtures v2, the boundary Rust and TypeScript share.
+
+mod support;
+
+use std::collections::BTreeSet;
 
 use nightfire::{
-    generate_block_id, resolve_nightfire_value_by_schema, BlockDescriptor, BlockRegistry,
-    BlockVersions, MultiConfig, NightfireMediaLocator, NightfireStrategy, NightfireValue,
-    StrategyCardinality, StrategyRegistry,
+    nightfire_json::refusal::RefusalCode, Catalogue, Checked, Code, ReadyField, Refusal,
 };
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Fixture {
-    values: Vec<FixtureValue>,
-    id_generation: IdGeneration,
-    registry: RegistryFixture,
-    validation_cases: Vec<ValidationCase>,
-    media_value: Value,
-    media_locator_cases: Vec<MediaLocatorCase>,
-    rejected_v1: Value,
+const ACCEPTED: &str = include_str!("../fixtures/wire/v2/accepted.json");
+const UPGRADED: &str = include_str!("../fixtures/wire/v2/upgraded.json");
+const REFUSED: &str = include_str!("../fixtures/wire/v2/refused.json");
+const TIDIED: &str = include_str!("../fixtures/wire/v2/tidied.json");
+
+/// What content is read as: a document, or one of the host's fields.
+struct Reader<'a> {
+    catalogue: &'a Catalogue,
+    field: Option<ReadyField>,
 }
 
-#[derive(Debug, Deserialize)]
-struct FixtureValue {
-    value: Value,
+impl<'a> Reader<'a> {
+    fn new(catalogue: &'a Catalogue, name: &str) -> Self {
+        let field = (name != "document").then(|| support::host_field(catalogue, name));
+        Self { catalogue, field }
+    }
+
+    fn check(&self, stored: &[u8]) -> Result<Checked<'_>, Refusal> {
+        match &self.field {
+            Some(field) => self.catalogue.check_field(field, stored),
+            None => self.catalogue.check_bytes(stored),
+        }
+    }
+
+    fn check_value(&self, content: &Value) -> Result<Checked<'_>, Refusal> {
+        self.check(content.to_string().as_bytes())
+    }
+
+    fn tidy(&self, content: Value) -> Value {
+        match &self.field {
+            Some(field) => self.catalogue.tidy_field(field, content),
+            None => self.catalogue.tidy(content),
+        }
+    }
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct IdGeneration {
-    prefix: String,
-    length: usize,
-    version_nibble: Nibble,
-    variant_nibble: VariantNibble,
-}
-
-#[derive(Debug, Deserialize)]
-struct Nibble {
-    index: usize,
-    value: char,
-}
-
-#[derive(Debug, Deserialize)]
-struct VariantNibble {
-    index: usize,
-    allowed: Vec<char>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RegistryFixture {
-    blocks: Vec<BlockSpec>,
-    strategy: StrategySpec,
-}
-
-#[derive(Debug, Deserialize)]
-struct BlockSpec {
-    r#type: String,
-    label: String,
-    category: String,
-    current: String,
-    supported: Vec<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct StrategySpec {
-    id: String,
-    cardinality: CardinalitySpec,
-    allowed_types: Vec<String>,
-    allowed_categories: Vec<String>,
-    default_type: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CardinalitySpec {
-    mode: String,
-    min_blocks: Option<usize>,
-    max_blocks: Option<usize>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ValidationCase {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Accepted {
     name: String,
-    value: Value,
-    accepted: bool,
-    resolved_versions: Vec<String>,
+    r#as: String,
+    content: Value,
+    digest: String,
+    /// The upgraded content, where it differs.
+    current: Option<Value>,
+    #[serde(default)]
+    warnings: Vec<Value>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MediaLocatorCase {
-    locator: String,
-    block_id: String,
-    data_pointer: String,
-    found: bool,
-    resolved: Option<Value>,
+#[test]
+fn accepted_content_reads_the_same() {
+    let catalogue = support::catalogue();
+    for source in [ACCEPTED, UPGRADED] {
+        let cases: Vec<Accepted> = serde_json::from_str(source).expect("the fixture parses");
+        for case in cases {
+            let name = &case.name;
+            let reader = Reader::new(&catalogue, &case.r#as);
+            let checked = reader
+                .check_value(&case.content)
+                .unwrap_or_else(|refusal| panic!("{name}: {}", json!(refusal)));
+            assert_eq!(checked.stored(), &case.content, "{name}");
+            assert_eq!(checked.digest("").as_deref(), Ok(&*case.digest), "{name}");
+            let current = case.current.as_ref().unwrap_or(&case.content);
+            assert_eq!(checked.current(), current, "{name}");
+            assert_eq!(json!(checked.warnings()), json!(case.warnings), "{name}");
+
+            // Content that passes is already canonical, and so is what it becomes.
+            assert_eq!(reader.tidy(case.content.clone()), case.content, "{name}");
+            let again = reader.check_value(current).expect("current content passes");
+            assert_eq!(again.current(), current, "{name}");
+        }
+    }
 }
 
-fn fixture() -> Fixture {
-    serde_json::from_str(include_str!("../fixtures/wire/v1/nightfire-values.json"))
-        .expect("shared wire fixture must parse")
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refused {
+    name: String,
+    r#as: String,
+    content: Option<Value>,
+    /// The exact bytes, where the JSON itself is at fault.
+    json: Option<String>,
+    causes: Vec<Value>,
 }
 
-fn leak(value: String) -> &'static str {
-    Box::leak(value.into_boxed_str())
-}
-
-fn registries(fixture: &RegistryFixture) -> (BlockRegistry<String>, StrategyRegistry<String>) {
-    let mut blocks = BlockRegistry::new();
-    for spec in &fixture.blocks {
-        let supported: Vec<&'static str> = spec.supported.iter().cloned().map(leak).collect();
-        let versions = BlockVersions::new(
-            leak(spec.current.clone()),
-            Box::leak(supported.into_boxed_slice()),
-        )
-        .expect("fixture block versions must be valid");
-        blocks.register(
-            BlockDescriptor::new(
-                leak(spec.r#type.clone()),
-                leak(spec.label.clone()),
-                spec.category.clone(),
-            )
-            .with_versions(versions),
+#[test]
+fn refused_content_says_what_to_write() {
+    let catalogue = support::catalogue();
+    let cases: Vec<Refused> = serde_json::from_str(REFUSED).expect("the fixture parses");
+    for case in cases {
+        let name = &case.name;
+        let stored = case
+            .json
+            .or_else(|| case.content.map(|content| content.to_string()))
+            .expect("a refused case has content or json");
+        let refusal = Reader::new(&catalogue, &case.r#as)
+            .check(stored.as_bytes())
+            .expect_err(name);
+        assert_eq!(json!(refusal.causes), json!(case.causes), "{name}");
+        assert!(!refusal.truncated, "{name}");
+        assert!(
+            refusal.causes.iter().all(|cause| cause.detail.is_some()),
+            "{name}"
         );
     }
+}
 
-    let cardinality = match fixture.strategy.cardinality.mode.as_str() {
-        "single" => StrategyCardinality::Single,
-        "multi" => {
-            let minimum = NonZeroUsize::new(
-                fixture
-                    .strategy
-                    .cardinality
-                    .min_blocks
-                    .expect("multi strategy needs minBlocks"),
-            )
-            .expect("minBlocks must be non-zero");
-            let mut config = MultiConfig::new(minimum);
-            if let Some(maximum) = fixture.strategy.cardinality.max_blocks {
-                config = config
-                    .with_max_blocks(maximum)
-                    .expect("fixture maxBlocks must be at least minBlocks");
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tidied {
+    name: String,
+    r#as: String,
+    from: Value,
+    to: Value,
+}
+
+#[test]
+fn tidy_writes_the_one_form() {
+    let catalogue = support::catalogue();
+    let cases: Vec<Tidied> = serde_json::from_str(TIDIED).expect("the fixture parses");
+    for case in cases {
+        let reader = Reader::new(&catalogue, &case.r#as);
+        let tidied = reader.tidy(case.from);
+        assert_eq!(tidied, case.to, "{}", case.name);
+        assert_eq!(reader.tidy(tidied), case.to, "{}: twice", case.name);
+    }
+}
+
+#[test]
+fn every_code_has_a_fixture() {
+    let mut seen = BTreeSet::new();
+    for source in [ACCEPTED, REFUSED] {
+        let cases: Vec<Value> = serde_json::from_str(source).expect("the fixture parses");
+        for case in &cases {
+            for list in ["causes", "warnings"] {
+                let causes = case[list].as_array().into_iter().flatten();
+                seen.extend(
+                    causes
+                        .filter_map(|cause| cause["code"].as_str())
+                        .map(str::to_owned),
+                );
             }
-            StrategyCardinality::Multi(config)
         }
-        mode => panic!("unsupported fixture cardinality {mode}"),
-    };
-
-    let mut strategies = StrategyRegistry::new();
-    strategies.register(NightfireStrategy {
-        id: fixture.strategy.id.as_str().into(),
-        cardinality,
-        allowed_types: fixture.strategy.allowed_types.clone(),
-        allowed_categories: fixture.strategy.allowed_categories.clone(),
-        default_type: fixture.strategy.default_type.clone(),
-    });
-
-    (blocks, strategies)
-}
-
-#[test]
-fn round_trips_every_v2_fixture_value() {
-    for entry in fixture().values {
-        let value: NightfireValue =
-            serde_json::from_value(entry.value.clone()).expect("v2 fixture value must deserialize");
-        assert_eq!(serde_json::to_value(value).unwrap(), entry.value);
     }
-}
-
-#[test]
-fn generates_ids_using_the_shared_contract() {
-    let expected = fixture().id_generation;
-    let id = generate_block_id();
-    let characters: Vec<char> = id.chars().collect();
-
-    assert!(id.starts_with(&expected.prefix));
-    assert_eq!(characters.len(), expected.length);
-    assert_eq!(
-        characters[expected.version_nibble.index],
-        expected.version_nibble.value
-    );
-    assert!(expected
-        .variant_nibble
-        .allowed
-        .contains(&characters[expected.variant_nibble.index]));
-}
-
-#[test]
-fn builds_real_block_and_strategy_registries_from_the_shared_contract() {
-    let fixture = fixture();
-    let (blocks, strategies) = registries(&fixture.registry);
-
-    for expected in &fixture.registry.blocks {
-        let actual = blocks
-            .get(&expected.r#type)
-            .expect("fixture block must be registered");
-        assert_eq!(actual.label, expected.label);
-        assert_eq!(actual.category, expected.category);
-        assert_eq!(actual.versions.current(), expected.current);
-        assert_eq!(actual.versions.supported(), expected.supported);
-    }
-
-    let actual = strategies
-        .get_by_str(&fixture.registry.strategy.id)
-        .expect("fixture strategy must be registered");
-    assert_eq!(actual.default_type, fixture.registry.strategy.default_type);
-    assert_eq!(
-        actual.allowed_types,
-        fixture.registry.strategy.allowed_types
-    );
-    assert_eq!(
-        actual.allowed_categories,
-        fixture.registry.strategy.allowed_categories
-    );
-}
-
-#[test]
-fn validates_shared_cases_through_the_real_registries() {
-    let fixture = fixture();
-    let (blocks, strategies) = registries(&fixture.registry);
-
-    for case in fixture.validation_cases {
-        let value: NightfireValue =
-            serde_json::from_value(case.value).expect("validation value must deserialize");
-        let result = resolve_nightfire_value_by_schema(&value, &strategies, &blocks);
-        assert_eq!(result.is_ok(), case.accepted, "{}", case.name);
-
-        let versions: Vec<String> = result
-            .map(|resolved| {
-                resolved
-                    .blocks
-                    .iter()
-                    .map(|block| block.current_version.to_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
-        assert_eq!(versions, case.resolved_versions, "{}", case.name);
-    }
-}
-
-#[test]
-fn resolves_shared_media_locator_cases() {
-    let fixture = fixture();
-    let value: NightfireValue =
-        serde_json::from_value(fixture.media_value).expect("media value must deserialize");
-
-    for expected in fixture.media_locator_cases {
-        let locator = NightfireMediaLocator::parse(&expected.locator)
-            .expect("shared media locator must parse");
-        assert_eq!(locator.block_id(), expected.block_id.as_str());
-        assert_eq!(locator.data_pointer(), expected.data_pointer.as_str());
-        assert_eq!(locator.to_locator_key(), expected.locator);
-
-        let resolved = locator.resolve_in_value(&value);
-        assert_eq!(resolved.is_some(), expected.found);
-        assert_eq!(resolved.cloned(), expected.resolved);
-    }
-}
-
-#[test]
-fn rejects_the_shared_legacy_envelope() {
-    assert!(serde_json::from_value::<NightfireValue>(fixture().rejected_v1).is_err());
+    let missing: Vec<_> = Code::NIGHTFIRE
+        .iter()
+        .map(RefusalCode::as_str)
+        .filter(|code| !seen.contains(*code))
+        .collect();
+    assert!(missing.is_empty(), "no fixture gives {missing:?}");
 }

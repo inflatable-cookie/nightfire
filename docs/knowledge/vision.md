@@ -8,8 +8,9 @@ framework.
 ## What it does
 
 - Preserves a durable, versioned value envelope.
-- Exposes matching Rust and TypeScript protocol, registry, strategy, version,
-  validation, block-ID, and media-locator behavior.
+- Declares, checks, upgrades and walks content from one set of declarations, in
+  Rust. TypeScript follows as the
+  [1.0 stages](contracts/format-interfaces.md#build-stages) land.
 - Validates and normalizes content through framework-free entry points.
 - Makes renderer and editor capabilities explicit imports.
 - Lets consumers register product-specific blocks without moving product policy

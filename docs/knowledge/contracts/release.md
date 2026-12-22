@@ -101,8 +101,9 @@ and never rebuilds on publish.
 
 ## Sequence
 
-1. Set the version in `package.json` and the root `Cargo.toml`
-   (`check:version-sync` enforces agreement), fold the `changelog.d/` fragments
+1. Set the version in `package.json` and the root `Cargo.toml`, both for the
+   workspace and for its `nightfire-json` pin (`check:version-sync` enforces
+   agreement), fold the `changelog.d/` fragments
    into `[Unreleased]` and promote it into the dated heading, commit, and push.
    `release:npm-admission` refuses a dirty tree.
 2. Run milestone QA as an ordinary report-only task pinned to that commit

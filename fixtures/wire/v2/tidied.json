@@ -1,0 +1,50 @@
+[
+  {
+    "name": "long forms become short",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": "Plain"}, {"type": "paragraph@1", "text": ["Pl", "ain"]}, {"type": "table@1", "rows": [{"cells": [{"body": ["Tax due"]}, {"body": [{"type": "paragraph@1", "text": ["Net"]}]}, {"body": ["Long"], "header": "row"}]}]}, {"type": "list@1", "items": [{"body": ["A"]}, {"body": ["B", "C"]}, {"id": "i", "body": ["D"]}, {"id": null, "body": ["E"]}, {"body": []}]}]},
+    "to": {"schema": "demo.lesson@1", "body": ["Plain", "Plain", {"type": "table@1", "rows": [{"cells": ["Tax due", "Net", {"body": ["Long"], "header": "row"}]}]}, {"type": "list@1", "items": ["A", {"body": ["B", "C"]}, {"id": "i", "body": ["D"]}, "E", {}]}]}
+  },
+  {
+    "name": "defaults and empty fields go",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "ordered": false, "start": 1, "loose": false, "items": ["A"]}, {"type": "image@1", "id": "", "media": "m", "alt": "", "title": null, "caption": ["", ""], "decorative": false}, {"type": "table@1", "rows": [{"id": null, "cells": [{"borders": [], "colspan": 1, "rowspan": 1, "body": []}]}]}]},
+    "to": {"schema": "demo.lesson@1", "body": [{"type": "list@1", "items": ["A"]}, {"type": "image@1", "media": "m"}, {"type": "table@1", "rows": [{"cells": [{}]}]}]}
+  },
+  {
+    "name": "text joins and styles sort",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["A ", "", {"text": "b", "styles": []}, {"text": "c", "styles": ["emphasis", "strong", "strong"]}, {"text": "d", "styles": ["strong", "emphasis"]}, {"link": "/a", "text": ["e", {"text": "f"}]}, {"link": "/a", "text": "g"}]}, {"type": "table@1", "rows": [{"cells": [{"borders": ["left", "top", "left"]}]}]}]},
+    "to": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": ["A b", {"styles": ["strong", "emphasis"], "text": "cd"}, {"link": "/a", "text": "ef"}, {"link": "/a", "text": "g"}]}, {"type": "table@1", "rows": [{"cells": [{"borders": ["top", "left"]}]}]}]}
+  },
+  {
+    "name": "a paragraph with an ID stays long",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "id": "p", "text": ["A"]}]},
+    "to": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "id": "p", "text": "A"}]}
+  },
+  {
+    "name": "versions never change",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "demo.tip@1", "text": "A"}]},
+    "to": {"schema": "demo.lesson@1", "body": [{"type": "demo.tip@1", "text": "A"}]}
+  },
+  {
+    "name": "a required empty field stays",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "demo.card@1", "title": [], "body": [], "edges": ["bottom", "top"]}]},
+    "to": {"schema": "demo.lesson@1", "body": [{"type": "demo.card@1", "body": [], "edges": ["top", "bottom"], "title": ""}]}
+  },
+  {
+    "name": "what it does not know stays",
+    "as": "document",
+    "from": {"schema": "demo.lesson@1", "body": [{"type": "demo.hologram@4", "text": ["A", "B"], "empty": null}, {"type": "heading@1", "level": "2", "text": ["A"], "colour": null}, {"type": "paragraph@1", "text": [{"text": "A", "styles": ["bold"]}]}, {"type": "quote@1", "body": "A"}]},
+    "to": {"schema": "demo.lesson@1", "body": [{"type": "demo.hologram@4", "empty": null, "text": ["A", "B"]}, {"type": "heading@1", "colour": null, "level": "2", "text": "A"}, {"type": "paragraph@1", "text": [{"styles": ["bold"], "text": "A"}]}, {"type": "quote@1", "body": "A"}]}
+  },
+  {
+    "name": "a field on its own",
+    "as": "demo.words",
+    "from": ["Do ", {"text": "not", "styles": []}],
+    "to": "Do not"
+  }
+]

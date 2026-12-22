@@ -106,9 +106,10 @@ directly. Importing `renderer` does not load editors, registration side
 effects, or Poodle. Editor and renderer registration modules remain explicit
 opt-ins. Editors need Poodle installed; renderers do not.
 
-The Rust crate exposes the matching value, block, strategy, registry,
-validation, block-ID, and media-locator contracts. Both languages use
-the shared versioned fixtures under `fixtures/wire/`.
+`main` is being rebuilt as [format 1.0](docs/knowledge/domain/content-format.md), and
+can't be released until its last stage. The Rust crate already reads only 1.0
+([README](rust/nightfire/README.md)). TypeScript, and the rest of this page, still
+describe 0.7. Each has its own versioned fixtures under `fixtures/wire/`.
 
 JSON Schema 2020-12 documents for the generic wire mechanics and every declared
 core block payload ship under `schemas/`. Their stable mechanics identifiers are
@@ -136,7 +137,7 @@ UUIDv7-style block IDs. Unknown versions fail closed. Legacy v1 sibling
 without a schema.
 
 Media locators are `<block-id>#<json-pointer>`, with an RFC 6901 pointer
-relative to the block's `data`. Both languages reject an empty pointer, a `#`
+relative to the block's `data`. TypeScript rejects an empty pointer, a `#`
 in the block id, an array index with a leading zero, and a malformed `~` escape;
 resolution finds a block nested inside another block's data too.
 
@@ -214,11 +215,9 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
 - `svelte` (peer): component runtime supplied by the consumer.
 - `marked`: retained markdown parsing behavior.
 - `isomorphic-dompurify`: one sanitizer contract across DOM and SSR runtimes.
-- `serde` and `serde_json`: retained Rust wire serialization and JSON payloads.
+- `serde` and `serde_json`: Rust JSON values and refusal serialization.
 - `serde_jcs`, `sha2`, `hex`, and `serde_stacker`: canonical JSON, digest
   bytes, and stack growth during admission in [nightfire-json](rust/nightfire-json/README.md).
-- `uuid`: retained UUIDv7 block ID generation and serialization.
-- `thiserror`: retained typed media-locator and validation errors.
 
 Test-only packages provide Bun types, TypeScript/Svelte checking, jsdom, and DOM
 component assertions. The completed repository must contain no Underlay,

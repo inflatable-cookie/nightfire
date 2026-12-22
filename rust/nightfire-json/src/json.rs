@@ -70,6 +70,9 @@ pub enum JsonErrorKind {
     ByteLimitExceeded,
     /// The input contains malformed JSON syntax or invalid surrogate escapes.
     SyntaxInvalid,
+    /// A string holds a backslash that starts no JSON escape. It shares its wire
+    /// code with [`JsonErrorKind::SyntaxInvalid`].
+    InvalidEscape,
     /// The complete top-level value is followed by non-whitespace.
     TrailingTokens,
     /// The input entered a container beyond the configured depth.
@@ -96,7 +99,7 @@ impl JsonErrorKind {
             Self::InvalidUtf8 => JsonCode::InvalidUtf8,
             Self::BomForbidden => JsonCode::BomForbidden,
             Self::ByteLimitExceeded => JsonCode::ByteLimitExceeded,
-            Self::SyntaxInvalid => JsonCode::SyntaxInvalid,
+            Self::SyntaxInvalid | Self::InvalidEscape => JsonCode::SyntaxInvalid,
             Self::TrailingTokens => JsonCode::TrailingTokens,
             Self::DepthExceeded => JsonCode::DepthExceeded,
             Self::AggregateLimitExceeded => JsonCode::AggregateLimitExceeded,
@@ -201,10 +204,14 @@ fn parse(
     let value = seed
         .deserialize(serde_stacker::Deserializer::new(&mut parser))
         .map_err(|_| {
-            input
+            let mut error = input
                 .error
                 .take()
-                .unwrap_or_else(|| root_error(JsonErrorKind::SyntaxInvalid))
+                .unwrap_or_else(|| root_error(JsonErrorKind::SyntaxInvalid));
+            if error.kind == JsonErrorKind::SyntaxInvalid && input.stopped_at_escape() {
+                error.kind = JsonErrorKind::InvalidEscape;
+            }
+            error
         })?;
     parser
         .end()
@@ -318,6 +325,31 @@ struct Input<'a> {
     remaining_items: Cell<Option<usize>>,
     error: RefCell<Option<JsonError>>,
     member_order: Option<&'a RefCell<BTreeMap<String, Vec<String>>>>,
+}
+
+impl Input<'_> {
+    /// Tests whether the consumed bytes hold an invalid escape. The parser stops
+    /// at its first error, so one in those bytes is that error.
+    fn stopped_at_escape(&self) -> bool {
+        let mut bytes = self.bytes[..self.position.get()].iter();
+        let mut in_string = false;
+        while let Some(byte) = bytes.next() {
+            match byte {
+                b'"' => in_string = !in_string,
+                b'\\' if in_string => match bytes.next() {
+                    Some(b'u') => {
+                        if bytes.by_ref().take(4).any(|b| !b.is_ascii_hexdigit()) {
+                            return true;
+                        }
+                    }
+                    Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't') | None => {}
+                    Some(_) => return true,
+                },
+                _ => {}
+            }
+        }
+        false
+    }
 }
 
 impl Read for &Input<'_> {

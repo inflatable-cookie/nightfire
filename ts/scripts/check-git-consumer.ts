@@ -66,11 +66,22 @@ try {
     await mkdir(join(destination, "src"));
     await Bun.write(
       join(destination, "Cargo.toml"),
-      `[package]\nname = "nightfire-git-consumer"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nnightfire = { git = "${repository}", rev = "${revision}" }\nserde_json = "1"\n`
+      `[package]\nname = "nightfire-git-consumer"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nnightfire = { git = "${repository}", rev = "${revision}" }\n`
     );
     await Bun.write(
       join(destination, "src/main.rs"),
-      'use nightfire::{BlockData, NightfireValue};\nfn main() { let value = NightfireValue::single("proof", BlockData::new("markdown", serde_json::json!({"text":"ok"}))); assert!(value.blocks[0].id.starts_with("nf_")); }\n'
+      `use nightfire::{children, document, required, Catalogue, FLOW};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let page = document("proof.page").version(1, [required("body", children(FLOW))]);
+    let catalogue = Catalogue::starter().document(page).build()?;
+    let stored = br#"{"schema":"proof.page@1","body":[{"type":"list@1","items":["ok"]}]}"#;
+    let checked = catalogue.check_bytes(stored)?;
+    assert!(checked.digest("proof")?.starts_with("proof-sha256:"));
+    assert_eq!(checked.walk().len(), 3);
+    Ok(())
+}
+`
     );
     // The disposable consumer is its own Cargo workspace. Route its build and
     // prepare it for Oxide's storage rules, which refuse a workspace whose
