@@ -207,8 +207,10 @@ Reading runs in this order:
    allowed blocks and product rules.
 
 A step receives the blocks in its child and inline fields sealed. It can move
-them within the block but cannot open, change, copy or drop them. Losing one is a
-fault in the step, and the document is refused.
+them within the block, or wrap them in a new one, but cannot open, change, copy,
+drop or replace them. Each original must appear exactly once in the result,
+whatever new blocks the step adds. Otherwise the step is at fault and the document
+is refused.
 
 ## Canonical form and digest
 
@@ -228,8 +230,10 @@ child and inline fields, so a renderer never guesses
 ([rendering](../contracts/format-interfaces.md#rendering)).
 
 It is never stored as content or hashed. The same stored content reads differently
-once a product changes a block, so a cache key needs both the content digest and
-the catalogue's [read key](../contracts/format-interfaces.md#the-catalogue).
+once a product changes a block, or when it is read through a different field. A
+host that caches it must use Nightfire's
+[cache key](../contracts/format-interfaces.md#the-catalogue), never the content
+digest alone.
 
 ## Refusals
 
@@ -252,7 +256,7 @@ and carries on with its siblings. Nothing is dropped, retyped or repaired.
 | `markdown_html`, `markdown_indented`, `markdown_reference`, `markdown_math`, `markdown_image`, `markdown_link_title` | Outside the dialect |
 | `table_uneven` | Rows of different widths |
 | `depth_exceeded`, `limit_exceeded` | See limits |
-| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or it lost a block |
+| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or an original block is missing or repeated |
 
 Strict JSON refusals, such as a duplicate key, keep their existing `core.*`
 codes. A product's own rules use its own prefix.

@@ -66,9 +66,29 @@ converter when `1.0.0` ships.
 | `download_card` | `download@1`. A person when it has no files |
 | `download_card.files[].media_id` | `media`. `title` and `description` stay |
 
-Markdown is checked against the new dialect. `$$…$$` is rewritten to `\[…\]`.
+Markdown is checked against the new dialect, after the [maths rules](#maths-in-markdown).
 Raw HTML, indented code, tables without a heading row, reference links and link
 titles go to a person. A markdown image needs its media ID from the host.
+
+### Maths in markdown
+
+0.x markdown has no maths of its own: some apps typeset it, others show the
+characters. So each product says which of its sources typeset maths. The converter
+finds code with the 0.x parser first, and never changes anything inside a code
+span or code block.
+
+| Outside code | Source typesets maths | Source doesn't |
+| --- | --- | --- |
+| `$$…$$` alone on one line, apart from indentation, with text between and no other `$$` or `\]` in it | `\[…\]`, with the TeX unchanged | Unchanged: it is literal in both |
+| Any other `$$`: mid-sentence, across lines, in a table cell, empty or unpaired | A person | Unchanged |
+| `\(…\)`, or `\[…\]` starting and ending its lines | Unchanged: it is maths in both | A person. 0.x shows plain brackets, and 1.0 would show maths |
+| Any other `\(` or `\[` whose backslash isn't itself escaped | A person | A person |
+
+A single `$` is never changed. All 75 `$$` pairs in the current notes match the
+first row.
+
+Every converted markdown value is then read by both parsers and compared, leaving
+out only the maths this table recognises. Any other difference goes to a person.
 
 ### Video addresses
 

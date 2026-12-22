@@ -80,9 +80,11 @@ let checked = catalogue.check_bytes(stored)?;     // strict JSON, every block, e
 let digest = checked.digest("acow.lesson")?;      // stored form
 let reading = checked.read();                     // for renderers
 let editing = checked.current();                  // current versions, markdown as text
+let key = checked.cache_key(BUILD_ID);            // for caching `reading`
 ```
 
-`check_field` does the same for one field in a host's own record. `tidy` puts
+`check_field(&field, stored)` does the same for one field in a host's own record,
+against the declaration the host passes. `tidy` puts
 content in its one canonical form. Checked content carries its warnings.
 
 A catalogue is a value, not a global. `build` refuses a repeated name, a product
@@ -94,15 +96,27 @@ field name holding different kinds of thing in two variants.
 **Upgrade order** is in
 [content format](../domain/content-format.md#versions-and-upgrades). `check_bytes`
 runs all of it and parses markdown, so content that passes the check before a save
-can always be read by the same catalogue. Blocks reach an upgrade function as a sealed `Child` type with no way to look inside, and
-the caller counts them in and out.
+can always be read by the same catalogue.
 
-**Read key.** `catalogue.read_key(build_id)` is a SHA-256 over Nightfire's
-version, every declaration and an ID for the app's build. Upgrade functions can't
-be hashed, so the build ID covers them: each deployment starts a fresh cache. A
-host caches a reading form under the content digest and this key together. An app
-with no build ID doesn't cache. Making a reading form is cheap, so losing the
-cache costs little.
+**Sealed children.** Blocks reach an upgrade step as a `Child` type that can't be
+opened or cloned. Nightfire gives each one a hidden mark before the step runs.
+Afterwards every mark must appear exactly once in the result, at any depth, so a
+step may wrap a child in a new block. Blocks the step makes carry no mark and
+can't stand in for a missing one, even with the same type and content.
+
+**Cache key.** `cache_key(build_id)` is the only key for a cached reading form. It
+is a SHA-256 over:
+
+- the stored content
+- what it was read as: a document, or the full declaration of the field passed to
+  `check_field`
+- Nightfire's version and every declaration in the catalogue
+- an ID for the app's build
+
+The same string stored in a plain field and a markdown field therefore gets two
+keys. Upgrade functions can't be hashed, so the build ID covers them: each
+deployment starts a fresh cache. An app with no build ID doesn't cache. Making a
+reading form is cheap, so losing the cache costs little.
 
 **Checking follows the declaration directly.** Each block is checked against its
 own fields, then its child fields are entered. Every object is closed and every
@@ -335,9 +349,9 @@ Nucleus holds the tasks. This is the order the code needs and what each stage
 removes. `main` cannot be released from stage 1 until stage 5, so `0.7.x` fixes
 come from a branch cut at `v0.7.8`.
 
-Each stage is one pull request that can pass every check in `effigy qa` by itself. It deletes or ports every test and gate that touches
-what it removes, in the same pull request, and updates the knowledge files it
-makes untrue.
+Each stage is one pull request that can pass every check in `effigy qa` by itself.
+It deletes or ports every test and gate that touches what it removes, in the same
+pull request, and updates the knowledge files it makes untrue.
 
 | Stage | Adds | Deletes |
 | --- | --- | --- |
@@ -367,18 +381,22 @@ makes untrue.
   read, and the new version is never written as a string.
 - 1b, upgrades: these each have a fixture. A parent step that would replace a
   field holding an unknown block with no ID is never run, and the refusal points
-  at that stored block. A step that drops a valid child is refused. A step whose
+  at that stored block. A step that drops a valid child is refused, and so is one
+  that swaps a child with no ID for a new block of the same type, or for an
+  identical copy. A step that wraps a child in a new block works. A step whose
   result is wrong is refused even when the next step would mend it. A step that
   writes an older child still works.
 - 1c: every `markdown_*` code has a fixture. A comparison with today's `marked`
   over the real content lists every difference. Random input never panics. The
-  read key changes with a declaration and with the build ID.
+  cache key changes with a declaration and with the build ID. `"**Hello**"` read
+  through an inline field and through a markdown field gives two keys and two
+  reading forms: literal text, and a paragraph with strong text.
 - 3: server output needs no WASM. A custom block renders inside a list inside a
   table cell. With its renderer missing, text and blocks inside its parts still
   render, in order.
 - 4: every key in the table at depth 1 and depth 5, undo across
   blocks, and an unknown block surviving open, move and undo unchanged.
 - 5: every row of the [mapping](../domain/format-mapping.md) has a fixture,
-  including each one that goes to a person.
+  including each one that goes to a person and each row of the maths table.
 - `1.0.0` waits until every consumer has converted its content with the
   candidate.
