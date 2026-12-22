@@ -7,10 +7,11 @@ Repository scripts are proof helpers invoked through Effigy.
 | `build-wasm.ts` | Builds `rust/nightfire-wasm` for `wasm32-unknown-unknown` into `dist/nightfire.wasm` |
 | `check-boundaries.ts` | Proves dependency, source-graph, and bundle boundaries |
 | `check-colour-literals.ts` | Keeps colour literals in `ts/src/styles.css` |
-| `check-renderer-consumer.ts` | Installs Nightfire without Poodle and renders every core block |
+| `check-renderer-consumer.ts` | Installs the package and proves nested server rendering without Poodle or WASM |
 | `check-exports.ts` | Proves declared package exports resolve |
 | `check-poodle-floor.ts` | Checks and tests against the lowest Poodle the peer range allows, in a temporary copy |
 | `check-pack.ts` | Proves the packed package contains the intended files and server-renders an editor in Svelte dev mode |
+| `probe-reading-render.ts` | Renders the checked fixture from the installed package with and without the custom component |
 | `probe-server-render.ts` | The server render `check-pack` runs inside its installed consumer |
 | `check-release-automation.ts` | Asserts the release workflow's structure and mutation guards as text |
 | `check-rust-package.ts` | Tests both unpacked Cargo crates and compares their fixtures with source |
@@ -33,7 +34,7 @@ debugging the script itself.
 ## Shared Svelte loader
 
 `ts/tests/setup/svelte-plugin.ts` compiles `.svelte` and `.svelte.ts` for the
-component tests, `check-boundaries.ts`, `check-renderer-consumer.ts` and
+component tests, `check-boundaries.ts`, `probe-reading-render.ts` and
 `probe-server-render.ts`. It
 imports TypeScript and `svelte/compiler`, so those proof helpers need
 `effigy bootstrap:deps` first. Bun resolves a bare specifier from its global

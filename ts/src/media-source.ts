@@ -3,8 +3,8 @@
 //
 // Two constraints make it usable where it is needed:
 //
-// - Module-level, not a Svelte context. A renderer resolves references too,
-//   and a context provider is unreachable from a renderer.
+// - Module-level for the 0.x editor picker. The 1.0 renderer gets its resolver
+//   through its own context and shares only the ResolvedMedia type.
 // - `resolve` is synchronous. A renderer renders synchronously and must work
 //   under SSR, so the consumer resolves over metadata it has already loaded.
 //   An unknown reference renders inert rather than suspending.

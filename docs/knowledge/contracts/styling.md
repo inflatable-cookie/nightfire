@@ -12,18 +12,15 @@ Renderers carry no appearance. Editor chrome ships overridable defaults.
 3. **Content-presentational facts belong to the block's data**, for example which
    cell edges carry a border and how a cell is aligned, and are emitted as
    attributes or explicit alignment. Image sizing is a preset emitted as
-   `data-sizing` with no style; see [vocabulary](../domain/vocabulary.md#block-data-shapes).
+   `data-sizing` with no style; see [starter block fields](../domain/content-format.md#starter-blocks).
 4. **Appearance is entirely the consumer's.** Retained `underlay-*` class
    selectors are extraction artifacts: `PROVENANCE.md` records them as preserving
    extracted markup and style behaviour and as *"not an import, dependency, or
    integration hook"*. Consumers must not rely on them, and this package does not
    style them.
-5. **A consumer inline node's output is consumer appearance.** The registered
-   renderer returns its own markup and classes, and Nightfire adds no class, no
-   style and no typesetting. That includes the escaped fallback hook
-   (`[data-nightfire-inline-node]`, `[data-nightfire-inline-fallback]`), which
-   the consumer may style in its own stylesheet. Nightfire ships no maths
-   markup, MathML or SVG ([vocabulary](../domain/vocabulary.md#consumer-inline-nodes)).
+5. **Custom components own their appearance.** Renderers and maths components
+   supply their own elements. Nightfire gives each block its hook and leaves
+   styling to the host.
 
 ## Editor themes
 

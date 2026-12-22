@@ -127,7 +127,7 @@ group = "Checks"
 visibility = "public"
 
 [tasks."check:renderer-consumer"]
-run = "cd {repo} && bun --conditions=browser ts/scripts/check-renderer-consumer.ts"
+run = "cd {repo} && bun ts/scripts/check-renderer-consumer.ts"
 visibility = "internal"
 
 [tasks."check:colour-literals"]

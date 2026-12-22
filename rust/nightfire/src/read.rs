@@ -104,11 +104,11 @@ fn descriptor(kind: &Kind) -> Option<Value> {
         Kind::Inline(_) => Some("inline".into()),
         Kind::Parts(parts) => nested(descriptors(&parts.fields)),
         Kind::Variants(variants) => {
-            let mut fields = Vec::new();
-            for (_, chosen) in variants {
-                merge(&mut fields, descriptors(chosen));
-            }
-            nested(fields)
+            let choices: Map<_, _> = variants
+                .iter()
+                .filter_map(|(kind, fields)| Some((kind.clone(), nested(descriptors(fields))?)))
+                .collect();
+            (!choices.is_empty()).then(|| json!({"variants": choices}))
         }
         _ => None,
     }
@@ -116,20 +116,6 @@ fn descriptor(kind: &Kind) -> Option<Value> {
 
 fn nested(fields: Vec<Value>) -> Option<Value> {
     (!fields.is_empty()).then(|| fields.into())
-}
-
-fn merge(into: &mut Vec<Value>, fields: Vec<Value>) {
-    for mut field in fields {
-        if let Some(existing) = into.iter_mut().find(|existing| existing[0] == field[0]) {
-            if let (Some(existing), Some(added)) =
-                (existing[1].as_array_mut(), field[1].as_array_mut())
-            {
-                merge(existing, std::mem::take(added));
-            }
-        } else {
-            into.push(field);
-        }
-    }
 }
 
 pub(crate) fn cache_key(

@@ -2,8 +2,12 @@
 
 How code declares, checks, reads, renders and edits
 [content format 1.0](../domain/content-format.md). Stages 1a through 2 provide the Rust
-crates, WASM crate and loader, generator, and generated starter types and schemas. Later
-stages implement the 1.0 renderer and editor.
+crates, WASM crate and loader, generator, and generated starter types and schemas. Stage 3 provides the
+1.0 renderer. Stage 4 replaces the editor.
+
+Stage 3 clarification: each variant carries its own reading descriptors so
+its field order survives. A table has one leading header group at most, and a
+rowspan stays inside its row group. These changes affect reading and HTML only.
 
 Stage 1a clarification: the copied refusal vector file includes eight reader
 cases. Praxis keeps running those cases because the readers stay there. Its
@@ -196,9 +200,9 @@ product's `catalogue.json`, so a product builds no WASM of its own.
 ```svelte
 <script lang="ts">
   import { Blocks, type BlockProps } from "@inflatable-cookie/nightfire/renderer";
-  let { block }: BlockProps<"acow.tip@2"> = $props();
+  let { block, attributes }: BlockProps<"acow.tip@2"> = $props();
 </script>
-<aside data-tone={block.tone}><Blocks of={block.body} /></aside>
+<aside {...attributes} data-tone={block.tone}><Blocks of={block.body} /></aside>
 ```
 
 - A short part stays a string in the reading form. It is that part's paragraph, and
@@ -207,8 +211,11 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   renderer uses the same two components at every depth. The root passes the
   renderer set, media source and maths component down through Svelte context, so
   nothing is global and server requests cannot affect each other.
-- A renderer is registered for a name and version. `assertRenderers(catalogue,
-  renderers)` fails a product's tests when one is missing. At runtime a missing
+- Pass custom components by their full `type`, such as `"acow.tip@2"`. Starter
+  components are built in. `assertRenderers(catalogue, renderers)` checks the
+  current version of each block in the generated catalogue JSON. Augment
+  `CustomReadBlocks` on `./renderer` with custom types to use `BlockProps<Type>`.
+  Spread `attributes` onto the component's root to carry its block hook and ID. At runtime a missing
   renderer leaves a visible `data-nightfire-missing` marker, reports through
   `onProblem`, and still renders the block's child and inline fields in declared
   order.
@@ -229,7 +236,9 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   For a single field read with `check_field`, `content` is that field's value and
   `fields` has `"root"` in place of the schema. Its descriptor is `"blocks"`
   for children or parsed markdown, `"inline"` for inline text, or the nested
-  field list for parts and variants. A scalar has an empty field list.
+  field list for parts. A variant descriptor is
+  `{ "variants": { "choice": [["title", "inline"]] } }`. The selected `kind`
+  determines the field list and its order. A scalar has an empty field list.
 - Today's renderer skips a block it doesn't know without saying so. That ends.
 - Renderers build elements, never HTML strings, so there is no `{@html}`,
   `marked` or DOMPurify in the finished package. A boundary check keeps it so. The
@@ -241,8 +250,10 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   one, the TeX shows as text.
 - `media.resolve(id)` stays synchronous and gives the address, width, height and
   file facts. An unknown ID renders inert.
-- Neighbouring table rows whose cells are all headers form a `<thead>`; the rest
-  form a `<tbody>`, as today.
+- Leading rows whose cells are all headers form a `<thead>`. Include rows fully
+  covered by spans from those headers. If a header spans into a body row, keep
+  all rows together in `<tbody>` so the span remains valid. Later header cells
+  keep their `<th>` and `scope` within the body.
 - A list without `loose`, and a cell holding one paragraph, render that text
   without a `<p>`. A header cell carries `scope`.
 - Passing stored content instead of the reading form is a clear error.

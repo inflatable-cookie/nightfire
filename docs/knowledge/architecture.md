@@ -60,23 +60,18 @@ refusals. Both are independent of application frameworks.
 ## TypeScript/Svelte tranche
 
 The TypeScript core and normalization layer stay free of Svelte runtime imports.
-Registries hold validators, renderers, and editors behind explicit registration
-with type-only Svelte references. Renderer imports load no editor code or
-registration side effects.
-
-Rich-text rendering also accepts consumer-owned inline-node renderers. They are
-the one render-time extension point in this tranche: scoped to a consumer
-schema, refused for admitted node types, composed into the document and
-sanitized with it, and never an editor, wire or block-schema change.
+The 0.7 editor and validator registries keep their explicit registration and
+type-only Svelte references. The 1.0 renderer takes versioned custom components
+and media, maths and link rules per root. Svelte context carries them to every
+depth.
 
 ## Shared data flow
 
 In Rust, a consumer passes stored bytes to its catalogue and gets checked content
 or a refusal. In TypeScript, editors load `nightfire.wasm` via `./wasm` with a
 product's `catalogue.json` to check, tidy, read and parse markdown in the browser,
-while the 0.x editor/renderer surface still uses `NightfireValue` until stages 3
-and 4 replace it. TypeScript rendering resolves registered renderers and sanitizes
-untrusted markup before HTML insertion.
+while the 0.7 editor still uses `NightfireValue` until stage 4. Svelte renders
+the reading form as elements. The renderer needs Svelte alone.
 
 Nightfire does not persist content, define a product schema, traverse
 Underlay-specific media usage, or convert validation errors into HTTP
@@ -94,7 +89,8 @@ responses. Those decisions stay with consumers.
   Poodle import (type-only imports are allowed), and no `./wasm` or `nightfire.wasm`
   reference. Poodle and WASM are for editors only: learner-facing apps must stay
   free of both.
-- Markdown and embedded HTML cross one sanitizer contract before `{@html}`.
+- Legacy Markdown previews sanitize the parsed result. The 1.0 renderer
+  builds elements and checks addresses before rendering links.
 - Fixtures are synthetic and contain no production data.
 
 ## Proof

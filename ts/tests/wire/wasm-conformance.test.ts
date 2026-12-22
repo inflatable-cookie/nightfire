@@ -7,6 +7,7 @@ import markdownCases from "../../../fixtures/wire/v2/markdown.json";
 import refusedCases from "../../../fixtures/wire/v2/refused.json";
 import tidiedCases from "../../../fixtures/wire/v2/tidied.json";
 import demoCatalogue from "../fixtures/demo-catalogue.json";
+import rendererReading from "../fixtures/renderer-reading.json";
 import { loadNightfireWasm } from "../../src/wasm";
 import type { NightfireCatalogue, NightfireWasm } from "../../src/wasm";
 
@@ -122,6 +123,14 @@ describe("WASM v2 wire conformance", () => {
         }
       }
     }
+  });
+
+  test("the renderer fixture is a checked server reading form", () => {
+    const result = catalogue.readDocument(rendererReading.content);
+    if (!result.ok) {
+      throw new Error(JSON.stringify(result.refusal));
+    }
+    expect(result.reading).toEqual({ ...rendererReading, read: "nightfire.read@1" });
   });
 
   test("refused.json matches Rust causes for every non-server-only case", () => {

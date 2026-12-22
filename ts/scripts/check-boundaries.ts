@@ -162,6 +162,12 @@ function hasSvelteRuntimeEdge(path: string, source: string): boolean {
   return svelteRefs(path, source).some((ref) => !ref.typeOnly);
 }
 
+function isEditorModule(path: string): boolean {
+  return /(?:^|\/)(?:editor(?:-registrations)?|strategies)\.ts$|\/editor\/|Editor\.svelte$/.test(
+    path
+  );
+}
+
 async function main(): Promise<void> {
   const { createSveltePlugin } = await import("../tests/setup/svelte-plugin");
   const manifest: unknown = await Bun.file("package.json").json();
@@ -253,7 +259,7 @@ async function main(): Promise<void> {
   // types only and are erased, so they pass.
   // The registries describe Svelte component types; they must import Svelte for
   // the types alone, on whatever line, and never at runtime.
-  for (const path of ["ts/src/editor-registry.ts", "ts/src/render-registry.ts"]) {
+  for (const path of ["ts/src/editor-registry.ts", "ts/src/render/types.ts"]) {
     const source = await Bun.file(path).text();
     const refs = svelteRefs(path, source);
     if (refs.length === 0) {
@@ -280,7 +286,7 @@ async function main(): Promise<void> {
     throw new Error(`unresolved relative source import ${specifier}: ${importer}`);
   }
 
-  async function sourceGraph(entrypoint: string): Promise<Array<string>> {
+  async function sourceGraph(entrypoint: string, runtimeOnly = false): Promise<Array<string>> {
     const pending = [normalize(entrypoint)];
     const visited = new Set<string>();
     while (pending.length > 0) {
@@ -291,6 +297,9 @@ async function main(): Promise<void> {
       visited.add(path);
       const source = await Bun.file(path).text();
       for (const ref of importedRefs(path, source)) {
+        if (runtimeOnly && ref.typeOnly) {
+          continue;
+        }
         const dependency = resolveSourceImport(path, ref.specifier);
         if (dependency) {
           pending.push(dependency);
@@ -298,39 +307,6 @@ async function main(): Promise<void> {
       }
     }
     return [...visited].sort();
-  }
-
-  const POODLE = "@inflatable-cookie/poodle-svelte";
-
-  function isPoodleSpecifier(specifier: string): boolean {
-    return specifier === POODLE || specifier.startsWith(`${POODLE}/`);
-  }
-
-  async function assertRendererGraphPoodleFree(entrypoint: string): Promise<void> {
-    const pending = [normalize(entrypoint)];
-    const visited = new Set<string>();
-    while (pending.length > 0) {
-      const path = pending.pop();
-      if (!path || visited.has(path)) {
-        continue;
-      }
-      visited.add(path);
-      const source = await Bun.file(path).text();
-      for (const ref of importedRefs(path, source)) {
-        if (ref.typeOnly) {
-          continue;
-        }
-        if (isPoodleSpecifier(ref.specifier)) {
-          throw new Error(
-            `renderer graph runtime import of Poodle: ${path} → ${ref.specifier} (from ${entrypoint})`
-          );
-        }
-        const dependency = resolveSourceImport(path, ref.specifier);
-        if (dependency) {
-          pending.push(dependency);
-        }
-      }
-    }
   }
 
   async function bundle(entrypoint: string, svelte = false) {
@@ -362,39 +338,6 @@ async function main(): Promise<void> {
     };
   }
 
-  // A block editor module is a per-block `editor.ts` (markup, download-card,
-  // rich-text, image, video, layout, …), the editor registrations catalog, or
-  // anything under an `editor/` directory. `ts/src/editor.ts` is the public
-  // editor entry point, not a block editor, and is excluded by name.
-  const EDITOR_MODULE =
-    /(?:^|\/)(?:editor-registrations|render-registrations)\.ts$|\/editor\/|\/[^/\s]+\/editor\.ts\b/;
-  const PUBLIC_EDITOR_ENTRY = normalize("ts/src/editor.ts");
-
-  function isEditorModule(path: string): boolean {
-    return normalize(path) !== PUBLIC_EDITOR_ENTRY && EDITOR_MODULE.test(path);
-  }
-
-  // Every block editor module shipped in `ts/src`, derived from the tree so a new
-  // block's editor is guarded without editing this proof.
-  // Both registrations catalogs are excluded: they catalog modules rather than
-  // being block editors, and `render-registrations.ts` in particular is
-  // render-side. Without this exclusion it would be mislabelled as a block
-  // editor module, and the empty-guard below would be vacuous if the tree ever
-  // held only the catalogs.
-  const blockEditorModules = allSourceFiles
-    .map((path) => normalize(path))
-    .filter(
-      (path) =>
-        isEditorModule(path) &&
-        !path.endsWith("editor-registrations.ts") &&
-        !path.endsWith("render-registrations.ts")
-    );
-  if (blockEditorModules.length === 0) {
-    throw new Error(
-      "boundary proof found no block editor module to guard; the tree is not in the expected shape"
-    );
-  }
-
   for (const entrypoint of [
     "ts/src/core.ts",
     "ts/src/validation.ts",
@@ -418,10 +361,7 @@ async function main(): Promise<void> {
     "ts/src/core.ts",
     "ts/src/validation.ts",
     "ts/src/format.ts",
-    "ts/src/renderer.ts",
-    "ts/src/render-registrations.ts",
-    "ts/src/rich-text.ts",
-    "ts/src/core-blocks.ts"
+    "ts/src/renderer.ts"
   ]) {
     if ((await sourceGraph(entrypoint)).includes(wasmModule)) {
       throw new Error(`${entrypoint} reaches the editor-only WASM loader (${wasmModule})`);
@@ -434,94 +374,43 @@ async function main(): Promise<void> {
     throw new Error("root export . reaches ./strategies; keep strategies on their own subpath");
   }
 
-  const rendererGraph = await sourceGraph("ts/src/renderer.ts");
+  const rendererGraph = await sourceGraph("ts/src/renderer.ts", true);
   for (const path of rendererGraph) {
     if (isEditorModule(path)) {
-      throw new Error(`renderer source graph contains editor/registration module: ${path}`);
-    }
-  }
-
-  // The render catalog is the entry consumers import to get every core renderer.
-  // It must reach renderer modules only; a rich-text renderer that pulled its
-  // editor would drag TipTap into every render-only consumer.
-  const renderCatalogGraph = (await sourceGraph("ts/src/render-registrations.ts")).filter(
-    (path) => !path.endsWith("render-registrations.ts")
-  );
-  for (const path of renderCatalogGraph) {
-    if (isEditorModule(path)) {
-      throw new Error(`render catalog source graph contains editor module: ${path}`);
-    }
-  }
-
-  // A renderer resolves media references, so no TypeScript module in the renderer
-  // or render-catalog graph may take a Svelte runtime edge: type-only imports are
-  // fine, a context or a reactive primitive is not.
-  for (const path of [...rendererGraph, ...renderCatalogGraph]) {
-    if (!path.endsWith(".ts")) {
-      continue;
+      throw new Error(`renderer source graph contains an editor module: ${path}`);
     }
     const source = await Bun.file(path).text();
-    if (hasSvelteRuntimeEdge(path, source)) {
-      throw new Error(`render-side graph has a Svelte runtime edge through ${path}`);
+    if (path.endsWith(".svelte") && /\{@html\b/.test(source)) {
+      throw new Error(`renderer must build elements: ${path} uses {@html}`);
     }
-  }
-
-  // Learner-facing renderer graphs must not load Poodle at runtime. Type-only
-  // imports pass; a reachable `import` of `@inflatable-cookie/poodle-svelte` fails.
-  // Every block's `render.ts` is derived from the tree, so a new block's renderer is
-  // guarded without editing this proof.
-  const blockRenderModules = allSourceFiles
-    .map((path) => normalize(path))
-    .filter((path) => /^ts\/src\/(?:[^/]+\/)+render\.ts$/.test(path))
-    .sort();
-  if (blockRenderModules.length === 0) {
-    throw new Error(
-      "boundary proof found no block render module to guard; the tree is not in the expected shape"
-    );
-  }
-  const rendererEntrypoints = [
-    "ts/src/renderer.ts",
-    "ts/src/render-registrations.ts",
-    "ts/src/rich-text.ts",
-    "ts/src/core-blocks.ts",
-    ...blockRenderModules
-  ];
-  for (const entrypoint of rendererEntrypoints) {
-    await assertRendererGraphPoodleFree(entrypoint);
+    for (const ref of importedRefs(path, source)) {
+      if (
+        !ref.typeOnly &&
+        !ref.specifier.startsWith(".") &&
+        ref.specifier !== "svelte" &&
+        !ref.specifier.startsWith("svelte/")
+      ) {
+        throw new Error(`renderer graph imports ${ref.specifier} at runtime: ${path}`);
+      }
+    }
   }
 
   const core = await bundle("ts/src/core.ts");
   const validation = await bundle("ts/src/validation.ts");
   const renderer = await bundle("ts/src/renderer.ts", true);
-  const renderCatalog = await bundle("ts/src/render-registrations.ts", true);
-  // Each shipped block editor is a marker, so the bundle proof grows with the
-  // tree instead of naming three blocks by hand.
-  const editorMarkers = blockEditorModules.map((path) =>
-    path.replace(/^ts\/src\//, "").replace(/\.ts$/, "")
-  );
-  for (const marker of [
-    "editor-registrations",
-    ...editorMarkers,
-    "registerBlockEditor(",
-    POODLE,
-    "nightfire.wasm",
-    "loadNightfireWasm"
-  ]) {
+  for (const input of renderer.inputs) {
+    if (isEditorModule(input)) {
+      throw new Error(`renderer bundle contains an editor module: ${input}`);
+    }
+  }
+  for (const marker of ["registerBlockEditor(", "nightfire.wasm", "loadNightfireWasm"]) {
     if (renderer.text.includes(marker)) {
       throw new Error(`renderer bundle contains editor/registration/WASM marker: ${marker}`);
     }
   }
-  if (renderCatalog.text.includes(POODLE) || renderCatalog.text.includes("nightfire.wasm")) {
-    throw new Error(`render catalog bundle contains a Poodle or WASM import`);
-  }
-  for (const input of renderer.inputs) {
-    if (isEditorModule(input)) {
-      throw new Error(`renderer bundle contains editor/registration input: ${input}`);
-    }
-  }
 
   console.log(
-    `boundary proof passed: forbidden graph absent; core ${core.size} bytes; validation ${validation.size} bytes; renderer ${renderer.size} bytes/${renderer.inputs.length} inputs and editor-free; render catalog Poodle-free`
+    `boundary proof passed: forbidden graph absent; core ${core.size} bytes; validation ${validation.size} bytes; renderer ${renderer.size} bytes/${renderer.inputs.length} inputs, element-only and editor-free`
   );
 }
 

@@ -1,7 +1,8 @@
 # Core vocabulary and seams
 
 This describes the format published 0.7.x stores. [Content format 1.0](content-format.md)
-replaces it.
+replaces it. The rendering descriptions here apply to the published 0.7.x
+renderer. The editor still uses this vocabulary until stage 4.
 
 The core package is the **authority** for the generic block vocabulary: its schemas, block
 implementations, renderers, editors, validators, and the seams consumers hook into. It is not an
@@ -36,9 +37,8 @@ categories in the registry are profile-owned.
 | `video` | Media | an embed reference, authored through Poodle's embed input |
 | `download_card` | Media | a card of downloadable files held in a media library |
 
-Every type has an editor, a renderer and an empty checker. `ts/src/core-blocks.ts` declares the
-vocabulary, and the self-registration test holds the declaration and the catalog registrations
-together, so the package ships a working default catalog.
+Every type has an editor and an empty checker. `ts/src/core-blocks.ts` and the
+self-registration test keep the 0.7 editor catalogue complete.
 
 ### `item_list`
 
@@ -123,10 +123,8 @@ declared in Poodle core and validated there, so the `rich_text` block mirrors th
 extending it. The renderer serializes that stored JSON to semantic HTML and sanitizes it; it does
 not load Poodle or TipTap.
 
-That closed set is the **editor's** vocabulary. A consumer may additionally display an inline node
-Poodle never authors, through a render-time registration scoped to one schema. That is not an
-extension of this vocabulary, of the wire format, or of the editor (see
-[consumer inline nodes](#consumer-inline-nodes)).
+The published renderer could display consumer inline nodes beyond that editor
+vocabulary. The [format mapping](format-mapping.md#rich-text-nodes) covers conversion.
 
 | Group | Admitted |
 | --- | --- |
@@ -149,61 +147,6 @@ no insert command, which is Poodle's own behaviour.
 A rendered image node admits relative, `http:`, `https:` and `mailto:` sources. A `data:image/` source is
 admitted only as `png`, `jpeg`, `gif`, `webp` or `avif`; an SVG data URL is dropped, because SVG can carry
 script.
-
-### Consumer inline nodes
-
-The motivating case is a consumer that already stores a `math_inline` leaf with `{ latex }` in
-`rich_text` documents. Poodle authors no such node, so Nightfire cannot admit it to the editor
-vocabulary and will not take a maths dependency. The consumer registers a renderer instead:
-
-```ts
-import {
-  registerRichTextInlineNodeRenderer,
-  renderRichTextHtml
-} from "@inflatable-cookie/nightfire/rich-text";
-
-registerRichTextInlineNodeRenderer("acme.maths", "math_inline", ({
-  node,
-  escapeText,
-  escapeAttribute
-}) => {
-  const latex = String(node.attrs.latex ?? "");
-  return `<span class="acme-math" data-latex="${escapeAttribute(latex)}">${escapeText(latex)}</span>`;
-});
-
-const html = renderRichTextHtml(storedDocument, { schema: "acme.maths" });
-```
-
-The rules are fixed here so a consumer implements a decision rather than inventing one:
-
-- **Scope is the schema and nothing else.** Matching is exact and there is no wildcard, so a
-  registration for one schema never answers for another. Schema and type names are trimmed before
-  matching. A document rendered with no schema gets the built-ins only.
-- **Built-ins cannot be overridden.** Registering an admitted node type throws; the committed
-  rich-text fixtures render identically with or without the registry.
-- **Last registration wins.** Registering the same schema and node type again replaces the earlier
-  renderer. `unregisterRichTextInlineNodeRenderer` removes it and restores the fallback, so a test or
-  a hot-reload reloads a registration rather than stacking one.
-- **Composition is defined.** A registered renderer receives the node's attributes, its rendered
-  children as `childrenHtml` (empty for a leaf), and `escapeText`/`escapeAttribute` helpers. The
-  node's marks compose around the returned HTML as they do around text, so `bold` yields
-  `<strong>`, and an inadmissible link mark is dropped. A link with `target="_blank"` gets
-  `rel="noopener noreferrer"`, with any stored `rel` tokens kept.
-- **The fallback is visible and escaped.** An unregistered custom leaf renders
-  `<span data-nightfire-inline-node="math_inline" data-nightfire-inline-fallback="unregistered">math_inline</span>`.
-  A renderer that throws or returns a non-string renders the same hook with
-  `data-nightfire-inline-fallback="failed"`. A custom leaf never silently disappears. An unknown
-  **container** keeps its children instead of being replaced by the label.
-- **Sanitization is not optional.** Registered output is composed into the document and the whole
-  document crosses the existing sanitizer before `{@html}`. The public entry point returns sanitized
-  HTML only; the raw serializer is not exported, and no callback is presented as ready for insertion.
-  Useful HTML markup survives; arbitrary MathML or SVG is not promised.
-
-Rendering support is not editing or save support. Poodle does not author a consumer node, so the
-rich-text editor does not round-trip one, and `isRichTextDocumentEmpty` still treats an unknown leaf
-as no content. A consumer that needs to author its own inline node owns that editor. Typesetting and
-appearance are the consumer's too: Nightfire emits no maths markup and no style, and the consumer
-styles its own classes and the fallback hook ([styling](../contracts/styling.md)).
 
 ## The media-source registry
 
@@ -228,13 +171,13 @@ or `blob` (relative URLs pass) renders the reference inert. The block keeps its 
 
 Two constraints make it usable where it is needed:
 
-- **Module-level, not a Svelte context.** A renderer must resolve references too, and a context
-  provider is unreachable from a renderer.
+- **Module-level for the legacy editor.** The 1.0 renderer takes its own resolver
+  through the root component.
 - **`resolve` is synchronous.** A renderer renders synchronously and should work under SSR, so the
   consumer resolves over metadata it has already loaded. An unknown reference renders inert rather
   than suspending.
 
-The block-scoped registration family (`registerBlockEditor`, `registerBlockRenderer`,
+The block-scoped registration family (`registerBlockEditor`,
 `registerBlockValidator`, `registerBlockEmptyChecker`, `registerBlockVersions`) is unchanged. This
 registry sits beside it because its scope is a resource rather than a block, and a name in the
 `registerBlock*` form would describe the wrong scope.

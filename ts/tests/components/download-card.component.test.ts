@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render, waitFor, within } from "../render";
 
-import "../../src/render-registrations";
 import "../../src/editor-registrations";
-import { getBlockRenderer } from "../../src/render-registry";
 import { getBlockEditor, isBlockContentEmpty } from "../../src/editor-registry";
 import { registerMediaSource, unregisterMediaSource } from "../../src/media-source";
 import type { MediaSource } from "../../src/media-source";
 
-const RendererComponent = getBlockRenderer(undefined, "download_card");
 const EditorComponent = getBlockEditor(undefined, "download_card");
 
 const resolvedByRef: Record<
@@ -34,18 +31,6 @@ function stubSource(overrides: Partial<MediaSource> = {}): MediaSource {
     ...overrides
   };
 }
-
-const twoFileBlock = {
-  type: "download_card",
-  version: "initial",
-  data: {
-    description: "Field guides",
-    files: [
-      { media_id: "m-1", title: "Trail map", description: "Print before the walk" },
-      { media_id: "m-2" }
-    ]
-  }
-};
 
 afterEach(() => {
   unregisterMediaSource();
@@ -75,8 +60,7 @@ describe("nightfire/download-card block", () => {
     expect(onChange.mock.calls.at(-1)![0].id).toBe("block-1");
   });
 
-  it("registers both parts", () => {
-    expect(RendererComponent).toBeTruthy();
+  it("registers the editor", () => {
     expect(EditorComponent).toBeTruthy();
   });
 
@@ -91,104 +75,6 @@ describe("nightfire/download-card block", () => {
     expect(
       isBlockContentEmpty({ type: "download_card", data: { files: [{ media_id: "m-1" }] } })
     ).toBe(false);
-  });
-
-  it("renders resolved rows through the registered media source", () => {
-    registerMediaSource(stubSource());
-
-    const view = render(RendererComponent as any, { block: twoFileBlock });
-    const root = view.container.querySelector('[data-nightfire-block="download_card"]');
-    expect(root).toBeTruthy();
-    expect(root!.getAttribute("class")).toBeNull();
-
-    expect(view.container.querySelector("[data-download-card-description]")!.textContent).toBe(
-      "Field guides"
-    );
-
-    const rows = view.container.querySelectorAll("[data-download-card-file]");
-    expect(rows).toHaveLength(2);
-
-    const first = rows[0] as HTMLElement;
-    expect(first.getAttribute("data-media-state")).toBe("resolved");
-    // The title is the row's first element, ahead of the filename link.
-    const title = first.querySelector("[data-download-card-file-title]");
-    expect(title!.textContent).toBe("Trail map");
-    expect(first.firstElementChild).toBe(title);
-    const link = first.querySelector("a") as HTMLAnchorElement;
-    expect(link.getAttribute("href")).toBe("https://files.example/trail-map.pdf");
-    expect(link.getAttribute("download")).toBe("trail-map.pdf");
-    expect(link.textContent).toBe("trail-map.pdf");
-    expect(first.querySelector("[data-download-card-file-type]")!.textContent).toBe(
-      "application/pdf"
-    );
-    expect(first.querySelector("[data-download-card-file-size]")!.textContent).toBe("2 MB");
-    expect(first.querySelector("[data-download-card-file-description]")!.textContent).toBe(
-      "Print before the walk"
-    );
-
-    const second = rows[1] as HTMLElement;
-    expect(second.getAttribute("data-media-state")).toBe("resolved");
-    // An untitled row carries no title element but is still labelled by its
-    // resolved filename.
-    expect(second.querySelector("[data-download-card-file-title]")).toBeNull();
-    expect(second.querySelector("a")!.textContent).toBe("checklist.docx");
-    expect(second.querySelector("[data-download-card-file-size]")).toBeNull();
-    expect(second.querySelector("[data-download-card-file-description]")).toBeNull();
-  });
-
-  it("renders rows inert and keeps the author's text with no source registered", () => {
-    unregisterMediaSource();
-
-    const view = render(RendererComponent as any, { block: twoFileBlock });
-    const root = view.container.querySelector('[data-nightfire-block="download_card"]');
-    expect(root).toBeTruthy();
-
-    expect(view.container.querySelector("[data-download-card-description]")!.textContent).toBe(
-      "Field guides"
-    );
-
-    const rows = view.container.querySelectorAll("[data-download-card-file]");
-    expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      expect(row.getAttribute("data-media-state")).toBe("inert");
-      expect(row.querySelector("a")).toBeNull();
-    }
-    expect(view.container.querySelector("[data-download-card-file-title]")!.textContent).toBe(
-      "Trail map"
-    );
-    expect(view.container.querySelector("[data-download-card-file-description]")!.textContent).toBe(
-      "Print before the walk"
-    );
-  });
-
-  it("marks only the unresolved row inert when the source does not know a reference", () => {
-    registerMediaSource({
-      pick: async () => null,
-      resolve: (reference) => (reference.media_id === "m-1" ? resolvedByRef["m-1"]! : null)
-    });
-
-    const view = render(RendererComponent as any, { block: twoFileBlock });
-    const rows = view.container.querySelectorAll("[data-download-card-file]");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]!.getAttribute("data-media-state")).toBe("resolved");
-    expect(rows[1]!.getAttribute("data-media-state")).toBe("inert");
-    expect(view.container.querySelectorAll("a")).toHaveLength(1);
-  });
-
-  it("renders nothing when no file entry carries a reference", () => {
-    registerMediaSource(stubSource());
-
-    for (const data of [
-      { description: "x", files: [] },
-      {},
-      { files: [{ description: "no ref" }] },
-      { files: [{ title: "no ref" }] }
-    ]) {
-      const view = render(RendererComponent as any, {
-        block: { type: "download_card", version: "initial", data }
-      });
-      expect(view.container.querySelector('[data-nightfire-block="download_card"]')).toBeNull();
-    }
   });
 
   it("round-trips a multi-file pick, a card description, and a file description", async () => {
@@ -278,7 +164,7 @@ describe("nightfire/download-card block", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("survives the scenario oracle: pick, save, reload, then unregister", async () => {
+  it("survives the scenario oracle: pick, save, reload and clear a title", async () => {
     // 1. Pick two files, describe the card and one file.
     registerMediaSource(
       stubSource({ pick: async () => [{ media_id: "m-1" }, { media_id: "m-2" }] })
@@ -330,43 +216,6 @@ describe("nightfire/download-card block", () => {
     // 2. Save: the last emitted payload is what the consumer stores.
     const saved = onChange.mock.calls.at(-1)![0];
 
-    // 3. Reload: render the stored block from the same references. The row
-    //    reads title, then filename, then description.
-    const firstRender = render(RendererComponent as any, { block: saved });
-    expect(
-      firstRender.container.querySelector("[data-download-card-description]")!.textContent
-    ).toBe("Field guides");
-    const rows = firstRender.container.querySelectorAll("[data-download-card-file]");
-    expect(rows).toHaveLength(2);
-    const firstRow = rows[0] as HTMLElement;
-    expect(firstRow.getAttribute("data-media-state")).toBe("resolved");
-    const title = firstRow.querySelector("[data-download-card-file-title]");
-    expect(title!.textContent).toBe("Trail map");
-    expect(firstRow.firstElementChild).toBe(title);
-    expect(firstRow.querySelector("a")!.textContent).toBe("trail-map.pdf");
-    const rowDescription = firstRow.lastElementChild!;
-    expect(rowDescription.getAttribute("data-download-card-file-description")).toBe("");
-    expect(rowDescription.textContent).toBe("Print before the walk");
-
-    // 4. The consumer stops providing a source: the same block renders inert,
-    //    not broken, and the author's title and descriptions survive.
-    unregisterMediaSource();
-    const secondRender = render(RendererComponent as any, { block: saved });
-    expect(
-      secondRender.container.querySelector('[data-nightfire-block="download_card"]')
-    ).toBeTruthy();
-    for (const row of secondRender.container.querySelectorAll("[data-download-card-file]")) {
-      expect(row.getAttribute("data-media-state")).toBe("inert");
-    }
-    expect(
-      secondRender.container.querySelector("[data-download-card-description]")!.textContent
-    ).toBe("Field guides");
-    expect(
-      secondRender.container.querySelector("[data-download-card-file-title]")!.textContent
-    ).toBe("Trail map");
-
-    // 5. Clear the title: the emitted block drops the key, and the filename
-    //    still labels the row.
     const clearChange = mock();
     const clearView = render(EditorComponent as any, { block: saved, onChange: clearChange });
     await fireEvent.input(
@@ -380,13 +229,6 @@ describe("nightfire/download-card block", () => {
       description: "Print before the walk"
     });
     expect(cleared.data.files[1]).toEqual({ media_id: "m-2" });
-
-    registerMediaSource(stubSource());
-    const clearedRender = render(RendererComponent as any, { block: cleared });
-    const clearedRows = clearedRender.container.querySelectorAll("[data-download-card-file]");
-    expect(clearedRows).toHaveLength(2);
-    expect(clearedRows[0]!.querySelector("[data-download-card-file-title]")).toBeNull();
-    expect(clearedRows[0]!.querySelector("a")!.textContent).toBe("trail-map.pdf");
   });
 
   it("falls back to media_id when resolve() throws or omits a URL in DownloadCardEditor", () => {
