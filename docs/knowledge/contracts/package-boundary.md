@@ -85,7 +85,8 @@ after consumer migration begins.
 - Reject unknown block versions and legacy sibling `block` envelopes, including
   a hybrid value that carries both `block` and `blocks`.
 - Reject a value with no schema. A block with no schema has no validated home.
-- Do not invent migrations during normalization.
+- Published 0.7.x upgrades nothing. From 1.0, blocks upgrade through registered
+  steps ([content format](../domain/content-format.md#versions-and-upgrades)).
 - A non-object is not an empty block. Coercion returns `null` rather than
   fabricating one, and a block re-typed to the default type drops the data and
   version that belonged to the type it was not.

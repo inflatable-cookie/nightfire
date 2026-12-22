@@ -7,6 +7,7 @@ index names the one file that owns each topic.
 - Repository shape, ownership and invariants: [knowledge/architecture.md](knowledge/architecture.md)
 - Durable rules and interfaces: [knowledge/contracts/](knowledge/contracts/README.md)
 - Block vocabulary and published schemas: [knowledge/domain/](knowledge/domain/README.md)
+- The approved 1.0 format, not yet built: [knowledge/domain/content-format.md](knowledge/domain/content-format.md)
 - Everything, by topic: [knowledge/README.md](knowledge/README.md)
 - Wire fixtures: [fixtures/wire/v1](../fixtures/wire/v1/README.md)
 - Dependency provenance: [PROVENANCE.md](../PROVENANCE.md)

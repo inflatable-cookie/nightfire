@@ -1,5 +1,10 @@
 # Architecture
 
+This describes published 0.7.x. The approved 1.0 design is in
+[content format](domain/content-format.md) and
+[format interfaces](contracts/format-interfaces.md); each build stage updates
+this file.
+
 ## Repository shape
 
 Nightfire is one versioned repository with two implementation tranches:
