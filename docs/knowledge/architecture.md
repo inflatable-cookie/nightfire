@@ -1,6 +1,6 @@
 # Architecture
 
-This describes published 0.7.x. The approved 1.0 design is in
+This describes the repository through stage 1a. The approved 1.0 design is in
 [content format](domain/content-format.md) and
 [format interfaces](contracts/format-interfaces.md); each build stage updates
 this file.
@@ -13,20 +13,22 @@ Nightfire is one versioned repository with two implementation tranches:
 package.json        npm Git-install entry for @inflatable-cookie/nightfire
 Cargo.toml          Cargo workspace and shared Rust release metadata
 ts/                 TypeScript/Svelte source, tests, and config
-rust/               Rust crate `nightfire` and tests
+rust/               Rust crates and tests
 fixtures/wire/      shared versioned cross-language contract
 schemas/            published JSON Schema documents
 ```
 
 The root npm manifest is deliberate: Git npm consumers install the repository
 root. Its exports point into `ts/src`. Cargo discovers `nightfire` as a workspace
-package under `rust/`. Both manifests use the same release version and tag.
+package under `rust/` alongside `nightfire-json`. All packages use the same
+release version and tag.
 
 ## Ownership
 
 | Surface | Owner | Nightfire relationship |
 | --- | --- | --- |
-| Generic Rust protocol, strategies, registries, validation, hashing, IDs, locators | Nightfire | Owns crate `nightfire` and its release proof |
+| Generic Rust protocol, strategies, registries, validation, IDs, locators | Nightfire | Owns crate `nightfire` and its release proof |
+| Strict JSON admission, canonical bytes, digests and generic refusals | Nightfire | Owns crate `nightfire-json` and its vector and package proof |
 | Generic TypeScript value, validation, registries, rendering, editing | Nightfire | Owns the npm package and its release proof |
 | Generic UI primitives | Poodle | Editors only; never in a renderer graph (Tom, 2026-09-27) |
 | Product schemas, blocks, registrations, persistence | Froyo and applications | Exposes extension points; absorbs no product policy |
@@ -47,9 +49,10 @@ consumer mirrors carry the result. Underlay still hosts a copy of the historical
 
 ## Rust tranche
 
-The Rust crate owns the durable value and block types, strategies, registries,
-structural validation, version coercion, hashing, stable block IDs, and media
-locators. It has no Underlay or application dependency.
+`nightfire` owns the durable value and block types, strategies, registries,
+structural validation, version coercion, stable block IDs, and media
+locators. `nightfire-json` is a separate workspace crate. Stage 1b connects
+it to the block format. Both are independent of application frameworks.
 
 ## TypeScript/Svelte tranche
 

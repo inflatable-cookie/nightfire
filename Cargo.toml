@@ -1,5 +1,5 @@
 [workspace]
-members = ["rust/nightfire"]
+members = ["rust/nightfire", "rust/nightfire-json"]
 resolver = "2"
 
 [workspace.package]

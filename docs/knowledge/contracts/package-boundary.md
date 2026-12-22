@@ -5,18 +5,19 @@ The public package and its retained dependency graph.
 ## Ownership
 
 Nightfire owns generic Rust and TypeScript/Svelte block values, normalization,
-validation, strategies, registries, version coercion, hashing, block IDs, media
-locators, rendering, editing, and markdown behavior. Consumers own product
+validation, strategies, registries, version coercion, canonical JSON and digests,
+block IDs, media locators, rendering, editing, and markdown behavior. Consumers own product
 schemas, product blocks, registrations, persistence policy, authorization,
 media traversal integrations, HTTP adaptation, and application services.
 
-The authoritative Rust crate is `nightfire`. Underlay's historical
+`nightfire` owns the block protocol. `nightfire-json` owns the shared JSON
+primitives and packages its conformance vectors. Underlay's historical
 `underlay-nightfire` crate may survive only as a temporary re-export facade
 after consumer migration begins.
 
 ## Public surface
 
-- Expose the Rust crate through the root Cargo workspace and the npm package
+- Expose both Rust crates through the root Cargo workspace and the npm package
   through the root `package.json`, from one immutable repository version.
 - Keep implementation in explicit `rust/` and `ts/` tranches with shared root
   wire fixtures.

@@ -1,0 +1,458 @@
+[
+  {
+    "id": "codepoint-0009",
+    "op": "whitespace",
+    "value": "\t",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-000a",
+    "op": "whitespace",
+    "value": "\n",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-000b",
+    "op": "whitespace",
+    "value": "\u000b",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-000c",
+    "op": "whitespace",
+    "value": "\f",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-000d",
+    "op": "whitespace",
+    "value": "\r",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-0020",
+    "op": "whitespace",
+    "value": " ",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-00a0",
+    "op": "whitespace",
+    "value": "\u00a0",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-1680",
+    "op": "whitespace",
+    "value": "\u1680",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2000",
+    "op": "whitespace",
+    "value": "\u2000",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2001",
+    "op": "whitespace",
+    "value": "\u2001",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2002",
+    "op": "whitespace",
+    "value": "\u2002",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2003",
+    "op": "whitespace",
+    "value": "\u2003",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2004",
+    "op": "whitespace",
+    "value": "\u2004",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2005",
+    "op": "whitespace",
+    "value": "\u2005",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2006",
+    "op": "whitespace",
+    "value": "\u2006",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2007",
+    "op": "whitespace",
+    "value": "\u2007",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2008",
+    "op": "whitespace",
+    "value": "\u2008",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2009",
+    "op": "whitespace",
+    "value": "\u2009",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-200a",
+    "op": "whitespace",
+    "value": "\u200a",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2028",
+    "op": "whitespace",
+    "value": "\u2028",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-2029",
+    "op": "whitespace",
+    "value": "\u2029",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-202f",
+    "op": "whitespace",
+    "value": "\u202f",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-205f",
+    "op": "whitespace",
+    "value": "\u205f",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-3000",
+    "op": "whitespace",
+    "value": "\u3000",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-feff",
+    "op": "whitespace",
+    "value": "\ufeff",
+    "expected": {
+      "ok": [
+        true,
+        false,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-001c",
+    "op": "whitespace",
+    "value": "\u001c",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-001d",
+    "op": "whitespace",
+    "value": "\u001d",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-001e",
+    "op": "whitespace",
+    "value": "\u001e",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-001f",
+    "op": "whitespace",
+    "value": "\u001f",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-0085",
+    "op": "whitespace",
+    "value": "\u0085",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-180e",
+    "op": "whitespace",
+    "value": "\u180e",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-200b",
+    "op": "whitespace",
+    "value": "\u200b",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-0041",
+    "op": "whitespace",
+    "value": "A",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "codepoint-1f680",
+    "op": "whitespace",
+    "value": "\ud83d\ude80",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        1
+      ]
+    }
+  },
+  {
+    "id": "blank-empty",
+    "op": "whitespace",
+    "value": "",
+    "expected": {
+      "ok": [
+        false,
+        false,
+        0
+      ]
+    }
+  },
+  {
+    "id": "blank-many",
+    "op": "whitespace",
+    "value": "\t\n\u000b\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff",
+    "expected": {
+      "ok": [
+        false,
+        false,
+        25
+      ]
+    }
+  },
+  {
+    "id": "nonblank-mixed",
+    "op": "whitespace",
+    "value": "\ufeff\ud83d\ude80\u00a0",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        3
+      ]
+    }
+  },
+  {
+    "id": "scalar-length-real-combining-mark",
+    "op": "whitespace",
+    "value": "e\u0301",
+    "expected": {
+      "ok": [
+        false,
+        true,
+        2
+      ]
+    }
+  }
+]

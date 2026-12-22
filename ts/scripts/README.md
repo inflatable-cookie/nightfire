@@ -12,7 +12,7 @@ Repository scripts are proof helpers invoked through Effigy.
 | `check-pack.ts` | Proves the packed package contains the intended files and server-renders an editor in Svelte dev mode |
 | `probe-server-render.ts` | The server render `check-pack` runs inside its installed consumer |
 | `check-release-automation.ts` | Asserts the release workflow's structure and mutation guards as text |
-| `check-rust-package.ts` | Tests the freshly unpacked Cargo crate and its fixture |
+| `check-rust-package.ts` | Tests both unpacked Cargo crates and compares their fixtures with source |
 | `check-schemas.ts` | Proves published JSON Schema documents against the shared wire fixtures |
 | `schema-documents.ts` | Shared JSON Schema loader and validator used by `check-schemas` and editor payload tests |
 | `check-sanitization.ts` | Exercises malicious markup across supported runtime shapes |

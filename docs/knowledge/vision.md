@@ -9,7 +9,7 @@ framework.
 
 - Preserves a durable, versioned value envelope.
 - Exposes matching Rust and TypeScript protocol, registry, strategy, version,
-  validation, block-ID, hashing, and media-locator behavior.
+  validation, block-ID, and media-locator behavior.
 - Validates and normalizes content through framework-free entry points.
 - Makes renderer and editor capabilities explicit imports.
 - Lets consumers register product-specific blocks without moving product policy

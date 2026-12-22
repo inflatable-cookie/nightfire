@@ -8,7 +8,6 @@ const manifest: unknown = await Bun.file("package.json").json();
 const npmVersion =
   isRecord(manifest) && typeof manifest.version === "string" ? manifest.version : null;
 const workspace = await Bun.file("Cargo.toml").text();
-const crate = await Bun.file("rust/nightfire/Cargo.toml").text();
 
 // Scope the match to `[workspace.package]`: the first `version = "..."` line
 // anywhere in the manifest could belong to a dependency or a patch table.
@@ -20,8 +19,16 @@ if (!cargoVersion) {
 if (npmVersion !== cargoVersion) {
   throw new Error(`version mismatch: npm ${String(npmVersion)}, Cargo ${cargoVersion}`);
 }
-if (!/^name = "nightfire"$/m.test(crate) || !/^version\.workspace = true$/m.test(crate)) {
-  throw new Error("Rust crate must be package nightfire and inherit the workspace version");
+for (const name of ["nightfire", "nightfire-json"]) {
+  const crate = await Bun.file(`rust/${name}/Cargo.toml`).text();
+  if (
+    !crate.split("\n").includes(`name = "${name}"`) ||
+    !/^version\.workspace = true$/m.test(crate)
+  ) {
+    throw new Error(
+      `Rust crate ${name} must inherit the workspace version and match its directory name`
+    );
+  }
 }
 
 const tsFixtureTest = await Bun.file("ts/tests/wire/conformance.test.ts").text();

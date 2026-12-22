@@ -1,0 +1,20 @@
+[package]
+name = "nightfire-json"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+readme = "README.md"
+description = "Strict JSON admission, RFC 8785 canonicalization, and wire refusals"
+repository = "https://github.com/inflatable-cookie/nightfire"
+
+[dependencies]
+hex = "0.4.3"
+serde = { workspace = true }
+serde_jcs = "=0.2.0"
+serde_json = { version = "=1.0.157", features = ["raw_value", "unbounded_depth"] }
+serde_stacker = "0.1"
+sha2 = "=0.11.3"
+
+[lints]
+workspace = true

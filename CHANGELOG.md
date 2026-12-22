@@ -6,6 +6,10 @@ immutable.
 
 ## [Unreleased]
 
+- Add `nightfire-json` with strict JSON admission, RFC 8785 canonical bytes,
+  SHA-256 digests, and bounded refusals.
+- **Breaking:** remove the Rust `compute_block_hash` API and its BLAKE3 dependency.
+
 ## [0.7.8] - 2026-12-21
 
 Every editor looks different after this update.

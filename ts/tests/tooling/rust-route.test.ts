@@ -60,11 +60,24 @@ case "$1" in
   package)
     mkdir -p "$target/package"
     stage=$(mktemp -d "$STUB_SCRATCH/stage.XXXXXX")
-    crate=$stage/nightfire-$STUB_VERSION
-    mkdir -p "$crate/fixtures/wire/v1"
-    printf '%s' "$STUB_FIXTURE" > "$crate/fixtures/wire/v1/nightfire-values.json"
-    printf '[package]\\nname = "nightfire"\\n' > "$crate/Cargo.toml"
-    tar -czf "$target/package/nightfire-$STUB_VERSION.crate" -C "$stage" "nightfire-$STUB_VERSION"
+    name=$3
+    archive=$name-$STUB_VERSION
+    crate=$stage/$archive
+    case "$name" in
+      nightfire)
+        mkdir -p "$crate/fixtures/wire/v1"
+        printf '%s' "$STUB_FIXTURE" > "$crate/fixtures/wire/v1/nightfire-values.json"
+        ;;
+      nightfire-json)
+        mkdir -p "$crate/fixtures/vectors"
+        for rule in json-admission canonical-digest whitespace refusal-and-diff; do
+          printf '%s' "$STUB_VECTOR" > "$crate/fixtures/vectors/$rule.json"
+        done
+        ;;
+      *) exit 2 ;;
+    esac
+    printf '[package]\\nname = "%s"\\n' "$name" > "$crate/Cargo.toml"
+    tar -czf "$target/package/$archive.crate" -C "$stage" "$archive"
     rm -rf "$stage"
     ;;
 esac
@@ -109,6 +122,7 @@ async function createSandbox(tools: { oxide?: boolean; cargo?: boolean } = {}): 
     STUB_SCRATCH: join(dir, "scratch"),
     STUB_VERSION: VERSION,
     STUB_FIXTURE: FIXTURE,
+    STUB_VECTOR: "[]\n",
     TMPDIR: tmp,
     GITHUB_ACTIONS: "",
     EFFIGY_OXIDE_ESCAPE: "",
@@ -289,6 +303,11 @@ async function createProofRoot(sandbox: Sandbox): Promise<string> {
   await writeFile(join(root, "package.json"), `{"version":"${VERSION}"}\n`);
   await writeFile(join(root, "Cargo.toml"), '[workspace]\nmembers = ["rust/nightfire"]\n');
   await writeFile(join(root, "fixtures/wire/v1/nightfire-values.json"), FIXTURE);
+  const vectors = join(root, "rust/nightfire-json/fixtures/vectors");
+  await mkdir(vectors, { recursive: true });
+  for (const rule of ["json-admission", "canonical-digest", "whitespace", "refusal-and-diff"]) {
+    await writeFile(join(vectors, `${rule}.json`), "[]\n");
+  }
   return root;
 }
 
@@ -299,33 +318,29 @@ describe("proof script routing", () => {
       const result = spawn([process.execPath, PACKAGE_PROOF], sandbox.env(), root);
       expect(result.stderr).toBe("");
       expect(result.code).toBe(0);
-      expect(result.stdout).toContain(`Cargo package proof passed: unpacked nightfire ${VERSION}`);
-
       const calls = await sandbox.calls();
       const rootManifest = join(root, "Cargo.toml");
       expect(calls).toContain(
         `oxide exec --manifest-path ${rootManifest} -- cargo metadata --no-deps --format-version 1`
       );
-      expect(calls).toContain(
-        `oxide exec --manifest-path ${rootManifest} -- cargo package -p nightfire --locked`
-      );
-      const unpackedExec = calls.find(
-        (line) => line.startsWith("oxide exec --manifest-path ") && line.includes("/unpacked/")
-      );
-      expect(unpackedExec).toBeDefined();
-      expect(
-        unpackedExec!.startsWith(`oxide exec --manifest-path ${sandbox.tmp}/nightfire-crate-`)
-      ).toBe(true);
-      expect(
-        unpackedExec!.endsWith(`/unpacked/nightfire-${VERSION}/Cargo.toml -- cargo test --locked`)
-      ).toBe(true);
-      const prepared = calls.filter(
-        (line) => line.startsWith("prepared ") && line.includes("/unpacked/")
-      );
-      expect(prepared).toHaveLength(1);
-      expect(prepared[0]!.startsWith("prepared yes ")).toBe(true);
-      expect(prepared[0]!.endsWith(`/unpacked/nightfire-${VERSION}/Cargo.toml`)).toBe(true);
-      expect(calls).toContain("cargo test --locked");
+      for (const name of ["nightfire", "nightfire-json"]) {
+        expect(result.stdout).toContain(`Cargo package proof passed: unpacked ${name} ${VERSION}`);
+        expect(calls).toContain(
+          `oxide exec --manifest-path ${rootManifest} -- cargo package -p ${name} --locked`
+        );
+        const manifestSuffix = `/unpacked/${name}-${VERSION}/Cargo.toml`;
+        expect(
+          calls.some(
+            (line) =>
+              line.startsWith(`oxide exec --manifest-path ${sandbox.tmp}/nightfire-crate-`) &&
+              line.endsWith(`${manifestSuffix} -- cargo test --locked`)
+          )
+        ).toBe(true);
+        expect(
+          calls.some((line) => line.startsWith("prepared yes ") && line.endsWith(manifestSuffix))
+        ).toBe(true);
+      }
+      expect(calls.filter((line) => line === "cargo test --locked")).toHaveLength(2);
       expect(await readdir(sandbox.tmp)).toEqual([]);
     });
   }, 60_000);
@@ -335,12 +350,14 @@ describe("proof script routing", () => {
       const root = await createProofRoot(sandbox);
       const result = spawn(
         [process.execPath, PACKAGE_PROOF],
-        sandbox.env({ STUB_FIXTURE: '{"blocks":[1]}' }),
+        sandbox.env({ STUB_VECTOR: "[]" }),
         root
       );
       expect(result.code).not.toBe(0);
-      expect(result.stderr).toContain("packaged Cargo fixture differs from the root fixture");
-      expect(result.stdout).not.toContain("Cargo package proof passed");
+      expect(result.stderr).toContain(
+        "packaged Cargo fixture differs in nightfire-json: fixtures/vectors/json-admission.json"
+      );
+      expect(result.stdout).not.toContain("Cargo package proof passed: unpacked nightfire-json");
       expect(await readdir(sandbox.tmp)).toEqual([]);
     });
   }, 60_000);
@@ -358,7 +375,8 @@ describe("proof script routing", () => {
       expect(calls.some((line) => line.startsWith("oxide"))).toBe(false);
       expect(calls.some((line) => line.startsWith("prepared"))).toBe(false);
       expect(calls).toContain("cargo package -p nightfire --locked");
-      expect(calls).toContain("cargo test --locked");
+      expect(calls).toContain("cargo package -p nightfire-json --locked");
+      expect(calls.filter((line) => line === "cargo test --locked")).toHaveLength(2);
       expect(await readdir(sandbox.tmp)).toEqual([]);
     });
   }, 60_000);

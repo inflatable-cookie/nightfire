@@ -1,0 +1,1214 @@
+[
+  {
+    "id": "valid-unicode",
+    "op": "parse",
+    "source": "{\"x\":\"\ud83d\ude80\u00c9\u96ea\"}",
+    "expected": {
+      "ok": {
+        "x": "\ud83d\ude80\u00c9\u96ea"
+      }
+    }
+  },
+  {
+    "id": "valid-paired-surrogates",
+    "op": "parse",
+    "source": "\"\\ud83d\\ude80\"",
+    "expected": {
+      "ok": "\ud83d\ude80"
+    }
+  },
+  {
+    "id": "malformed-utf8",
+    "op": "parse",
+    "hex": "22c08022",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.invalid_utf8",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "single-lone-utf8",
+    "op": "parse",
+    "hex": "22eda08022",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.invalid_utf8",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "bom",
+    "op": "parse",
+    "hex": "efbbbf6e756c6c",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.bom_forbidden",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "bom-inside-string",
+    "op": "parse",
+    "source": "\"\ufeff\"",
+    "expected": {
+      "ok": "\ufeff"
+    }
+  },
+  {
+    "id": "bom-after-leading-space",
+    "op": "parse",
+    "source": " \ufeffnull",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "decoded-duplicate",
+    "op": "parse",
+    "source": "{\"a\":1,\"\\u0061\":2}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.duplicate_key",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "nested-escaped-duplicate",
+    "op": "parse",
+    "source": "{\"items\":[{\"~/\":false,\"\\u007e/\":true}]}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.duplicate_key",
+          "pointer": "/items/0/~0~1"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "duplicate-astral",
+    "op": "parse",
+    "source": "{\"\ud83d\ude80\":0,\"\\ud83d\\ude80\":1}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.duplicate_key",
+          "pointer": "/\ud83d\ude80"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "identical-key-in-separate-objects",
+    "op": "parse",
+    "source": "[{\"x\":1},{\"x\":2}]",
+    "expected": {
+      "ok": [
+        {
+          "x": 1
+        },
+        {
+          "x": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "prototype-key-is-data",
+    "op": "parse",
+    "source": "{\"__proto__\":2,\"constructor\":3}",
+    "expected": {
+      "ok": {
+        "__proto__": 2,
+        "constructor": 3
+      }
+    }
+  },
+  {
+    "id": "lone-high-surrogate",
+    "op": "parse",
+    "source": "{\"x\":\"\\ud800\"}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": "/x"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "lone-low-surrogate",
+    "op": "parse",
+    "source": "[\"\\udfff\"]",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": "/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "lone-surrogate-key",
+    "op": "parse",
+    "source": "{\"\\ud800\":1}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "bad-escape",
+    "op": "parse",
+    "source": "{\"x\":\"\\q\"}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": "/x"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "control-in-string",
+    "op": "parse",
+    "source": "\"\t\"",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "non-json-whitespace",
+    "op": "parse",
+    "source": "\u00a0true",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "trailing-json",
+    "op": "parse",
+    "source": "null \r\n{}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.trailing_tokens",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "trailing-garbage",
+    "op": "parse",
+    "source": "[] ? ",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.trailing_tokens",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "only-json-space",
+    "op": "parse",
+    "source": " \t\r\nnull \t\r\n",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "array-trailing-comma",
+    "op": "parse",
+    "source": "{\"a\":[1,]}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "missing-colon",
+    "op": "parse",
+    "source": "{\"x\" 1}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "empty",
+    "op": "parse",
+    "source": "",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "default-depth-64",
+    "op": "parse",
+    "verifyOnly": true,
+    "source": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "default-depth-65",
+    "op": "parse",
+    "source": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.depth_exceeded",
+          "pointer": "/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "custom-depth-128",
+    "op": "parse",
+    "depth": 128,
+    "verifyOnly": true,
+    "source": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "custom-depth-129",
+    "op": "parse",
+    "depth": 128,
+    "source": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.depth_exceeded",
+          "pointer": "/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "zero-depth-primitive",
+    "op": "parse",
+    "depth": 0,
+    "source": "42",
+    "expected": {
+      "ok": 42
+    }
+  },
+  {
+    "id": "zero-depth-container",
+    "op": "parse",
+    "depth": 0,
+    "source": "{}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.depth_exceeded",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "small-byte-limit-exact",
+    "op": "parse",
+    "maxBytes": 5,
+    "source": "\"\u96ea\"",
+    "expected": {
+      "ok": "\u96ea"
+    }
+  },
+  {
+    "id": "small-byte-limit-exceeded",
+    "op": "parse",
+    "maxBytes": 4,
+    "source": "\"\u96ea\"",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.byte_limit_exceeded",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "default-byte-limit-exact",
+    "op": "parse",
+    "leadingSpaces": 8388604,
+    "source": "null",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "default-byte-limit-exceeded",
+    "op": "parse",
+    "leadingSpaces": 8388605,
+    "source": "null",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.byte_limit_exceeded",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "max-safe",
+    "op": "parse",
+    "source": "9007199254740991",
+    "expected": {
+      "ok": 9007199254740991
+    }
+  },
+  {
+    "id": "min-safe",
+    "op": "parse",
+    "source": "-9007199254740991",
+    "expected": {
+      "ok": -9007199254740991
+    }
+  },
+  {
+    "id": "zero",
+    "op": "parse",
+    "source": "0",
+    "expected": {
+      "ok": 0
+    }
+  },
+  {
+    "id": "first-unsafe",
+    "op": "parse",
+    "source": "{\"a\":9007199254740992}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "first-unsafe-negative",
+    "op": "parse",
+    "source": "{\"a\":-9007199254740992}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "decimal-in-int-mode",
+    "op": "parse",
+    "source": "{\"a\":1.0}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "exponent-in-int-mode",
+    "op": "parse",
+    "source": "{\"a\":1e2}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "negative-zero-in-int-mode",
+    "op": "parse",
+    "source": "{\"a\":-0}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "float-overflow-in-int-mode",
+    "op": "parse",
+    "source": "{\"a\":1e400}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "nan",
+    "op": "parse",
+    "source": "NaN",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "infinity",
+    "op": "parse",
+    "source": "Infinity",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "negative-infinity",
+    "op": "parse",
+    "source": "-Infinity",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "unary-plus",
+    "op": "parse",
+    "source": "+1",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "leading-zero",
+    "op": "parse",
+    "source": "01",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "negative-leading-zero",
+    "op": "parse",
+    "source": "-01",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "trailing-point",
+    "op": "parse",
+    "source": "1.",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "incomplete-exponent",
+    "op": "parse",
+    "source": "1E-",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.syntax_invalid",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "finite-oversize-exponent",
+    "op": "parse",
+    "finite": true,
+    "source": "[1e400]",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "finite-decimal",
+    "op": "parse",
+    "finite": true,
+    "source": "1.25",
+    "expected": {
+      "ok": 1.25
+    }
+  },
+  {
+    "id": "finite-max",
+    "op": "parse",
+    "finite": true,
+    "verifyOnly": true,
+    "source": "1.7976931348623157e308",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "finite-smallest-subnormal",
+    "op": "parse",
+    "finite": true,
+    "verifyOnly": true,
+    "source": "5e-324",
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "finite-underflow",
+    "op": "parse",
+    "finite": true,
+    "source": "1e-5000",
+    "expected": {
+      "ok": 0.0
+    }
+  },
+  {
+    "id": "integer-slot-positive",
+    "op": "integer",
+    "source": "{\"n\":1}",
+    "expected": {
+      "ok": [
+        1,
+        1
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-negative",
+    "op": "integer",
+    "source": "{\"n\":-1}",
+    "expected": {
+      "ok": [
+        -1,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-zero",
+    "op": "integer",
+    "source": "{\"n\":0}",
+    "expected": {
+      "ok": [
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-1.0",
+    "op": "integer",
+    "source": "{\"n\":1.0}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-1e2",
+    "op": "integer",
+    "source": "{\"n\":1e2}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-negative-zero",
+    "op": "integer",
+    "source": "{\"n\":-0}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-negative-zero-float",
+    "op": "integer",
+    "source": "{\"n\":-0.0}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-safe-max",
+    "op": "integer",
+    "source": "{\"n\":9007199254740991}",
+    "expected": {
+      "ok": [
+        9007199254740991,
+        9007199254740991
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-outside",
+    "op": "integer",
+    "source": "{\"n\":9007199254740992}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-outside-negative",
+    "op": "integer",
+    "source": "{\"n\":-9007199254740992}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "integer-slot-non-number",
+    "op": "integer",
+    "source": "{\"n\":true}",
+    "expected": {
+      "ok": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "id": "decoded-safe-integer",
+    "op": "check-value",
+    "source": "{\"a\":{\"b\":1}}",
+    "depth": 2,
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "decoded-integral-float",
+    "op": "check-value",
+    "source": "{\"a/b\":{\"~\":1.0}}",
+    "depth": 2,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.number_invalid",
+          "pointer": "/a~1b/~0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "decoded-container-depth",
+    "op": "check-value",
+    "source": "{\"a\":{\"b\":[]}}",
+    "depth": 2,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.depth_exceeded",
+          "pointer": "/a/b"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "counts-at-limit",
+    "op": "parse",
+    "source": "{\"x\":[0,[1,2]]}",
+    "maxAggregateItems": 5,
+    "maxArrayItems": 2,
+    "expected": {
+      "ok": {
+        "x": [
+          0,
+          [
+            1,
+            2
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "id": "aggregate-one-over",
+    "op": "parse",
+    "source": "{\"x\":[0,[1,2]]}",
+    "maxAggregateItems": 4,
+    "maxArrayItems": 2,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.aggregate_limit_exceeded",
+          "pointer": "/x/1"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "inner-array-one-over",
+    "op": "parse",
+    "source": "{\"x\":[[1,2]]}",
+    "maxArrayItems": 1,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.array_limit_exceeded",
+          "pointer": "/x/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "outer-array-one-over",
+    "op": "parse",
+    "source": "[[],[]]",
+    "maxArrayItems": 1,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.array_limit_exceeded",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "aggregate-before-array",
+    "op": "parse",
+    "source": "{\"x\":[0,1,2]}",
+    "maxAggregateItems": 2,
+    "maxArrayItems": 2,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.aggregate_limit_exceeded",
+          "pointer": "/x"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "both-limits-on-same-item",
+    "op": "parse",
+    "source": "{\"~x/y\":[0,1]}",
+    "maxAggregateItems": 2,
+    "maxArrayItems": 1,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.aggregate_limit_exceeded",
+          "pointer": "/~0x~1y"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "zero-count-accepts-empty",
+    "op": "parse",
+    "source": "[]",
+    "maxAggregateItems": 0,
+    "maxArrayItems": 0,
+    "expected": {
+      "ok": []
+    }
+  },
+  {
+    "id": "zero-count-refuses-member",
+    "op": "parse",
+    "source": "{\"a\":0}",
+    "maxAggregateItems": 0,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.aggregate_limit_exceeded",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "array-limit-before-value-admission",
+    "op": "parse",
+    "source": "[0,1.0]",
+    "maxArrayItems": 1,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.array_limit_exceeded",
+          "pointer": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "decoded-nodes-exact",
+    "op": "check-value",
+    "maxNodes": 3,
+    "value": [
+      null,
+      null
+    ],
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "decoded-nodes-wide",
+    "op": "check-value",
+    "maxNodes": 2,
+    "value": [
+      null,
+      null,
+      null
+    ],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.node_limit_exceeded",
+          "pointer": "/1"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "decoded-nodes-deep",
+    "op": "check-value",
+    "maxNodes": 2,
+    "value": [
+      [
+        null
+      ]
+    ],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.node_limit_exceeded",
+          "pointer": "/0/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "decoded-nodes-member-order",
+    "op": "check-value",
+    "maxNodes": 2,
+    "value": {
+      "z": false,
+      "a": true
+    },
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.node_limit_exceeded",
+          "pointer": "/z"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "op": "parse",
+    "ordered": true,
+    "id": "ordered-member-names",
+    "source": "{\"10\":{\"4\":null,\"2\":{},\"a/b~\":true},\"2\":1,\"__proto__\":false,\"a/b~\":[{\"z\":0,\"a\":1}]}",
+    "expected": {
+      "ok": {
+        "value": {
+          "10": {
+            "4": null,
+            "2": {},
+            "a/b~": true
+          },
+          "2": 1,
+          "__proto__": false,
+          "a/b~": [
+            {
+              "z": 0,
+              "a": 1
+            }
+          ]
+        },
+        "memberOrder": {
+          "": [
+            "10",
+            "2",
+            "__proto__",
+            "a/b~"
+          ],
+          "/10": [
+            "4",
+            "2",
+            "a/b~"
+          ],
+          "/10/2": [],
+          "/a~1b~0/0": [
+            "z",
+            "a"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "op": "parse",
+    "ordered": true,
+    "id": "ordered-duplicate-decoded-name",
+    "source": "{\"x\":[{\"10\":0,\"\\u0031\\u0030\":1}]}",
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.duplicate_key",
+          "pointer": "/x/0/10"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "op": "parse",
+    "ordered": true,
+    "id": "ordered-depth-128",
+    "source": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[null]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "depth": 128,
+    "verifyOnly": true,
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "op": "parse",
+    "ordered": true,
+    "id": "ordered-depth-129",
+    "source": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[null]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+    "depth": 128,
+    "verifyOnly": true,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.depth_exceeded",
+          "pointer": "/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "object-members-exactly-at-limit",
+    "op": "parse",
+    "objectMembers": 4096,
+    "maxObjectMembers": 4096,
+    "verifyOnly": true,
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "object-members-over-limit",
+    "op": "parse",
+    "objectMembers": 4097,
+    "maxObjectMembers": 4096,
+    "verifyOnly": true,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.object_limit_exceeded",
+          "pointer": "/payload"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "member-count-aggregate-takes-precedence",
+    "op": "parse",
+    "source": "{\"payload\":{\"a\":0,\"b\":1}}",
+    "maxAggregateItems": 2,
+    "maxObjectMembers": 1,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.aggregate_limit_exceeded",
+          "pointer": "/payload"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "member-count-before-descending",
+    "op": "parse",
+    "source": "{\"payload\":{\"a\":0,\"b\":1.1}}",
+    "maxObjectMembers": 1,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.json.object_limit_exceeded",
+          "pointer": "/payload"
+        }
+      ],
+      "truncated": false
+    }
+  }
+]

@@ -1,0 +1,620 @@
+[
+  {
+    "id": "tilde",
+    "op": "pointer",
+    "value": "~",
+    "expected": {
+      "ok": "/base/~0"
+    }
+  },
+  {
+    "id": "slash",
+    "op": "pointer",
+    "value": "/",
+    "expected": {
+      "ok": "/base/~1"
+    }
+  },
+  {
+    "id": "escaped-key-literal",
+    "op": "pointer",
+    "value": "~1",
+    "expected": {
+      "ok": "/base/~01"
+    }
+  },
+  {
+    "id": "empty",
+    "op": "pointer",
+    "value": "",
+    "expected": {
+      "ok": "/base/"
+    }
+  },
+  {
+    "id": "both",
+    "op": "pointer",
+    "value": "~//",
+    "expected": {
+      "ok": "/base/~0~1~1"
+    }
+  },
+  {
+    "id": "same-order-independent",
+    "op": "difference",
+    "left": {
+      "a": 1,
+      "b": 2
+    },
+    "right": {
+      "b": 2,
+      "a": 1
+    },
+    "expected": {
+      "ok": [
+        true,
+        null
+      ]
+    }
+  },
+  {
+    "id": "first-ordered",
+    "op": "difference",
+    "left": {
+      "z": 1,
+      "a": 2
+    },
+    "right": {
+      "z": 3,
+      "a": 4
+    },
+    "expected": {
+      "ok": [
+        false,
+        "/a"
+      ]
+    }
+  },
+  {
+    "id": "astral-order",
+    "op": "difference",
+    "left": {
+      "𐀀": 1,
+      "": 1
+    },
+    "right": {
+      "": 2,
+      "𐀀": 2
+    },
+    "expected": {
+      "ok": [
+        false,
+        "/𐀀"
+      ]
+    }
+  },
+  {
+    "id": "nested-diff",
+    "op": "difference",
+    "left": {
+      "a~b": [
+        {
+          "/": 1
+        }
+      ]
+    },
+    "right": {
+      "a~b": [
+        {
+          "/": 2
+        }
+      ]
+    },
+    "expected": {
+      "ok": [
+        false,
+        "/a~0b/0/~1"
+      ]
+    }
+  },
+  {
+    "id": "array-length",
+    "op": "difference",
+    "left": [
+      1
+    ],
+    "right": [
+      1,
+      2
+    ],
+    "expected": {
+      "ok": [
+        false,
+        "/1"
+      ]
+    }
+  },
+  {
+    "id": "array-content-before-length",
+    "op": "difference",
+    "left": [
+      1
+    ],
+    "right": [
+      2,
+      3
+    ],
+    "expected": {
+      "ok": [
+        false,
+        "/0"
+      ]
+    }
+  },
+  {
+    "id": "missing-key",
+    "op": "difference",
+    "left": {
+      "x": null
+    },
+    "right": {},
+    "expected": {
+      "ok": [
+        false,
+        "/x"
+      ]
+    }
+  },
+  {
+    "id": "different-type",
+    "op": "difference",
+    "left": 1,
+    "right": true,
+    "expected": {
+      "ok": [
+        false,
+        ""
+      ]
+    }
+  },
+  {
+    "id": "null-is-not-object",
+    "op": "difference",
+    "left": null,
+    "right": {},
+    "expected": {
+      "ok": [
+        false,
+        ""
+      ]
+    }
+  },
+  {
+    "id": "empty-key",
+    "op": "difference",
+    "left": {
+      "": false
+    },
+    "right": {
+      "": true
+    },
+    "expected": {
+      "ok": [
+        false,
+        "/"
+      ]
+    }
+  },
+  {
+    "id": "equivalent-float-value",
+    "op": "difference-source",
+    "left": "[1.0,-0]",
+    "right": "[1,0]",
+    "expected": {
+      "ok": [
+        true,
+        null
+      ]
+    }
+  },
+  {
+    "id": "sorted-deduplicated",
+    "op": "causes",
+    "entries": [
+      {
+        "code": "core.schema.type_mismatch",
+        "pointer": "/b"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/a",
+        "detail": "z"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/a",
+        "detail": "a"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/a",
+        "detail": "z"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/a"
+      },
+      {
+        "code": "core.schema.required_missing",
+        "pointer": "/a"
+      }
+    ],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.required_missing",
+          "pointer": "/a"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/a"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/a",
+          "detail": "a"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/a",
+          "detail": "z"
+        },
+        {
+          "code": "core.schema.type_mismatch",
+          "pointer": "/b"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "empty-causes",
+    "op": "causes",
+    "entries": [],
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "exact-64-causes",
+    "op": "causes",
+    "entries": [
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/0"
+      }
+    ],
+    "repeat": 64,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/0"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "truncation-counts-before-dedup",
+    "op": "causes",
+    "entries": [
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/0"
+      }
+    ],
+    "repeat": 65,
+    "expected": {
+      "causes": [
+        {
+          "code": "core.refusal.overflow",
+          "pointer": ""
+        }
+      ],
+      "truncated": true
+    }
+  },
+  {
+    "id": "closed-reader-path",
+    "op": "reader",
+    "value": {
+      "x/y": 0
+    },
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.required_missing",
+          "pointer": "/object/name"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/object/x~1y"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "closed-reader-null-present",
+    "op": "reader",
+    "value": {
+      "name": null
+    },
+    "expected": {
+      "ok": null
+    }
+  },
+  {
+    "id": "closed-reader-not-an-object",
+    "op": "reader",
+    "value": [],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.type_mismatch",
+          "pointer": "/object"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "closed-reader-escaped-members-in-utf16-order",
+    "op": "reader",
+    "value": {
+      "name": "known",
+      "": 0,
+      "𐀀": true,
+      "~name/": null
+    },
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/object/~0name~1"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/object/𐀀"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/object/"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "closed-reader-classifies-decoded-unknown-key",
+    "op": "reader-mapped",
+    "value": {
+      "old/name": true,
+      "constructor": false,
+      "name": null
+    },
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/object/constructor"
+        },
+        {
+          "code": "core.schema.const_mismatch",
+          "pointer": "/object/old~1name"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "rebased-overflow-is-explicit",
+    "op": "causes",
+    "prefix": "/quiz_selection",
+    "repeat": 65,
+    "entries": [
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/a~1b",
+        "detail": "closed member set"
+      }
+    ],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.refusal.overflow",
+          "pointer": ""
+        }
+      ],
+      "truncated": true
+    }
+  },
+  {
+    "id": "record-reader-scalar-bound-and-null-note",
+    "op": "record-reader",
+    "value": {
+      "schema": "fixture.record@1",
+      "count": 10,
+      "label": "𐀀",
+      "locked": true,
+      "note": null
+    },
+    "expected": {
+      "ok": {
+        "count": 10,
+        "label": "𐀀",
+        "note": null,
+        "flag": null
+      }
+    }
+  },
+  {
+    "id": "record-reader-dispatch-precedes-closed-shape",
+    "op": "record-reader",
+    "value": {
+      "schema": "unknown",
+      "old/name": false
+    },
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.type_mismatch",
+          "pointer": "/schema"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "record-reader-typed-and-named-causes",
+    "op": "record-reader",
+    "value": {
+      "schema": "fixture.record@1",
+      "count": 11,
+      "locked": false,
+      "flag": null,
+      "old/name": true,
+      "~extra": null
+    },
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.type_mismatch",
+          "pointer": "/count"
+        },
+        {
+          "code": "core.schema.type_mismatch",
+          "pointer": "/flag"
+        },
+        {
+          "code": "core.schema.required_missing",
+          "pointer": "/label"
+        },
+        {
+          "code": "core.schema.const_mismatch",
+          "pointer": "/locked"
+        },
+        {
+          "code": "core.schema.const_mismatch",
+          "pointer": "/old~1name"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/~0extra"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "evidence-uses-declared-order-before-detail",
+    "op": "causes",
+    "prefix": "/e~0vidence",
+    "entries": [
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/x",
+        "evidence": "",
+        "detail": "a"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/x",
+        "evidence": "𐀀",
+        "detail": "z"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/x"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/x",
+        "evidence": "𐀀",
+        "detail": "z"
+      },
+      {
+        "code": "core.schema.unknown_field",
+        "pointer": "/x",
+        "evidence": "𐀀",
+        "detail": "a"
+      }
+    ],
+    "expected": {
+      "causes": [
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/e~0vidence/x"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/e~0vidence/x",
+          "detail": "a",
+          "evidence": "𐀀"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/e~0vidence/x",
+          "detail": "z",
+          "evidence": "𐀀"
+        },
+        {
+          "code": "core.schema.unknown_field",
+          "pointer": "/e~0vidence/x",
+          "detail": "a",
+          "evidence": ""
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "nested-evidence-64-causes",
+    "op": "nested-evidence",
+    "nestedCount": 64,
+    "expected": {
+      "ok": {
+        "count": 64,
+        "first": {
+          "code": "missing",
+          "pointer": "/00"
+        },
+        "last": {
+          "code": "missing",
+          "pointer": "/63"
+        },
+        "truncated": false
+      }
+    }
+  },
+  {
+    "id": "nested-evidence-65-causes",
+    "op": "nested-evidence",
+    "nestedCount": 65,
+    "expected": {
+      "ok": {
+        "count": 1,
+        "first": {
+          "code": "limit-exceeded",
+          "pointer": ""
+        },
+        "last": {
+          "code": "limit-exceeded",
+          "pointer": ""
+        },
+        "truncated": true
+      }
+    }
+  }
+]

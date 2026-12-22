@@ -2,12 +2,13 @@
 
 Nightfire is the standalone generic block-content system for Rust and
 TypeScript/Svelte. It owns the durable value envelope, blocks, strategies,
-registries, normalization, validation, hashing, block IDs, media locators,
+registries, normalization, validation, block IDs, media locators,
 markdown rendering, and generic editors. Product schemas, product blocks, and
 application integrations stay in consumers.
 
 The repository keeps the TypeScript/Svelte implementation under `ts/`, the
-Rust crate `nightfire` under `rust/`, and shared wire fixtures at the root.
+Rust crates `nightfire` and `nightfire-json` under `rust/`, and shared wire
+fixtures at the root.
 `0.1.0` is published on npm and tagged `v0.1.0`.
 
 ## Install
@@ -106,7 +107,7 @@ effects, or Poodle. Editor and renderer registration modules remain explicit
 opt-ins. Editors need Poodle installed; renderers do not.
 
 The Rust crate exposes the matching value, block, strategy, registry,
-validation, hashing, block-ID, and media-locator contracts. Both languages use
+validation, block-ID, and media-locator contracts. Both languages use
 the shared versioned fixtures under `fixtures/wire/`.
 
 JSON Schema 2020-12 documents for the generic wire mechanics and every declared
@@ -214,7 +215,8 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
 - `marked`: retained markdown parsing behavior.
 - `isomorphic-dompurify`: one sanitizer contract across DOM and SSR runtimes.
 - `serde` and `serde_json`: retained Rust wire serialization and JSON payloads.
-- `blake3`: retained deterministic block-data hashing.
+- `serde_jcs`, `sha2`, `hex`, and `serde_stacker`: canonical JSON, digest
+  bytes, and stack growth during admission in [nightfire-json](rust/nightfire-json/README.md).
 - `uuid`: retained UUIDv7 block ID generation and serialization.
 - `thiserror`: retained typed media-locator and validation errors.
 

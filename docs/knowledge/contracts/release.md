@@ -93,7 +93,7 @@ and never rebuilds on publish.
 - **Verify by consuming.** Install the published version and read the artifact.
   "On `main`" and "published" are different claims: consumers repin from
   tags, so nothing on `main` reaches them until a release.
-- The Rust crate is tag-only. There is no crate-registry publication.
+- The Rust crates are tag-only.
 - npm provenance needs `package.json` `repository`; without it the publish fails
   with `E422`.
 - The npm trusted publisher names `.github/workflows/release.yml`. That is

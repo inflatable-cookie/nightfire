@@ -11,7 +11,6 @@ repository = "https://github.com/inflatable-cookie/nightfire"
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
-blake3 = "1"
 uuid = { workspace = true }
 thiserror = { workspace = true }
 
