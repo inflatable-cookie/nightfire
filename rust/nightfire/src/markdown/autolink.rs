@@ -22,19 +22,21 @@ fn url_end(url: &str) -> usize {
         .filter(|_| end != 0)
     {
         match last {
-            b'?' | b'!' | b'.' | b',' | b':' | b'*' | b'_' | b'~' => end -= 1,
+            b'?' | b'!' | b'.' | b',' | b':' | b'*' | b'_' | b'~' | b'\'' | b'"' => end -= 1,
             b')' if extra != 0 => {
                 extra -= 1;
                 end -= 1;
             }
             b';' => {
-                if let Some((before, entity)) = url[..end - 1].rsplit_once('&') {
-                    if !entity.is_empty() && entity.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                end = match url[..end - 1].rsplit_once('&') {
+                    Some((before, entity))
+                        if !entity.is_empty()
+                            && entity.bytes().all(|byte| byte.is_ascii_alphanumeric()) =>
                     {
-                        return before.len();
+                        before.len()
                     }
-                }
-                break;
+                    _ => end - 1,
+                };
             }
             _ => break,
         }

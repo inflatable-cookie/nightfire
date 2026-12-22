@@ -5,9 +5,7 @@ mod source;
 
 use std::{collections::BTreeMap, iter::Peekable, ops::Range};
 
-use pulldown_cmark::{
-    Alignment, BrokenLink, CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd,
-};
+use pulldown_cmark::{Alignment, CodeBlockKind, Event, LinkType, Options, Parser, Tag, TagEnd};
 use serde_json::{json, Value};
 
 use crate::{limits, shape, syntax, tidy, Catalogue, Code};
@@ -55,17 +53,15 @@ pub(crate) struct Parsed {
     pub(crate) dollars: Option<Position>,
 }
 
+/// GitHub's footnotes leave a marker nothing defines as text. The older form
+/// would report it as a footnote.
 fn options() -> Options {
-    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_OLD_FOOTNOTES
+    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_FOOTNOTES
 }
 
 pub(crate) fn parse(catalogue: &Catalogue, text: &str) -> Result<Parsed, Issue> {
     let source = Source::new(text)?;
-    let parser = Parser::new_with_broken_link_callback(
-        &source.masked,
-        options(),
-        Some(explicit_reference as ReferenceCallback),
-    );
+    let parser = Parser::new_ext(&source.masked, options());
     if let Some((_, first)) = parser
         .reference_definitions()
         .iter()
@@ -110,15 +106,10 @@ pub(crate) fn parse(catalogue: &Catalogue, text: &str) -> Result<Parsed, Issue> 
     })
 }
 
-type ReferenceCallback = for<'a> fn(BrokenLink<'a>) -> Option<(CowStr<'a>, CowStr<'a>)>;
-type Events<'a> = Peekable<pulldown_cmark::OffsetIter<'a, ReferenceCallback>>;
+type Events<'a> = Peekable<pulldown_cmark::OffsetIter<'a>>;
 
-/// Resolve visibly written reference syntax to an event we can refuse. A
-/// lone [label] without a definition is ordinary text.
-fn explicit_reference(link: BrokenLink<'_>) -> Option<(CowStr<'_>, CowStr<'_>)> {
-    matches!(link.link_type, LinkType::Reference | LinkType::Collapsed)
-        .then_some(("".into(), "".into()))
-}
+/// How many open spans give each of [`STYLES`].
+type Styles = [usize; 4];
 
 struct Reader<'a> {
     source: &'a Source<'a>,
@@ -133,7 +124,8 @@ struct Reader<'a> {
 /// Inline content before it is placed into a paragraph, heading, cell or link.
 enum Piece {
     Inline(Value),
-    SoftBreak,
+    /// A line break in the source: a space in the styles open around it.
+    SoftBreak(Styles),
     Block(Value, usize),
 }
 
@@ -154,11 +146,11 @@ impl Reader<'_> {
         )
     }
 
-    fn reference(&self, start: usize) -> Issue {
+    fn footnote(&self, start: usize) -> Issue {
         self.issue(
             start,
             Code::MarkdownReference,
-            "Write a link as [text](https://example.com), or put the footnote's words in the text.",
+            "Put the footnote's words in the text, and remove its marker and definition.",
         )
     }
 
@@ -242,7 +234,7 @@ impl Reader<'_> {
                 return Err(self.html(start))
             }
             Event::Start(Tag::FootnoteDefinition(_)) | Event::FootnoteReference(_) => {
-                return Err(self.reference(start))
+                return Err(self.footnote(start))
             }
             Event::End(_) => return Err(self.unsupported(start)),
             _ if inline_event(&event) => return self.paragraph(None),
@@ -387,13 +379,13 @@ impl Reader<'_> {
         for piece in pieces {
             match piece {
                 Piece::Block(block, _) if block["type"] == "math@1" => {
-                    if matches!(words.last(), Some(Piece::SoftBreak)) {
+                    if matches!(words.last(), Some(Piece::SoftBreak(_))) {
                         words.pop();
                     }
                     self.flush_paragraph(&mut blocks, std::mem::take(&mut words))?;
                     blocks.push(block);
                 }
-                Piece::SoftBreak if words.is_empty() => {}
+                Piece::SoftBreak(_) if words.is_empty() => {}
                 piece => words.push(piece),
             }
         }
@@ -413,7 +405,7 @@ impl Reader<'_> {
         for piece in pieces {
             match piece {
                 Piece::Inline(value) => words.push(value),
-                Piece::SoftBreak => words.push(" ".into()),
+                Piece::SoftBreak(styles) => words.push(styled(" ", &styles)),
                 Piece::Block(block, start) => {
                     return Err(if block["type"] == "math@1" {
                         self.issue(
@@ -450,7 +442,7 @@ impl Reader<'_> {
 
     fn inlines(&mut self, end: Option<TagEnd>, label: bool) -> Result<Vec<Piece>, Issue> {
         let mut pieces = Vec::new();
-        let mut styles = [0_usize; 4];
+        let mut styles = Styles::default();
         while let Some((event, _)) = self.events.peek() {
             if matches!(event, Event::End(tag) if Some(*tag) == end) {
                 self.events.next();
@@ -464,7 +456,7 @@ impl Reader<'_> {
             };
             match event {
                 Event::Text(words) => self.words(&mut pieces, &words, span, &styles, label)?,
-                Event::SoftBreak => pieces.push(Piece::SoftBreak),
+                Event::SoftBreak => pieces.push(Piece::SoftBreak(styles)),
                 Event::HardBreak => pieces.push(Piece::Inline(json!({"break":true}))),
                 Event::Code(words) => {
                     let mut code = styles;
@@ -489,7 +481,7 @@ impl Reader<'_> {
                     } else {
                         dest_url.into_string()
                     };
-                    self.address(link_type, &address, &title, span, false)?;
+                    self.address(&address, &title, span, false)?;
                     let mut content = self.label(TagEnd::Link, start)?;
                     for piece in &mut content {
                         inherit_styles(piece, &styles);
@@ -499,13 +491,10 @@ impl Reader<'_> {
                     ));
                 }
                 Event::Start(Tag::Image {
-                    link_type,
-                    dest_url,
-                    title,
-                    ..
+                    dest_url, title, ..
                 }) => {
                     let start = span.start;
-                    let media = self.address(link_type, &dest_url, &title, span, true)?;
+                    let media = self.address(&dest_url, &title, span, true)?;
                     let content = self.label(TagEnd::Image, start)?;
                     let alt = self.alt(content, start)?;
                     let mut image = json!({"type":"image@1","media":media});
@@ -518,7 +507,7 @@ impl Reader<'_> {
                     pieces.push(Piece::Block(image, start));
                 }
                 Event::Html(_) | Event::InlineHtml(_) => return Err(self.html(span.start)),
-                Event::FootnoteReference(_) => return Err(self.reference(span.start)),
+                Event::FootnoteReference(_) => return Err(self.footnote(span.start)),
                 _ => return Err(self.unsupported(span.start)),
             }
         }
@@ -530,7 +519,7 @@ impl Reader<'_> {
         pieces: &mut Vec<Piece>,
         words: &str,
         span: Range<usize>,
-        styles: &[usize; 4],
+        styles: &Styles,
         label: bool,
     ) -> Result<(), Issue> {
         let first = self
@@ -574,19 +563,12 @@ impl Reader<'_> {
 
     fn address<'a>(
         &self,
-        kind: LinkType,
         address: &'a str,
         title: &str,
         span: Range<usize>,
         image: bool,
     ) -> Result<&'a str, Issue> {
         let start = span.start;
-        if !matches!(
-            kind,
-            LinkType::Inline | LinkType::Autolink | LinkType::Email
-        ) {
-            return Err(self.reference(start));
-        }
         if let Some(id) = address.strip_prefix("media://") {
             let fix = if syntax::is_media_id(id) {
                 format!("Write media:{id} here.")
@@ -632,7 +614,7 @@ impl Reader<'_> {
         let mut alt = String::new();
         for piece in pieces {
             match piece {
-                Piece::SoftBreak => alt.push(' '),
+                Piece::SoftBreak(_) => alt.push(' '),
                 Piece::Inline(ref words) if words["break"] == true => alt.push(' '),
                 Piece::Inline(words) => {
                     let text = words.as_str().or_else(|| words["text"].as_str());
@@ -680,7 +662,7 @@ fn inline_event(event: &Event<'_>) -> bool {
 
 const STYLES: [&str; 4] = ["strong", "emphasis", "strike", "code"];
 
-fn styled(words: &str, styles: &[usize; 4]) -> Value {
+fn styled(words: &str, styles: &Styles) -> Value {
     let styles: Vec<_> = STYLES
         .into_iter()
         .zip(styles)
@@ -693,21 +675,29 @@ fn styled(words: &str, styles: &[usize; 4]) -> Value {
     }
 }
 
-fn inherit_styles(piece: &mut Piece, enclosing: &[usize; 4]) {
-    if let Piece::Inline(words) = piece {
-        let mut styles = *enclosing;
-        if let Some(current) = words["styles"].as_array() {
-            for (index, style) in STYLES.iter().enumerate() {
-                styles[index] += usize::from(current.iter().any(|value| value == *style));
+fn inherit_styles(piece: &mut Piece, enclosing: &Styles) {
+    match piece {
+        Piece::SoftBreak(styles) => {
+            for (count, outer) in styles.iter_mut().zip(enclosing) {
+                *count += outer;
             }
         }
-        if let Some(text) = words.as_str().or_else(|| words["text"].as_str()) {
-            *words = styled(text, &styles);
+        Piece::Inline(words) => {
+            let mut styles = *enclosing;
+            if let Some(current) = words["styles"].as_array() {
+                for (index, style) in STYLES.iter().enumerate() {
+                    styles[index] += usize::from(current.iter().any(|value| value == *style));
+                }
+            }
+            if let Some(text) = words.as_str().or_else(|| words["text"].as_str()) {
+                *words = styled(text, &styles);
+            }
         }
+        Piece::Block(..) => {}
     }
 }
 
-fn plain(pieces: &mut Vec<Piece>, words: &str, styles: &[usize; 4], label: bool) {
+fn plain(pieces: &mut Vec<Piece>, words: &str, styles: &Styles, label: bool) {
     if words.is_empty() {
         return;
     }

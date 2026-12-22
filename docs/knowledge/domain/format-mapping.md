@@ -67,7 +67,7 @@ converter when `1.0.0` ships.
 | `download_card.files[].media_id` | `media`. `title` and `description` stay |
 
 Markdown is checked against the new dialect, after the [maths rules](#maths-in-markdown).
-Raw HTML, indented code, tables without a heading row, reference links and link
+Raw HTML, indented code, tables without a heading row, link and footnote definitions, and link
 titles go to a person. A markdown image needs its media ID from the host. The host rewrites image and file
 addresses from `media://ID` to `media:ID` before checking.
 
