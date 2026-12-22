@@ -8,7 +8,7 @@ use crate::{
     build::describe,
     catalogue::Reach,
     code::Code,
-    declare::{Children, Field, Inline, Integer, Kind, Parts, Set, Text, TextStyle},
+    declare::{Children, Decl, Field, Inline, Integer, Kind, Parts, Set, Text, TextStyle},
     limits,
     syntax::{self, STYLES},
 };
@@ -289,6 +289,14 @@ pub(crate) fn expected(reach: Reach<'_>, kind: &Kind) -> String {
             TextStyle::Code => "a string of code".to_owned(),
             TextStyle::Tex => "a string of TeX, without $ or \\( around it".to_owned(),
         },
+        Kind::Inline(rule) if !(rule.min..=rule.max).contains(&3) => {
+            let string = if rule.min > 1 { "" } else { "a string, or " };
+            format!("{string}an array of pieces")
+        }
+        Kind::Inline(rule) if rule.min > 1 => {
+            r#"an array of pieces such as ["Do ", { "text": "not", "styles": ["strong"] }, " enter"]"#
+                .to_owned()
+        }
         Kind::Inline(_) => {
             r#"a string, or an array of pieces such as ["Do ", { "text": "not", "styles": ["strong"] }, " enter"]"#
                 .to_owned()
@@ -304,11 +312,14 @@ pub(crate) fn expected(reach: Reach<'_>, kind: &Kind) -> String {
         }
         Kind::Link => "an address, as a string".to_owned(),
         Kind::Reference(target) => format!("the ID of a {}", describe(target)),
-        Kind::Children(rule) => blocks(reach, rule).map_or_else(
-            || "an array of blocks".to_owned(),
-            |example| format!("an array of blocks, such as {example}"),
-        ),
-        Kind::Parts(rule) => format!("an array of parts, such as [{}]", part(reach, rule)),
+        Kind::Children(_) | Kind::Parts(_) => {
+            let blocks = matches!(kind, Kind::Children(_));
+            let array = if blocks { "an array of blocks" } else { "an array of parts" };
+            example(reach, kind).map_or_else(
+                || array.to_owned(),
+                |example| format!("{array}, such as {example}"),
+            )
+        }
         Kind::Variants(variants) => {
             let kinds: Vec<_> = variants.iter().map(|(kind, _)| kind).collect();
             format!("an object whose \"kind\" is one of {}", list(&kinds))
@@ -317,14 +328,44 @@ pub(crate) fn expected(reach: Reach<'_>, kind: &Kind) -> String {
     }
 }
 
-/// An example of blocks that can go here, if any can.
-fn blocks(reach: Reach<'_>, rule: &Children) -> Option<String> {
-    if reach.takes(&rule.accepts, "paragraph") {
-        return Some("[\"Plain text\"]".to_owned());
+/// An example of a kind that can be written here, if it can hold anything. An
+/// example without "…" passes as it is.
+fn example(reach: Reach<'_>, kind: &Kind) -> Option<String> {
+    const WORDS: &str = "Plain text";
+    let words = || format!("\"{WORDS}\"");
+    let unsaid = || "…".to_owned();
+    match kind {
+        Kind::Text(rule) if (rule.min..=rule.max).contains(&WORDS.len()) => Some(words()),
+        Kind::Inline(rule) if rule.min <= 1 => Some(words()),
+        Kind::Children(rule) if reach.fits_paragraph(&rule.accepts) => {
+            array(rule.min, Some(words()))
+        }
+        Kind::Children(rule) => array(rule.min, reach.fitting(&rule.accepts).map(block)),
+        Kind::Parts(rule) => array(rule.min, part(reach, rule)),
+        Kind::Variants(variants) => {
+            let mut variants = variants.iter();
+            variants.any(|(_, fields)| reach.fits(fields)).then(unsaid)
+        }
+        _ => Some(unsaid()),
     }
-    let decl = reach.first_accepted(&rule.accepts)?;
-    let (name, version) = (&decl.name, decl.current());
-    Some(format!("[{{ \"type\": \"{name}@{version}\", … }}]"))
+}
+
+fn array(min: usize, item: Option<String>) -> Option<String> {
+    match item {
+        Some(item) if min > 1 => Some(format!("[{item}, …]")),
+        Some(item) => Some(format!("[{item}]")),
+        None => (min == 0).then(|| "[]".to_owned()),
+    }
+}
+
+fn block(decl: &Decl) -> String {
+    let (name, number) = (&decl.name, decl.current());
+    let more = decl.ids.required
+        || decl.version(number).is_some_and(|version| {
+            !version.rules.is_empty() || version.fields.iter().any(|field| field.required)
+        });
+    let more = if more { ", …" } else { "" };
+    format!("{{ \"type\": \"{name}@{number}\"{more} }}")
 }
 
 /// Whether a part can be written as a string here. The string is a paragraph.
@@ -332,43 +373,65 @@ pub(crate) fn takes_string(reach: Reach<'_>, rule: &Parts) -> bool {
     let mut fields = rule.fields.iter();
     fields.any(|field| {
         rule.short.as_ref() == Some(&field.name)
-            && matches!(&field.kind, Kind::Children(child) if reach.takes(&child.accepts, "paragraph"))
+            && matches!(&field.kind, Kind::Children(child) if reach.fits_paragraph(&child.accepts))
     })
 }
 
-/// An example part: the short form, or its required fields.
-fn part(reach: Reach<'_>, rule: &Parts) -> String {
+/// An example part, if one can be written here: the short form, or its required
+/// fields.
+fn part(reach: Reach<'_>, rule: &Parts) -> Option<String> {
     if takes_string(reach, rule) {
-        return "\"Plain text\"".to_owned();
+        return Some("\"Plain text\"".to_owned());
     }
-    let id = rule.ids.required.then(|| "\"id\": \"…\"".to_owned());
-    // Where a string can't go, show the field it would have stood for.
-    let shown = |field: &&Field| field.required || rule.short.as_ref() == Some(&field.name);
-    let fields = rule.fields.iter().filter(shown).map(|field| {
-        let value = match &field.kind {
-            Kind::Children(child) => blocks(reach, child),
-            Kind::Text(_) | Kind::Inline(_) => Some("\"Plain text\"".to_owned()),
-            _ => None,
+    let mut members = Vec::new();
+    if rule.ids.required {
+        members.push("\"id\": \"…\"".to_owned());
+    }
+    let mut others = false;
+    for field in &rule.fields {
+        let Some(value) = example(reach, &field.kind) else {
+            if field.required {
+                return None;
+            }
+            continue;
         };
-        let value = value.unwrap_or_else(|| "…".to_owned());
-        format!("\"{}\": {value}", field.name)
-    });
-    let members: Vec<_> = id.into_iter().chain(fields).collect();
-    if members.is_empty() {
-        "{ … }".to_owned()
-    } else {
-        format!("{{ {} }}", members.join(", "))
+        // Where a string can't go, show the field it would have stood for.
+        if field.required || rule.short.as_ref() == Some(&field.name) {
+            members.push(format!("\"{}\": {value}", field.name));
+        } else {
+            others = true;
+        }
+    }
+    Some(match (members.is_empty(), others) {
+        (true, true) => "{ … }".to_owned(),
+        (true, false) => "{}".to_owned(),
+        (false, _) => format!("{{ {} }}", members.join(", ")),
+    })
+}
+
+/// Whether a field passes with these words as all it holds.
+fn takes_words(reach: Reach<'_>, kind: &Kind, words: &str) -> bool {
+    match kind {
+        Kind::Children(rule) => {
+            rule.min <= 1
+                && reach.fits_paragraph(&rule.accepts)
+                && text(&Text::new(TextStyle::Plain), words).is_ok()
+        }
+        Kind::Text(rule) => text(rule, words).is_ok(),
+        // An optional field is never written empty.
+        Kind::Inline(_) => !words.is_empty() && self::kind(reach, "", kind, &words.into()).is_ok(),
+        _ => false,
     }
 }
 
 /// The exact replacement, where the value makes the intent plain.
 fn fix(reach: Reach<'_>, kind: &Kind, value: &Value) -> Option<String> {
     match (kind, value) {
-        (Kind::Children(rule), Value::String(words)) => reach
-            .takes(&rule.accepts, "paragraph")
+        (Kind::Children(_), Value::String(words)) => takes_words(reach, kind, words)
             .then(|| replace(words, |string| format!("Write [{string}]"))),
         (Kind::Children(_) | Kind::Parts(_) | Kind::Inline(_), Value::Object(_)) => {
-            Some("Put this object in an array: [{ … }].".to_owned())
+            let fits = example(reach, kind).is_some_and(|example| example != "[]");
+            fits.then(|| "Put this object in an array: [{ … }].".to_owned())
         }
         (Kind::Integer(integer), Value::String(words)) => {
             let number = words.parse::<i64>().ok()?;
@@ -378,13 +441,14 @@ fn fix(reach: Reach<'_>, kind: &Kind, value: &Value) -> Option<String> {
         (Kind::Flag, Value::String(words)) if words == "true" => {
             Some("Write true, without quotes.".to_owned())
         }
-        (Kind::Text(_), Value::Number(number)) => Some(format!("Write \"{number}\", in quotes.")),
+        (Kind::Text(rule), Value::Number(number)) => text(rule, &number.to_string())
+            .is_ok()
+            .then(|| format!("Write \"{number}\", in quotes.")),
         (Kind::Text(_), Value::Array(_)) => {
             Some("It can't hold styles, links or blocks.".to_owned())
         }
-        (Kind::Set(_), Value::String(word)) => {
-            Some(replace(word, |string| format!("Write [{string}]")))
-        }
+        (Kind::Set(rule), Value::String(word)) => (rule.min <= 1 && rule.words.contains(word))
+            .then(|| replace(word, |string| format!("Write [{string}]"))),
         (Kind::Media(_), Value::String(id)) if id.starts_with("media:") => {
             Some("Write only the ID, without \"media:\".".to_owned())
         }
@@ -394,21 +458,24 @@ fn fix(reach: Reach<'_>, kind: &Kind, value: &Value) -> Option<String> {
 
 /// The object a part written as a string stands for, when it has no short form.
 pub(crate) fn long_part(reach: Reach<'_>, rule: &Parts, words: &str) -> String {
-    let takes_text = |field: &&Field| match &field.kind {
-        Kind::Children(child) => reach.takes(&child.accepts, "paragraph"),
-        Kind::Text(_) | Kind::Inline(_) => true,
-        _ => false,
+    let takes = |field: &&Field| takes_words(reach, &field.kind, words);
+    let mut fields = rule.fields.iter().filter(takes);
+    let alone = |field: &Field| {
+        let mut others = rule.fields.iter().filter(|other| other.name != field.name);
+        !rule.ids.required && others.all(|other| !other.required)
     };
-    let mut fields = rule.fields.iter().filter(takes_text);
     match (fields.next(), fields.next()) {
-        (Some(field), None) if !rule.ids.required => replace(words, |string| {
+        (Some(field), None) if alone(field) => replace(words, |string| {
             let value = match field.kind {
                 Kind::Children(_) => format!("[{string}]"),
                 _ => string.to_owned(),
             };
             format!("Write this as the object {{ \"{}\": {value} }}", field.name)
         }),
-        _ => format!("Write this as an object, such as {}.", part(reach, rule)),
+        _ => part(reach, rule).map_or_else(
+            || "Write this as an object.".to_owned(),
+            |example| format!("Write this as an object, such as {example}."),
+        ),
     }
 }
 

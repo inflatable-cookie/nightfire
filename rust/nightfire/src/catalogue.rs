@@ -13,7 +13,7 @@ use crate::{
     build::{self, Author, CatalogueError},
     check::{self, Checker},
     code::{Cause, Refusal},
-    declare::{BlockType, Decl, Document, HostField, Kind, Narrow},
+    declare::{BlockType, Decl, Document, Field, HostField, Kind, Narrow},
     starter, syntax, tidy, upgrade,
     walk::{self, Visit},
 };
@@ -34,6 +34,7 @@ pub struct Catalogue {
     pub(crate) blocks: BTreeMap<String, BlockDecl>,
     pub(crate) documents: BTreeMap<String, DocumentDecl>,
     pub(crate) members: Members,
+    pub(crate) shallowest: Shallowest,
 }
 
 impl fmt::Debug for Catalogue {
@@ -222,6 +223,11 @@ impl Catalogue {
 /// or a group.
 pub(crate) type Members = BTreeMap<String, BTreeSet<String>>;
 
+/// For each name an accept list may use, the fewest levels of blocks a block
+/// from it needs, counting itself, and the type that needs them. A name with no
+/// type that can be written is left out.
+pub(crate) type Shallowest = BTreeMap<String, (usize, String)>;
+
 /// The block types an accept list takes, by name.
 pub(crate) fn accepted<'m>(members: &'m Members, accepts: &BTreeSet<String>) -> BTreeSet<&'m str> {
     let lists = accepts.iter().filter_map(|name| members.get(name));
@@ -235,6 +241,8 @@ pub(crate) fn accepted<'m>(members: &'m Members, accepts: &BTreeSet<String>) -> 
 pub(crate) struct Reach<'a> {
     pub(crate) catalogue: &'a Catalogue,
     pub(crate) narrow: Option<&'a Narrow>,
+    /// How many more levels of blocks fit here.
+    pub(crate) left: usize,
 }
 
 impl<'a> Reach<'a> {
@@ -259,13 +267,31 @@ impl<'a> Reach<'a> {
         accepted(self.members(), accepts)
     }
 
-    /// The first of [`Self::accepted`], without going through the rest.
-    pub(crate) fn first_accepted(self, accepts: &BTreeSet<String>) -> Option<&'a Decl> {
-        let members = self.members();
-        let lists = accepts.iter().filter_map(|name| members.get(name));
-        let names = lists.filter_map(BTreeSet::first);
-        let first = names.inspect(|_| looked_up()).min()?;
-        self.catalogue.blocks.get(first).map(|block| &block.decl)
+    /// Whether an accept list takes a plain paragraph here, and the levels left
+    /// have room for it.
+    pub(crate) fn fits_paragraph(self, accepts: &BTreeSet<String>) -> bool {
+        self.left > 0 && self.takes(accepts, "paragraph")
+    }
+
+    fn shallowest(self) -> &'a Shallowest {
+        let narrowed = self.narrow.and_then(|narrow| narrow.shallowest.as_ref());
+        narrowed.unwrap_or(&self.catalogue.shallowest)
+    }
+
+    /// A block type an accept list takes that fits in the levels left, without
+    /// going through the rest.
+    pub(crate) fn fitting(self, accepts: &BTreeSet<String>) -> Option<&'a Decl> {
+        let lists = accepts
+            .iter()
+            .filter_map(|name| self.shallowest().get(name));
+        let (levels, name) = lists.inspect(|_| looked_up()).min()?;
+        let block = self.catalogue.blocks.get(name)?;
+        (*levels <= self.left).then_some(&block.decl)
+    }
+
+    /// Whether required fields can be written in the levels left.
+    pub(crate) fn fits(self, fields: &[Field]) -> bool {
+        build::levels_in(fields, self.shallowest()).is_some_and(|levels| levels <= self.left)
     }
 }
 

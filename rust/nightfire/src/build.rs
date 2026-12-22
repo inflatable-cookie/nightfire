@@ -7,10 +7,10 @@ use std::{
 };
 
 use crate::{
-    catalogue::{accepted, BlockDecl, Catalogue, DocumentDecl},
+    catalogue::{accepted, BlockDecl, Catalogue, DocumentDecl, Shallowest},
     declare::{
-        BlockType, Decl, Document, Draft, Field, HostField, Kind, Narrow, Owner, Parts, Target,
-        Text, Version, FLOW, INLINE,
+        BlockType, Children, Decl, Document, Draft, Field, HostField, Kind, Narrow, Owner, Parts,
+        Target, Text, Version, FLOW, INLINE,
     },
     limits, syntax,
 };
@@ -148,6 +148,7 @@ pub(crate) fn catalogue(
         blocks: BTreeMap::new(),
         documents: BTreeMap::new(),
         members: BTreeMap::new(),
+        shallowest: BTreeMap::new(),
     };
     let mut groups = BTreeSet::from([FLOW.to_owned(), INLINE.to_owned()]);
     for (block, author) in blocks {
@@ -190,6 +191,7 @@ pub(crate) fn catalogue(
         }
     }
     together(&built)?;
+    built.shallowest = shallowest(&built, None, true);
     let mut documents = mem::take(&mut built.documents);
     for document in documents.values_mut() {
         reachable(&built, &mut document.narrow);
@@ -209,7 +211,7 @@ pub(crate) fn host_field(catalogue: &Catalogue, field: &HostField) -> Checked {
     shapes(at, &root, 0)?;
     names(catalogue, at, &root, true)?;
     narrow(catalogue, at, &field.narrow)?;
-    if finishes(&root, catalogue, &finishable(catalogue)) {
+    if levels_in(&root, &shallowest(catalogue, None, false)).is_some() {
         Ok(())
     } else {
         wrong(at, Problem::ContainsOnlyItself)
@@ -429,10 +431,10 @@ fn together(catalogue: &Catalogue) -> Checked {
     for document in catalogue.documents.values() {
         narrow(catalogue, &document.decl.name, &document.narrow)?;
     }
-    let done = finishable(catalogue);
+    let done = shallowest(catalogue, None, false);
     for decl in decls() {
         for version in &decl.versions {
-            if !finishes(&version.fields, catalogue, &done) {
+            if levels_in(&version.fields, &done).is_none() {
                 let at = format!("{}@{}", decl.name, version.number);
                 return wrong(&at, Problem::ContainsOnlyItself);
             }
@@ -500,6 +502,7 @@ pub(crate) fn reachable(catalogue: &Catalogue, narrow: &mut Narrow) {
         (!names.is_empty()).then(|| (list.clone(), names))
     });
     narrow.members = Some(lists.collect());
+    narrow.shallowest = Some(shallowest(catalogue, Some(&allowed), true));
 }
 
 fn narrow(catalogue: &Catalogue, at: &str, narrow: &Narrow) -> Checked {
@@ -560,38 +563,71 @@ pub(crate) fn describe(target: &Target) -> String {
     }
 }
 
-/// The block types that some finite block satisfies.
-fn finishable(catalogue: &Catalogue) -> BTreeSet<String> {
+/// Finds, for each name an accept list may use, the type that needs the fewest
+/// levels of blocks. A type no finite block satisfies is left out. `current`
+/// looks only at current versions, and `allowed` leaves types out.
+fn shallowest(
+    catalogue: &Catalogue,
+    allowed: Option<&BTreeSet<&str>>,
+    current: bool,
+) -> Shallowest {
+    let mut found = Shallowest::new();
     let mut done = BTreeSet::new();
-    loop {
-        let before = done.len();
-        for (name, block) in &catalogue.blocks {
-            let mut versions = block.decl.versions.iter();
-            if !done.contains(name) && versions.any(|v| finishes(&v.fields, catalogue, &done)) {
-                done.insert(name.clone());
-            }
+    // Each round finds the types that need one level more than the last.
+    for levels in 1.. {
+        let next: Vec<_> = catalogue
+            .blocks
+            .iter()
+            .filter(|(name, block)| {
+                let versions = &block.decl.versions;
+                let oldest = if current { versions.len() - 1 } else { 0 };
+                !done.contains(*name)
+                    && allowed.is_none_or(|allowed| allowed.contains(name.as_str()))
+                    && versions[oldest..]
+                        .iter()
+                        .any(|version| levels_in(&version.fields, &found).is_some())
+            })
+            .collect();
+        if next.is_empty() {
+            break;
         }
-        if done.len() == before {
-            return done;
+        for (name, block) in next {
+            done.insert(name);
+            for list in block.groups.iter().chain([name]) {
+                let entry = found.entry(list.clone());
+                entry.or_insert_with(|| (levels, name.clone()));
+            }
         }
     }
+    found
 }
 
-fn finishes(fields: &[Field], catalogue: &Catalogue, done: &BTreeSet<String>) -> bool {
-    fields
-        .iter()
-        .filter(|field| field.required)
-        .all(|field| match &field.kind {
-            Kind::Children(children) => {
-                children.min == 0
-                    || accepted(&catalogue.members, &children.accepts)
-                        .into_iter()
-                        .any(|name| done.contains(name))
-            }
-            Kind::Parts(parts) => parts.min == 0 || finishes(&parts.fields, catalogue, done),
-            Kind::Variants(variants) => variants
-                .iter()
-                .any(|(_, fields)| finishes(fields, catalogue, done)),
-            _ => true,
-        })
+/// The fewest levels of blocks that required fields can be written with, or
+/// `None` if one of them can't be.
+pub(crate) fn levels_in(fields: &[Field], shallowest: &Shallowest) -> Option<usize> {
+    let required = fields.iter().filter(|field| field.required);
+    required
+        .map(|field| levels(&field.kind, shallowest))
+        .try_fold(0, |most, levels| Some(most.max(levels?)))
+}
+
+fn levels(kind: &Kind, shallowest: &Shallowest) -> Option<usize> {
+    match kind {
+        Kind::Children(Children { min: 0, .. }) | Kind::Parts(Parts { min: 0, .. }) => Some(0),
+        Kind::Children(children) => {
+            let lists = children.accepts.iter();
+            lists
+                .filter_map(|name| shallowest.get(name))
+                .map(|(levels, _)| *levels)
+                .min()
+        }
+        Kind::Parts(parts) => levels_in(&parts.fields, shallowest),
+        Kind::Variants(variants) => {
+            let fields = variants.iter().map(|(_, fields)| fields);
+            fields
+                .filter_map(|fields| levels_in(fields, shallowest))
+                .min()
+        }
+        _ => Some(0),
+    }
 }

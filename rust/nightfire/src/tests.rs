@@ -11,8 +11,8 @@ use crate::{
     block,
     build::{self, Author},
     catalogue::LOOKUPS,
-    children, choice, document, field, inline, opaque, optional, parts, required, starter,
-    variants, Catalogue, Content, Fields, StepError, FLOW,
+    children, choice, document, field, inline, integer, opaque, optional, parts, plain, required,
+    starter, variants, Catalogue, Content, Fields, StepError, FLOW,
 };
 
 /// The starter blocks as they would be once `paragraph@2` ships.
@@ -236,10 +236,10 @@ fn a_narrowed_root_never_meets_what_it_leaves_out() {
     let catalogue = |excluded: usize| {
         let narrowed = document("demo.lesson")
             .version(1, [required("body", children(FLOW))])
-            .allow(["quote"]);
+            .allow(["math", "quote"]);
         let mut builder = Catalogue::starter().document(narrowed);
         for number in 0..excluded {
-            // Each sorts before "quote", in the group and out of it.
+            // Each sorts before "math", in the group and out of it.
             let grouped = block(&format!("demo.in-{number}")).group(FLOW);
             let alone = block(&format!("demo.out-{number}"));
             builder = builder.add(grouped.version(1, []));
@@ -250,7 +250,7 @@ fn a_narrowed_root_never_meets_what_it_leaves_out() {
     let (small, large) = (catalogue(0), catalogue(160));
     let refused = |catalogue: &Catalogue, body: &Value| {
         // Built outside the count, as a host does once.
-        let field = field(children(FLOW)).allow(["quote"]);
+        let field = field(children(FLOW)).allow(["math", "quote"]);
         let field = catalogue.field(field).expect("the field is valid");
         let document = lesson(body.clone()).to_string();
         LOOKUPS.with(|count| count.set(0));
@@ -267,11 +267,11 @@ fn a_narrowed_root_never_meets_what_it_leaves_out() {
     for (body, fix) in [
         (
             json!([{ "type": "rule@1" }]),
-            "This content doesn't allow rule anywhere. This place takes \"quote\".",
+            "This content doesn't allow rule anywhere. This place takes \"math\", \"quote\".",
         ),
         (
             json!([{ "type": "quote@1", "body": "A" }]),
-            "\"body\" holds an array of blocks, such as [{ \"type\": \"quote@1\", … }].",
+            "\"body\" holds an array of blocks, such as [{ \"type\": \"math@1\", … }].",
         ),
     ] {
         let (details, lookups) = refused(&small, &body);
@@ -280,45 +280,215 @@ fn a_narrowed_root_never_meets_what_it_leaves_out() {
     }
 }
 
-/// A short part is a paragraph, so where none is allowed no message offers one.
+/// Every example a refusal gives passes the check that gave it, whatever the
+/// root leaves out and however few levels are left.
 #[test]
-fn a_string_is_only_suggested_where_it_passes() {
-    let catalogue = Catalogue::starter().build().expect("the starter blocks");
-    let short = || parts([optional("body", children(FLOW))]).short("body");
-    let detail = |field: crate::HostField, content: Value| {
-        let field = catalogue.field(field).expect("the field is valid");
-        let refusal = catalogue.check_field(&field, content.to_string().as_bytes());
-        let refusal = refusal.expect_err("the content is wrong");
-        refusal.causes[0].detail.clone().expect("a fix")
+fn an_example_passes_where_it_is_given() {
+    let quoted = block("demo.quoted").version(1, [required("body", children("quote"))]);
+    let catalogue = Catalogue::starter()
+        .add(quoted)
+        .build()
+        .expect("the declarations fit together");
+    let text = || children(FLOW);
+    let short = || field(parts([optional("body", text())]).short("body"));
+    let long = |name: &str| field(parts([required("body", children(name))]));
+    let titled = |title: crate::Inline, body: crate::Children| {
+        field(parts([required("title", title), optional("body", body)]))
     };
-    let array = "This field holds an array of parts, such as";
-    let block = "A block is an object with a \"type\"";
-    let name = "Name this block with \"type\": \"name@version\"";
-    for (content, anywhere, narrowed) in [
+    let array = "This field holds an array of parts";
+    let blocks = "This field holds an array of blocks";
+    let part = "Write this as an object, such as";
+    for (field, content, detail) in [
+        // A short part, and one with no level or no paragraph for its string.
         (
+            short(),
             json!("A"),
-            format!("{array} [\"Plain text\"]."),
-            format!("{array} [{{ \"body\": [{{ \"type\": \"quote@1\", … }}] }}]."),
+            format!("{array}, such as [\"Plain text\"]."),
         ),
         (
+            short(),
             json!([1]),
-            "Write an object or a string here.".to_owned(),
-            "Write an object here.".to_owned(),
+            "Write an object or a string here.".into(),
         ),
         (
+            short().max_depth(1),
+            json!("A"),
+            format!("{array}, such as [\"Plain text\"]."),
+        ),
+        (
+            short().max_depth(0),
+            json!("A"),
+            format!("{array}, such as [{{}}]."),
+        ),
+        (
+            short().max_depth(0),
+            json!([1]),
+            "Write an object here.".into(),
+        ),
+        (
+            short().allow(["code"]),
+            json!("A"),
+            format!("{array}, such as [{{ \"body\": [{{ \"type\": \"code@1\", … }}] }}]."),
+        ),
+        (
+            short().allow(["rule"]),
+            json!("A"),
+            format!("{array}, such as [{{ \"body\": [{{ \"type\": \"rule@1\" }}] }}]."),
+        ),
+        // A body whose blocks the root leaves out, or that can never be finished.
+        (
+            short().allow(["demo.quoted"]),
+            json!("A"),
+            format!("{array}, such as [{{}}]."),
+        ),
+        (
+            short().allow(["quote"]),
+            json!("A"),
+            format!("{array}, such as [{{}}]."),
+        ),
+        (
+            titled(inline(), text()).max_depth(0),
+            json!("A"),
+            format!("{array}, such as [{{ \"title\": \"Plain text\" }}]."),
+        ),
+        // A required body, and one that may be empty.
+        (long("quote").max_depth(1), json!("A"), format!("{array}.")),
+        (
+            long("quote").max_depth(2),
+            json!("A"),
+            format!("{array}, such as [{{ \"body\": [{{ \"type\": \"quote@1\", … }}] }}]."),
+        ),
+        (
+            field(parts([required("body", text().min(0))])).max_depth(0),
+            json!("A"),
+            format!("{array}, such as [{{ \"body\": [] }}]."),
+        ),
+        // Blocks alone.
+        (
+            field(text()),
+            json!("A"),
+            format!("{blocks}, such as [\"Plain text\"]. Write [\"A\"]."),
+        ),
+        (field(text()).max_depth(0), json!("A"), format!("{blocks}.")),
+        (field(text()).max_depth(0), json!({}), format!("{blocks}.")),
+        (
+            field(text().min(0)).max_depth(0),
+            json!("A"),
+            format!("{blocks}, such as []."),
+        ),
+        (
+            field(text().min(2)),
+            json!("A"),
+            format!("{blocks}, such as [\"Plain text\", …]."),
+        ),
+        (
+            field(children("quote")).max_depth(2),
+            json!("A"),
+            format!("{blocks}, such as [{{ \"type\": \"quote@1\", … }}]."),
+        ),
+        // A string in place of a part with no short form.
+        (
+            long(FLOW),
+            json!(["A"]),
+            "Write this as the object { \"body\": [\"A\"] }.".into(),
+        ),
+        (
+            long(FLOW).max_depth(0),
+            json!(["A"]),
+            "Write this as an object.".into(),
+        ),
+        (
+            titled(inline(), text()).max_depth(0),
+            json!(["A"]),
+            "Write this as the object { \"title\": \"A\" }.".into(),
+        ),
+        (
+            field(parts([
+                required("title", plain().min(5)),
+                optional("body", text()),
+            ])),
+            json!(["A"]),
+            format!("{part} {{ \"title\": \"Plain text\" }}."),
+        ),
+        (
+            field(parts([
+                required("title", plain().max(5)),
+                required("on", integer(1..=2)),
+            ])),
+            json!(["A"]),
+            format!("{part} {{ \"title\": …, \"on\": … }}."),
+        ),
+        // The long form of a short part, where the string can't go either.
+        (
+            short().max_depth(0),
+            json!([{ "body": ["A"] }]),
+            "Blocks nest at most 0 deep here. Move this block out.".into(),
+        ),
+        (
+            short().allow(["code"]),
+            json!([{ "body": ["A"] }]),
+            "This content doesn't allow paragraph anywhere. This place takes \"code\".".into(),
+        ),
+        (
+            short().allow(["code"]),
             json!([{ "body": [1] }]),
-            format!("{block}, or a string for a plain paragraph."),
-            format!("{block}."),
+            "A block is an object with a \"type\".".into(),
         ),
         (
+            short().allow(["code"]),
             json!([{ "body": [{}] }]),
-            format!("{name}, or write a plain paragraph as a string."),
-            format!("{name}."),
+            "Name this block with \"type\": \"name@version\".".into(),
+        ),
+        (
+            short(),
+            json!([{ "body": [1] }]),
+            "A block is an object with a \"type\", or a string for a plain paragraph.".into(),
+        ),
+        (
+            short(),
+            json!([{ "body": [{}] }]),
+            "Name this block with \"type\": \"name@version\", or write a plain paragraph as a \
+             string."
+                .into(),
         ),
     ] {
-        assert_eq!(detail(field(short()), content.clone()), anywhere);
-        let quotes = field(short()).allow(["quote"]);
-        assert_eq!(detail(quotes, content), narrowed);
+        let field = catalogue.field(field).expect("the field is valid");
+        let check = |content: &Value| {
+            let checked = catalogue.check_field(&field, content.to_string().as_bytes());
+            checked.map(drop)
+        };
+        let refusal = check(&content).expect_err("the content is wrong");
+        assert_eq!(
+            refusal.causes[0].detail.as_ref(),
+            Some(&detail),
+            "{content}"
+        );
+
+        // Only an author can finish these two, so write what "…" stands for.
+        let detail = detail
+            .replace("\"code@1\", …", "\"code@1\", \"text\": \"a\"")
+            .replace("\"quote@1\", …", "\"quote@1\", \"body\": [\"a\"]")
+            .replace("\"Plain text\", …", "\"Plain text\", \"b\"")
+            .replace("\"title\": …, \"on\": …", "\"title\": \"a\", \"on\": 1");
+        for (before, inside_array) in [
+            (", such as [", false),
+            (" Write [", false),
+            ("object, such as {", true),
+            ("the object {", true),
+        ] {
+            let Some(at) = detail.find(before) else {
+                continue;
+            };
+            let from = &detail[at + before.len() - 1..];
+            let mut values = serde_json::Deserializer::from_str(from).into_iter::<Value>();
+            let example = values.next().and_then(Result::ok).expect("an example");
+            let example = if inside_array {
+                json!([example])
+            } else {
+                example
+            };
+            assert_eq!(check(&example), Ok(()), "{detail}");
+        }
     }
 }
 

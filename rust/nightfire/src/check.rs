@@ -139,10 +139,16 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn most_depth(&self) -> usize {
+        self.narrow
+            .map_or(limits::BLOCK_DEPTH, |narrow| narrow.max_depth)
+    }
+
     fn reach(&self) -> Reach<'a> {
         Reach {
             catalogue: self.catalogue,
             narrow: self.narrow,
+            left: self.most_depth() - self.depth,
         }
     }
 
@@ -215,9 +221,7 @@ impl<'a> Checker<'a> {
             return;
         }
         self.blocks += 1;
-        let most = self
-            .narrow
-            .map_or(limits::BLOCK_DEPTH, |narrow| narrow.max_depth);
+        let most = self.most_depth();
         if self.depth == most {
             let detail = format!("Blocks nest at most {most} deep here. Move this block out.");
             self.refuse(Code::DepthExceeded, detail);
@@ -570,7 +574,8 @@ impl<'a> Checker<'a> {
             }
         };
         if let Some(words) = short.and_then(|(short, _)| short_part(short, map)) {
-            if !words.is_empty() {
+            // Where the string can't go, what the field holds says why.
+            if !words.is_empty() && shape::takes_string(self.reach(), rule) {
                 let detail =
                     shape::replace(words, |string| format!("Write this as the string {string}"));
                 self.refuse(Code::ShorthandRequired, detail);
