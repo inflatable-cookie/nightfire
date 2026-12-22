@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     build::describe,
-    catalogue::{Catalogue, DocumentDecl, Root},
+    catalogue::{Catalogue, DocumentDecl, Reach, Root},
     code::{Cause, Code, Refusal},
     declare::{
         inline, Decl, Field, Findings, Id, Inline, Kind, Narrow, Owner, Parts, Target, Text,
@@ -102,7 +102,7 @@ impl<'a> Checker<'a> {
                     owner: "",
                     parts: Vec::new(),
                 };
-                let shape = shape::kind(self.catalogue, "This field", kind, value);
+                let shape = shape::kind(self.reach(), "This field", kind, value);
                 if self.passes(shape) {
                     self.enter(&mut scope, kind, value);
                 }
@@ -136,6 +136,13 @@ impl<'a> Checker<'a> {
         match checker.causes.finish() {
             Some(refusal) => Err(refusal),
             None => Ok(checker.ids.into_keys().collect()),
+        }
+    }
+
+    fn reach(&self) -> Reach<'a> {
+        Reach {
+            catalogue: self.catalogue,
+            narrow: self.narrow,
         }
     }
 
@@ -347,21 +354,13 @@ impl<'a> Checker<'a> {
     }
 
     fn accepts(&mut self, accepts: &'a BTreeSet<String>, name: &str) -> bool {
-        let catalogue = self.catalogue;
-        let allowed = |narrow: &Narrow, name: &str| {
-            let allow = narrow.allow.as_ref();
-            allow.is_none_or(|allow| catalogue.takes(allow, name))
-        };
-        let here = catalogue.takes(accepts, name);
-        if here && self.narrow.is_none_or(|narrow| allowed(narrow, name)) {
+        let reach = self.reach();
+        if reach.takes(accepts, name) {
             return true;
         }
-        let narrow = self.narrow;
+        let here = self.catalogue.takes(accepts, name);
         let takes = self.choices.entry(accepts).or_insert_with(|| {
-            let names = catalogue.accepted(accepts).into_iter();
-            let names: Vec<_> = names
-                .filter(|name| narrow.is_none_or(|narrow| allowed(narrow, name)))
-                .collect();
+            let names: Vec<_> = reach.accepted(accepts).into_iter().collect();
             shape::list(&names)
         });
         let detail = match (takes.is_empty(), here) {
@@ -467,11 +466,11 @@ impl<'a> Checker<'a> {
     /// Checks every field's own value first, then enters each one, so an object
     /// gives one cause of its own and its children give theirs.
     fn fields(&mut self, scope: &mut Scope<'a>, fields: &'a [Field], map: &Map<String, Value>) {
-        let catalogue = self.catalogue;
+        let reach = self.reach();
         for field in fields {
             match map.get(&field.name) {
                 Some(value) => {
-                    let shape = shape::field(catalogue, field, value);
+                    let shape = shape::field(reach, field, value);
                     if !self.at(&field.name, |this| this.passes(shape)) {
                         return;
                     }
@@ -480,7 +479,7 @@ impl<'a> Checker<'a> {
                     let detail = format!(
                         "Add \"{}\". It holds {}.",
                         field.name,
-                        shape::expected(catalogue, &field.kind)
+                        shape::expected(reach, &field.kind)
                     );
                     self.refuse(Code::FieldMissing, detail);
                     return;
@@ -547,7 +546,7 @@ impl<'a> Checker<'a> {
                 return;
             }
             (Value::String(words), None) => {
-                let detail = shape::long_part(self.catalogue, rule, words);
+                let detail = shape::long_part(self.reach(), rule, words);
                 self.refuse(Code::FieldInvalid, detail);
                 return;
             }
@@ -920,7 +919,7 @@ impl<'a> Checker<'a> {
         if fine {
             let words = Kind::Inline(inline());
             self.at("text", |this| {
-                let shape = shape::kind(this.catalogue, "\"text\"", &words, text);
+                let shape = shape::kind(this.reach(), "\"text\"", &words, text);
                 if this.passes(shape) {
                     this.inline(None, text);
                 }

@@ -7,7 +7,7 @@ use std::{
 };
 
 use crate::{
-    catalogue::{BlockDecl, Catalogue, DocumentDecl},
+    catalogue::{accepted, BlockDecl, Catalogue, DocumentDecl},
     declare::{
         BlockType, Decl, Document, Draft, Field, HostField, Kind, Narrow, Owner, Parts, Target,
         Text, Version, FLOW, INLINE,
@@ -190,6 +190,11 @@ pub(crate) fn catalogue(
         }
     }
     together(&built)?;
+    let mut documents = mem::take(&mut built.documents);
+    for document in documents.values_mut() {
+        reachable(&built, &mut document.narrow);
+    }
+    built.documents = documents;
     Ok(built)
 }
 
@@ -484,6 +489,19 @@ fn accepts<'n>(
     Ok(())
 }
 
+/// Works out once which blocks a narrowed root can hold, so that no refusal has
+/// to go through the ones it can't.
+pub(crate) fn reachable(catalogue: &Catalogue, narrow: &mut Narrow) {
+    let Some(allow) = &narrow.allow else { return };
+    let allowed = accepted(&catalogue.members, allow);
+    let lists = catalogue.members.iter().filter_map(|(list, names)| {
+        let names = names.iter().filter(|name| allowed.contains(name.as_str()));
+        let names: BTreeSet<_> = names.cloned().collect();
+        (!names.is_empty()).then(|| (list.clone(), names))
+    });
+    narrow.members = Some(lists.collect());
+}
+
 fn narrow(catalogue: &Catalogue, at: &str, narrow: &Narrow) -> Checked {
     if narrow.max_depth > limits::BLOCK_DEPTH {
         return wrong(at, Problem::LimitRaised(limits::BLOCK_DEPTH));
@@ -566,8 +584,7 @@ fn finishes(fields: &[Field], catalogue: &Catalogue, done: &BTreeSet<String>) ->
         .all(|field| match &field.kind {
             Kind::Children(children) => {
                 children.min == 0
-                    || catalogue
-                        .accepted(&children.accepts)
+                    || accepted(&catalogue.members, &children.accepts)
                         .into_iter()
                         .any(|name| done.contains(name))
             }

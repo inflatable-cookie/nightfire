@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     build::describe,
-    catalogue::Catalogue,
+    catalogue::Reach,
     code::Code,
     declare::{Children, Field, Inline, Integer, Kind, Parts, Set, Text, TextStyle},
     limits,
@@ -29,18 +29,13 @@ pub(crate) fn problem<T>(code: Code, detail: impl Into<String>) -> Result<T, Pro
 }
 
 /// Checks a field that is present.
-pub(crate) fn field(catalogue: &Catalogue, field: &Field, value: &Value) -> Shape {
+pub(crate) fn field(reach: Reach<'_>, field: &Field, value: &Value) -> Shape {
     if !field.required {
         if let Some(reason) = says_nothing(&field.kind, value) {
             return problem(Code::NotCanonical, leave_out(&field.name, value, reason));
         }
     }
-    kind(
-        catalogue,
-        &format!("\"{}\"", field.name),
-        &field.kind,
-        value,
-    )
+    kind(reach, &format!("\"{}\"", field.name), &field.kind, value)
 }
 
 /// Why an optional field with this value is left out instead.
@@ -72,10 +67,10 @@ fn leave_out(name: &str, value: &Value, reason: &str) -> String {
 }
 
 /// Checks a value against a kind. `subject` names it in the message.
-pub(crate) fn kind(catalogue: &Catalogue, subject: &str, kind: &Kind, value: &Value) -> Shape {
+pub(crate) fn kind(reach: Reach<'_>, subject: &str, kind: &Kind, value: &Value) -> Shape {
     let wrong = || {
-        let fix = fix(catalogue, kind, value).map_or_else(String::new, |fix| format!(" {fix}"));
-        let expected = expected(catalogue, kind);
+        let fix = fix(reach, kind, value).map_or_else(String::new, |fix| format!(" {fix}"));
+        let expected = expected(reach, kind);
         problem(
             Code::FieldInvalid,
             format!("{subject} holds {expected}.{fix}"),
@@ -287,7 +282,7 @@ pub(crate) fn styles() -> String {
 }
 
 /// Says what a kind of field holds, to complete "… holds …".
-pub(crate) fn expected(catalogue: &Catalogue, kind: &Kind) -> String {
+pub(crate) fn expected(reach: Reach<'_>, kind: &Kind) -> String {
     match kind {
         Kind::Text(rule) => match rule.style {
             TextStyle::Plain => "a string of plain text".to_owned(),
@@ -310,18 +305,19 @@ pub(crate) fn expected(catalogue: &Catalogue, kind: &Kind) -> String {
         Kind::Link => "an address, as a string".to_owned(),
         Kind::Reference(target) => format!("the ID of a {}", describe(target)),
         Kind::Children(rule) => {
-            let example = if catalogue.takes(&rule.accepts, "paragraph") {
+            let example = if reach.takes(&rule.accepts, "paragraph") {
                 "[\"Plain text\"]".to_owned()
             } else {
-                let name = catalogue.first_accepted(&rule.accepts);
-                let version = name
-                    .and_then(|name| catalogue.declaration(name))
-                    .map_or(1, |decl| decl.current());
-                format!("[{{ \"type\": \"{}@{version}\", … }}]", name.unwrap_or("…"))
+                match reach.first_accepted(&rule.accepts) {
+                    Some(decl) => {
+                        format!("[{{ \"type\": \"{}@{}\", … }}]", decl.name, decl.current())
+                    }
+                    None => return "an array of blocks".to_owned(),
+                }
             };
             format!("an array of blocks, such as {example}")
         }
-        Kind::Parts(rule) => format!("an array of parts, such as [{}]", part(catalogue, rule)),
+        Kind::Parts(rule) => format!("an array of parts, such as [{}]", part(reach, rule)),
         Kind::Variants(variants) => {
             let kinds: Vec<_> = variants.iter().map(|(kind, _)| kind).collect();
             format!("an object whose \"kind\" is one of {}", list(&kinds))
@@ -331,14 +327,14 @@ pub(crate) fn expected(catalogue: &Catalogue, kind: &Kind) -> String {
 }
 
 /// An example part: the short form, or its required fields.
-fn part(catalogue: &Catalogue, rule: &Parts) -> String {
+fn part(reach: Reach<'_>, rule: &Parts) -> String {
     if rule.short.is_some() {
         return "\"Plain text\"".to_owned();
     }
     let id = rule.ids.required.then(|| "\"id\": \"…\"".to_owned());
     let fields = rule.fields.iter().filter(|field| field.required);
     let fields = fields.map(|field| match &field.kind {
-        Kind::Children(child) if catalogue.takes(&child.accepts, "paragraph") => {
+        Kind::Children(child) if reach.takes(&child.accepts, "paragraph") => {
             format!("\"{}\": [\"Plain text\"]", field.name)
         }
         Kind::Text(_) | Kind::Inline(_) => format!("\"{}\": \"Plain text\"", field.name),
@@ -353,9 +349,9 @@ fn part(catalogue: &Catalogue, rule: &Parts) -> String {
 }
 
 /// The exact replacement, where the value makes the intent plain.
-fn fix(catalogue: &Catalogue, kind: &Kind, value: &Value) -> Option<String> {
+fn fix(reach: Reach<'_>, kind: &Kind, value: &Value) -> Option<String> {
     match (kind, value) {
-        (Kind::Children(rule), Value::String(words)) => catalogue
+        (Kind::Children(rule), Value::String(words)) => reach
             .takes(&rule.accepts, "paragraph")
             .then(|| replace(words, |string| format!("Write [{string}]"))),
         (Kind::Children(_) | Kind::Parts(_) | Kind::Inline(_), Value::Object(_)) => {
@@ -384,9 +380,9 @@ fn fix(catalogue: &Catalogue, kind: &Kind, value: &Value) -> Option<String> {
 }
 
 /// The object a part written as a string stands for, when it has no short form.
-pub(crate) fn long_part(catalogue: &Catalogue, rule: &Parts, words: &str) -> String {
+pub(crate) fn long_part(reach: Reach<'_>, rule: &Parts, words: &str) -> String {
     let takes_text = |field: &&Field| match &field.kind {
-        Kind::Children(child) => catalogue.takes(&child.accepts, "paragraph"),
+        Kind::Children(child) => reach.takes(&child.accepts, "paragraph"),
         Kind::Text(_) | Kind::Inline(_) => true,
         _ => false,
     };
@@ -399,10 +395,7 @@ pub(crate) fn long_part(catalogue: &Catalogue, rule: &Parts, words: &str) -> Str
             };
             format!("Write this as the object {{ \"{}\": {value} }}", field.name)
         }),
-        _ => format!(
-            "Write this as an object, such as {}.",
-            part(catalogue, rule)
-        ),
+        _ => format!("Write this as an object, such as {}.", part(reach, rule)),
     }
 }
 

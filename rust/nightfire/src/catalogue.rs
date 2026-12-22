@@ -33,8 +33,7 @@ pub(crate) struct DocumentDecl {
 pub struct Catalogue {
     pub(crate) blocks: BTreeMap<String, BlockDecl>,
     pub(crate) documents: BTreeMap<String, DocumentDecl>,
-    /// The block types each name in an accept list stands for: itself, or a group.
-    pub(crate) members: BTreeMap<String, BTreeSet<String>>,
+    pub(crate) members: Members,
 }
 
 impl fmt::Debug for Catalogue {
@@ -128,8 +127,9 @@ impl Catalogue {
     /// # Errors
     ///
     /// Returns why the declaration can't be used with this catalogue.
-    pub fn field(&self, field: HostField) -> Result<ReadyField, CatalogueError> {
+    pub fn field(&self, mut field: HostField) -> Result<ReadyField, CatalogueError> {
         build::host_field(self, &field)?;
+        build::reachable(self, &mut field.narrow);
         Ok(ReadyField(field))
     }
 
@@ -207,20 +207,6 @@ impl Catalogue {
                 .is_some_and(|block| block.groups.iter().any(|group| accepts.contains(group)))
     }
 
-    /// The block types an accept list takes, by name.
-    pub(crate) fn accepted(&self, accepts: &BTreeSet<String>) -> BTreeSet<&str> {
-        let lists = accepts.iter().filter_map(|name| self.members.get(name));
-        let names = lists.flatten().map(String::as_str);
-        names.inspect(|_| looked_up()).collect()
-    }
-
-    /// The first of [`Self::accepted`], without going through the rest.
-    pub(crate) fn first_accepted(&self, accepts: &BTreeSet<String>) -> Option<&str> {
-        let lists = accepts.iter().filter_map(|name| self.members.get(name));
-        let names = lists.filter_map(BTreeSet::first).map(String::as_str);
-        names.inspect(|_| looked_up()).min()
-    }
-
     /// The declared version a stored block names, if it can be read here.
     pub(crate) fn block_version<'a>(
         &'a self,
@@ -229,6 +215,57 @@ impl Catalogue {
         let (name, number) = syntax::parse_type(block.get("type")?.as_str()?)?;
         let decl = &self.blocks.get(name)?.decl;
         Some((decl, decl.version(number)?))
+    }
+}
+
+/// For each name an accept list may use, the block types it stands for: itself,
+/// or a group.
+pub(crate) type Members = BTreeMap<String, BTreeSet<String>>;
+
+/// The block types an accept list takes, by name.
+pub(crate) fn accepted<'m>(members: &'m Members, accepts: &BTreeSet<String>) -> BTreeSet<&'m str> {
+    let lists = accepts.iter().filter_map(|name| members.get(name));
+    let names = lists.flatten().map(String::as_str);
+    names.inspect(|_| looked_up()).collect()
+}
+
+/// What can be written here: the catalogue, less what the content's root leaves
+/// out.
+#[derive(Clone, Copy)]
+pub(crate) struct Reach<'a> {
+    pub(crate) catalogue: &'a Catalogue,
+    pub(crate) narrow: Option<&'a Narrow>,
+}
+
+impl<'a> Reach<'a> {
+    /// Whether the root allows the block type `name` at all.
+    fn allows(self, name: &str) -> bool {
+        let allow = self.narrow.and_then(|narrow| narrow.allow.as_ref());
+        allow.is_none_or(|allow| self.catalogue.takes(allow, name))
+    }
+
+    /// Whether an accept list takes the block type `name` here.
+    pub(crate) fn takes(self, accepts: &BTreeSet<String>, name: &str) -> bool {
+        self.catalogue.takes(accepts, name) && self.allows(name)
+    }
+
+    fn members(self) -> &'a Members {
+        let narrowed = self.narrow.and_then(|narrow| narrow.members.as_ref());
+        narrowed.unwrap_or(&self.catalogue.members)
+    }
+
+    /// The block types an accept list takes here, by name.
+    pub(crate) fn accepted(self, accepts: &BTreeSet<String>) -> BTreeSet<&'a str> {
+        accepted(self.members(), accepts)
+    }
+
+    /// The first of [`Self::accepted`], without going through the rest.
+    pub(crate) fn first_accepted(self, accepts: &BTreeSet<String>) -> Option<&'a Decl> {
+        let members = self.members();
+        let lists = accepts.iter().filter_map(|name| members.get(name));
+        let names = lists.filter_map(BTreeSet::first);
+        let first = names.inspect(|_| looked_up()).min()?;
+        self.catalogue.blocks.get(first).map(|block| &block.decl)
     }
 }
 

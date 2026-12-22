@@ -11,8 +11,8 @@ use crate::{
     block,
     build::{self, Author},
     catalogue::LOOKUPS,
-    children, choice, document, inline, opaque, optional, parts, required, starter, variants,
-    Catalogue, Content, Fields, StepError, FLOW,
+    children, choice, document, field, inline, opaque, optional, parts, required, starter,
+    variants, Catalogue, Content, Fields, StepError, FLOW,
 };
 
 /// The starter blocks as they would be once `paragraph@2` ships.
@@ -226,6 +226,57 @@ fn refusing_content_does_not_grow_with_the_catalogue() {
         assert_eq!(few, lookups(&small, wrong, 1_000), "{wrong}");
         assert_eq!(few, lookups(&large, wrong, 100), "{wrong}");
         assert_eq!(few, lookups(&large, wrong, 1_000), "{wrong}");
+    }
+}
+
+/// A narrowed root costs nothing for the types it leaves out, and no message
+/// suggests one of them.
+#[test]
+fn a_narrowed_root_never_meets_what_it_leaves_out() {
+    let catalogue = |excluded: usize| {
+        let narrowed = document("demo.lesson")
+            .version(1, [required("body", children(FLOW))])
+            .allow(["quote"]);
+        let mut builder = Catalogue::starter().document(narrowed);
+        for number in 0..excluded {
+            // Each sorts before "quote", in the group and out of it.
+            let grouped = block(&format!("demo.in-{number}")).group(FLOW);
+            let alone = block(&format!("demo.out-{number}"));
+            builder = builder.add(grouped.version(1, []));
+            builder = builder.add(alone.version(1, []));
+        }
+        builder.build().expect("the declarations fit together")
+    };
+    let (small, large) = (catalogue(0), catalogue(160));
+    let refused = |catalogue: &Catalogue, body: &Value| {
+        // Built outside the count, as a host does once.
+        let field = field(children(FLOW)).allow(["quote"]);
+        let field = catalogue.field(field).expect("the field is valid");
+        let document = lesson(body.clone()).to_string();
+        LOOKUPS.with(|count| count.set(0));
+        let refusals = [
+            catalogue.check_bytes(document.as_bytes()),
+            catalogue.check_field(&field, body.to_string().as_bytes()),
+        ];
+        let details = refusals.map(|refusal| {
+            let refusal = refusal.expect_err("the block is not allowed");
+            refusal.causes[0].detail.clone().expect("a fix")
+        });
+        (details, LOOKUPS.with(std::cell::Cell::get))
+    };
+    for (body, fix) in [
+        (
+            json!([{ "type": "rule@1" }]),
+            "This content doesn't allow rule anywhere. This place takes \"quote\".",
+        ),
+        (
+            json!([{ "type": "quote@1", "body": "A" }]),
+            "\"body\" holds an array of blocks, such as [{ \"type\": \"quote@1\", … }].",
+        ),
+    ] {
+        let (details, lookups) = refused(&small, &body);
+        assert_eq!(details, [fix, fix]);
+        assert_eq!(refused(&large, &body), (details, lookups), "{body}");
     }
 }
 

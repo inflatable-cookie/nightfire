@@ -28,14 +28,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Value, Refusal> {
 }
 
 /// Checks content an upgrade made against the rules stored JSON has to meet.
-/// `spare` is how many of its bytes don't count.
-pub(crate) fn recheck(value: &Value, spare: usize) -> Result<(), Refusal> {
+pub(crate) fn recheck(value: &Value) -> Result<(), Refusal> {
     nightfire_json::json::check_value(value, LIMITS).map_err(refusal)?;
     let bytes = canonical_bytes(value).map_err(Refusal::from)?;
-    if bytes.len() > limits::DOCUMENT_BYTES + spare {
+    if bytes.len() > limits::DOCUMENT_BYTES {
         return Err(Refusal::with_detail(Code::LimitExceeded, "", TOO_LARGE));
     }
     Ok(())
+}
+
+/// Refuses content that nests past the JSON limit at `pointer`.
+pub(crate) fn too_deep(pointer: String) -> Refusal {
+    refusal(JsonError {
+        kind: JsonErrorKind::DepthExceeded,
+        pointer,
+    })
 }
 
 fn refusal(error: JsonError) -> Refusal {

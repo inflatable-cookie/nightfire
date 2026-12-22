@@ -5,6 +5,7 @@ use std::{collections::BTreeSet, fmt, ops::RangeInclusive, sync::Arc};
 use serde_json::{Map, Value};
 
 use crate::{
+    catalogue::Members,
     code::{Cause, Code},
     limits,
     upgrade::{Fields, StepError},
@@ -528,6 +529,8 @@ pub struct Document {
 pub(crate) struct Narrow {
     pub(crate) allow: Option<BTreeSet<String>>,
     pub(crate) max_depth: usize,
+    /// The catalogue's members that `allow` leaves in, once it is built.
+    pub(crate) members: Option<Members>,
 }
 
 impl Default for Narrow {
@@ -535,6 +538,7 @@ impl Default for Narrow {
         Self {
             allow: None,
             max_depth: limits::BLOCK_DEPTH,
+            members: None,
         }
     }
 }

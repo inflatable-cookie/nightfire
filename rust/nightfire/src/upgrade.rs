@@ -188,6 +188,8 @@ pub(crate) struct Sealed {
     pub(crate) name: String,
     value: Value,
     place: Place,
+    /// How many arrays and objects it nests as stored.
+    height: usize,
 }
 
 /// Stands for a sealed block inside a step's result. No declaration has a field
@@ -294,7 +296,7 @@ pub(crate) fn upgrade(
 }
 
 fn finished(catalogue: &Catalogue, root: Root<'_>, current: &Value) -> Result<(), Refusal> {
-    admit::recheck(current, 0)?;
+    admit::recheck(current)?;
     Checker::new(catalogue, Some(root.narrow()))
         .root(root, current)
         .map(drop)
@@ -491,6 +493,111 @@ fn visit_fields(
     }
 }
 
+/// Visits everything that looks like a seal where a block can go, in an object
+/// and in the unsealed blocks it holds.
+fn visit_seals(
+    catalogue: &Catalogue,
+    fields: &[Field],
+    map: &mut Map<String, Value>,
+    place: &Place,
+    visit: &mut dyn FnMut(&mut Value, usize, &str),
+) {
+    visit_fields(fields, map, place, &mut |value, place| {
+        if let Some(mark) = Sealed::mark(value) {
+            visit(value, mark, place.pointer());
+        } else if let Value::Object(map) = value {
+            if let Some((_, version)) = catalogue.block_version(map) {
+                visit_seals(catalogue, &version.fields, map, place, visit);
+            }
+        }
+    });
+}
+
+/// How an object that holds seals would be stored. It copies the object's own
+/// content and plain paragraphs, and only measures its other blocks.
+struct StoredForm {
+    own: Value,
+    /// The most arrays and objects down to the bottom of a measured block, and
+    /// where that block is.
+    deepest: (usize, String),
+}
+
+impl StoredForm {
+    fn of(
+        catalogue: &Catalogue,
+        sealed: &[Sealed],
+        (decl, version): (&Decl, &Version),
+        map: &Map<String, Value>,
+    ) -> Self {
+        let mut own = map.clone();
+        let mut deepest = (0, String::new());
+        let root = Place::Stored(String::new());
+        let fields = &version.fields;
+        visit_seals(
+            catalogue,
+            fields,
+            &mut own,
+            &root,
+            &mut |value, mark, pointer| {
+                let Some(child) = sealed.get(mark) else {
+                    return;
+                };
+                // Where it goes decides whether a plain paragraph is a string, and
+                // whether the part around it is one too.
+                if let Some(words) = plain_paragraph(&child.value) {
+                    *value = words.clone();
+                    return;
+                }
+                *value = Value::Object(Map::new());
+                let height = pointer.matches('/').count() + child.height;
+                if height > deepest.0 {
+                    deepest = (height, pointer.to_owned());
+                }
+            },
+        );
+        tidy::versioned(catalogue, decl, version, &mut own);
+        Self {
+            own: Value::Object(own),
+            deepest,
+        }
+    }
+
+    fn height(&self) -> usize {
+        height(&self.own).max(self.deepest.0)
+    }
+
+    /// Checks it against the rules stored JSON has to meet.
+    fn admit(self) -> Result<(), Refusal> {
+        admit::recheck(&self.own)?;
+        let (height, pointer) = self.deepest;
+        if height > limits::JSON_DEPTH {
+            return Err(admit::too_deep(pointer));
+        }
+        Ok(())
+    }
+}
+
+/// How many arrays and objects a value nests, itself included.
+fn height(value: &Value) -> usize {
+    let inside = match value {
+        Value::Array(items) => items.iter().map(height).max(),
+        Value::Object(map) => map.values().map(height).max(),
+        _ => return 0,
+    };
+    1 + inside.unwrap_or(0)
+}
+
+/// The words of a `paragraph@1` that is a string in a child field.
+fn plain_paragraph(value: &Value) -> Option<&Value> {
+    let words = match value {
+        Value::Object(map) if map.len() == 2 && map.get("type")? == "paragraph@1" => {
+            map.get("text")?
+        }
+        other => other,
+    };
+    words.is_string().then_some(words)
+}
+
 /// One version step of one block or document.
 struct Step<'a> {
     catalogue: &'a Catalogue,
@@ -534,15 +641,9 @@ impl Step<'_> {
         // A step can't tell whether a sealed child is a plain string, so it can't
         // choose between two forms. That is not a fault.
         tidy::versioned(self.catalogue, self.decl, self.to, &mut map);
-        let result = Value::Object(map);
-        // A later step could remove what no stored content may hold. A seal is
-        // Nightfire's, so its bytes aren't the step's.
-        let seals = given.iter().map(|mark| Sealed::seal(*mark).to_string());
-        admit::recheck(&result, seals.map(|seal| seal.len()).sum())
-            .map_err(|refusal| self.invalid(&refusal))?;
-        let Value::Object(map) = result else {
-            return Err(self.fault(Code::UpgradeInvalid, "its result is not an object"));
-        };
+        // A later step could remove what no stored content may hold.
+        let form = StoredForm::of(self.catalogue, sealed, (self.decl, self.to), &map);
+        form.admit().map_err(|refusal| self.invalid(&refusal))?;
         let after = Checker::step(self.catalogue, sealed, self.decl, self.to, &map)
             .map_err(|refusal| self.invalid(&refusal))?;
         if after != ids {
@@ -567,13 +668,19 @@ impl Step<'_> {
         let mut placed: BTreeMap<usize, usize> = BTreeMap::new();
         let mut strange = false;
         let root = Place::Stored(String::new());
-        self.seals(&self.to.fields, map, &root, &mut |mark, pointer| {
-            if returned.get(pointer) == Some(&mark) {
-                *placed.entry(mark).or_default() += 1;
-            } else {
-                strange = true;
-            }
-        });
+        visit_seals(
+            self.catalogue,
+            &self.to.fields,
+            map,
+            &root,
+            &mut |_, mark, pointer| {
+                if returned.get(pointer) == Some(&mark) {
+                    *placed.entry(mark).or_default() += 1;
+                } else {
+                    strange = true;
+                }
+            },
+        );
         for mark in given {
             let (did, wrongly) = match placed.remove(mark) {
                 Some(1) => continue,
@@ -596,26 +703,6 @@ impl Step<'_> {
             return Err(self.fault(Code::UpgradeLostBlock, what));
         }
         Ok(())
-    }
-
-    /// Visits everything that looks like a seal where a block can go, in the
-    /// result and in the new blocks it holds.
-    fn seals(
-        &self,
-        fields: &[Field],
-        map: &mut Map<String, Value>,
-        place: &Place,
-        found: &mut dyn FnMut(usize, &str),
-    ) {
-        visit_fields(fields, map, place, &mut |value, place| {
-            if let Some(mark) = Sealed::mark(value) {
-                found(mark, place.pointer());
-            } else if let Value::Object(map) = value {
-                if let Some((_, version)) = self.catalogue.block_version(map) {
-                    self.seals(&version.fields, map, place, found);
-                }
-            }
-        });
     }
 
     fn fault(&self, code: Code, what: &str) -> Refusal {
@@ -664,12 +751,22 @@ impl Step<'_> {
                 .and_then(crate::syntax::parse_type)
                 .map_or("paragraph", |(name, _)| name)
                 .to_owned();
+            // Only a block that a step made can hold seals of its own.
+            let made = match (&*value, place) {
+                (Value::Object(map), Place::Made(_)) => self
+                    .catalogue
+                    .block_version(map)
+                    .map(|declared| StoredForm::of(self.catalogue, sealed, declared, map).height()),
+                _ => None,
+            };
+            let height = made.unwrap_or_else(|| height(value));
             let mark = sealed.len();
             marks.push(mark);
             sealed.push(Sealed {
                 name,
                 value: std::mem::replace(value, Sealed::seal(mark)),
                 place: place.clone(),
+                height,
             });
         });
         marks

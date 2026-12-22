@@ -1,7 +1,8 @@
 //! The limits, and what checking costs.
 
 use nightfire::{
-    block, children, document, field, inline, plain, required, Catalogue, Code, Refusal, FLOW,
+    block, children, document, field, inline, optional, parts, plain, required, variants,
+    Catalogue, Code, Content, Field, FieldKind, Fields, Refusal, FLOW,
 };
 use serde_json::{json, Value};
 
@@ -56,6 +57,117 @@ fn tables_reach_the_block_depth_inside_the_json_depth() {
     assert_eq!(check(&catalogue, &content(32)), Ok(()));
     let refused = check(&catalogue, &content(33));
     assert_eq!(only_code(refused), Code::DepthExceeded);
+}
+
+/// A field `levels` variants down, so an object can reach the JSON depth itself.
+fn buried(levels: usize, bottom: FieldKind) -> Field {
+    (0..levels).fold(required("in", bottom), |inner, _| {
+        required("in", variants([("a", vec![inner])]))
+    })
+}
+
+fn buried_value(levels: usize, bottom: Value) -> Value {
+    (0..levels).fold(bottom, |inner, _| json!({ "kind": "a", "in": inner }))
+}
+
+/// An upgrade is held to the JSON depth of what is stored, not of what stands in
+/// for a block while a step runs.
+#[test]
+fn an_upgrade_reaches_the_json_depth() {
+    let short = || parts([optional("body", children(FLOW))]).short("body");
+    let sentence = || inline().accepts(["paragraph"]);
+    // The document and its array take two of the 256.
+    let cases: [(&str, FieldKind, usize, Value); 4] = [
+        ("a string", children(FLOW).into(), 254, json!(["A"])),
+        ("a short part", short().into(), 254, json!(["A"])),
+        (
+            "a block",
+            children(FLOW).into(),
+            251,
+            json!([{ "type": "paragraph@1", "text": ["A", { "break": true }] }]),
+        ),
+        (
+            "a paragraph in a sentence",
+            sentence().into(),
+            253,
+            json!([{ "type": "paragraph@1", "text": "A" }]),
+        ),
+    ];
+    for (name, bottom, levels, value) in cases {
+        for (levels, fits) in [(levels, true), (levels + 1, false)] {
+            let field = || [buried(levels, bottom.clone())];
+            let same = document("demo.deep")
+                .version(1, field())
+                .version(2, field())
+                .upgrade(1, Ok);
+            // The second version is one level deeper, and the third is not.
+            let deeper = document("demo.deeper")
+                .version(1, [required("in", bottom.clone())])
+                .version(2, field())
+                .version(3, [required("in", bottom.clone())])
+                .upgrade(1, move |mut root| {
+                    let value = root.take("in")?;
+                    let wrap = |inner: Content, _| {
+                        Fields::new().with("kind", "a").with("in", inner).into()
+                    };
+                    root.set("in", (0..levels).fold(value, wrap));
+                    Ok(root)
+                })
+                .upgrade(2, move |mut root| {
+                    let mut value = root.take("in")?;
+                    for _ in 0..levels {
+                        value = value.into_fields()?.take("in")?;
+                    }
+                    root.set("in", value);
+                    Ok(root)
+                });
+            let catalogue = Catalogue::starter().document(same).document(deeper);
+            let catalogue = catalogue.build().expect("the declarations fit together");
+            let deep = buried_value(levels, value.clone());
+            for version in [1, 2] {
+                let stored = json!({ "schema": format!("demo.deep@{version}"), "in": deep });
+                let checked = check(&catalogue, &stored);
+                assert_eq!(checked.is_ok(), fits, "{name} at {levels}: {checked:?}");
+            }
+            let checked = check(
+                &catalogue,
+                &json!({ "schema": "demo.deeper@1", "in": value }),
+            );
+            assert_eq!(checked.is_ok(), fits, "{name} moved {levels}: {checked:?}");
+            if let Err(refusal) = checked {
+                assert_eq!(refusal.causes[0].code, Code::UpgradeInvalid);
+            }
+        }
+    }
+}
+
+/// A block that a step made is measured with the blocks inside it as stored.
+#[test]
+fn a_wrapped_block_reaches_the_json_depth() {
+    for (levels, fits) in [(252, true), (253, false)] {
+        let field = || [buried(levels, children(FLOW).into())];
+        let root = document("demo.deep")
+            .version(1, field())
+            .version(2, field())
+            .version(3, field())
+            .upgrade(1, move |mut root| {
+                let mut value = root.take("in")?;
+                for _ in 0..levels {
+                    value = value.into_fields()?.take("in")?;
+                }
+                let quote = Content::block("quote@1", Fields::new().with("body", value));
+                let wrap =
+                    |inner: Content, _| Fields::new().with("kind", "a").with("in", inner).into();
+                root.set("in", (0..levels).fold([quote].into(), wrap));
+                Ok(root)
+            })
+            .upgrade(2, Ok);
+        let catalogue = Catalogue::starter().document(root).build();
+        let catalogue = catalogue.expect("the declarations fit together");
+        let stored = json!({ "schema": "demo.deep@1", "in": buried_value(levels, json!(["A"])) });
+        let checked = check(&catalogue, &stored);
+        assert_eq!(checked.is_ok(), fits, "{levels}: {checked:?}");
+    }
 }
 
 #[test]
@@ -177,7 +289,7 @@ fn checking_visits_each_block_once_among_160_types() {
 #[test]
 fn a_declaration_lowers_limits_for_its_own_field() {
     let catalogue = lessons();
-    let code = |kind: nightfire::FieldKind, content: Value| {
+    let code = |kind: FieldKind, content: Value| {
         let ready = catalogue.field(field(kind)).expect("the field is valid");
         let stored = content.to_string();
         let refusal = catalogue
