@@ -1,4 +1,5 @@
 import { existsSync, statSync } from "node:fs";
+import { buildWasm } from "./build-wasm";
 
 const roots = process.argv.slice(2);
 if (roots.length === 0) {
@@ -42,6 +43,12 @@ if (failures.length > 0) {
 }
 
 files.sort();
+const needsWasm = files.some((file) =>
+  /(?:generated|wasm-conformance|schema-conformance)\.test\.ts$/.test(file)
+);
+if (needsWasm && !existsSync("dist/nightfire.wasm")) {
+  await buildWasm();
+}
 for (const file of files) {
   const args = ["bun"];
   if (component) {

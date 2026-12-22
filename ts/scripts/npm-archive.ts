@@ -3,7 +3,7 @@
 // it consumes these exact bytes and verifies them against the tag commit.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import {
@@ -34,6 +34,12 @@ export function writeCandidateManifest(args: {
   let version = "";
   for (const entry of authority.packages) {
     const packageDir = resolve(root, entry.path);
+    const wasmBinary = join(packageDir, "dist/nightfire.wasm");
+    if (!existsSync(wasmBinary)) {
+      throw new Error(
+        `missing built WASM binary at ${wasmBinary}; run effigy build:wasm before packing`
+      );
+    }
     // One pack per package, into the archive directory. `npm pack` writes the
     // tarball and prints its filename.
     const printed = execFileSync("npm", ["pack", "--pack-destination", archiveDir], {

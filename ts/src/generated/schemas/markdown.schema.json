@@ -1,0 +1,6 @@
+{
+  "$id": "markdown@1",
+  "$ref": "./catalogue.schema.json#/$defs/block:markdown",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "markdown@1"
+}

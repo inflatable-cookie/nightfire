@@ -89,6 +89,12 @@ impl CatalogueBuilder {
 #[derive(Debug, Clone)]
 pub struct ReadyField(HostField);
 
+impl ReadyField {
+    pub(crate) const fn as_host_field(&self) -> &HostField {
+        &self.0
+    }
+}
+
 /// What content was read as.
 #[derive(Clone, Copy)]
 pub(crate) enum Root<'a> {

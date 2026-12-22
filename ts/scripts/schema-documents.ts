@@ -58,16 +58,24 @@ const SUPPORTED_KEYWORDS = new Set([
   "$defs",
   "allOf",
   "anyOf",
+  "oneOf",
+  "not",
   "enum",
   "const",
   "type",
   "minLength",
+  "maxLength",
+  "pattern",
   "minimum",
+  "maximum",
   "minItems",
+  "maxItems",
   "uniqueItems",
   "items",
   "properties",
   "required",
+  "minProperties",
+  "maxProperties",
   "additionalProperties"
 ]);
 
@@ -133,7 +141,7 @@ export function assertSupportedSchema(schema: JsonSchema, path: string): void {
     }
   }
 
-  for (const keyword of ["allOf", "anyOf"] as const) {
+  for (const keyword of ["allOf", "anyOf", "oneOf"] as const) {
     const entries = schema[keyword];
     if (entries === undefined) {
       continue;
@@ -148,6 +156,10 @@ export function assertSupportedSchema(schema: JsonSchema, path: string): void {
         `${path}#/${keyword}/${index}`
       );
     });
+  }
+
+  if (schema.not !== undefined) {
+    assertSupportedSchema(requireJsonSchema(schema.not, `${path}#/not`), `${path}#/not`);
   }
 
   if (schema.items !== undefined) {
@@ -177,28 +189,33 @@ export function asObject(value: unknown): JsonObject | null {
   return isJsonObject(value) ? value : null;
 }
 
-export async function loadPublishedSchemas(): Promise<SchemaCatalog> {
-  if (cached) {
-    return cached;
-  }
-
+export async function loadSchemasFromDir(root: string): Promise<SchemaCatalog> {
+  const dir = resolve(root);
   const documents = new Map<string, JsonObject>();
   const rawDocuments = new Map<string, string>();
   const glob = new Bun.Glob("**/*.schema.json");
 
-  for await (const entry of glob.scan({ cwd: schemaRoot, onlyFiles: true })) {
-    const path = resolve(schemaRoot, entry);
+  for await (const entry of glob.scan({ cwd: dir, onlyFiles: true })) {
+    const path = resolve(dir, entry);
     const raw = await Bun.file(path).text();
     rawDocuments.set(path, raw);
     const document: unknown = JSON.parse(raw);
     if (!isJsonObject(document)) {
-      fail(`${entry}: a published schema document must be a JSON object`);
+      fail(`${entry}: a schema document must be a JSON object`);
     }
     assertSupportedSchema(document, entry);
     documents.set(path, document);
   }
 
-  cached = { repoRoot, schemaRoot, documents, rawDocuments };
+  return { repoRoot, schemaRoot: dir, documents, rawDocuments };
+}
+
+export async function loadPublishedSchemas(): Promise<SchemaCatalog> {
+  if (cached) {
+    return cached;
+  }
+
+  cached = await loadSchemasFromDir(schemaRoot);
   return cached;
 }
 
@@ -326,6 +343,31 @@ export function validate(
     errors.push(`${instancePath}: does not match any allowed shape`);
   }
 
+  const oneOf: Array<unknown> = Array.isArray(schema.oneOf) ? schema.oneOf : [];
+  if (oneOf.length > 0) {
+    const matches = oneOf.filter(
+      (child) =>
+        validate(catalog, value, requireJsonSchema(child, schemaPath), schemaPath, instancePath)
+          .length === 0
+    ).length;
+    if (matches !== 1) {
+      errors.push(`${instancePath}: expected exactly 1 oneOf match, found ${matches}`);
+    }
+  }
+
+  if (schema.not !== undefined) {
+    const notErrors = validate(
+      catalog,
+      value,
+      requireJsonSchema(schema.not, schemaPath),
+      schemaPath,
+      instancePath
+    );
+    if (notErrors.length === 0) {
+      errors.push(`${instancePath}: matched forbidden schema`);
+    }
+  }
+
   if (Array.isArray(schema.enum) && !schema.enum.some((entry) => jsonEqual(entry, value))) {
     errors.push(`${instancePath}: value is not in enum`);
   }
@@ -341,20 +383,33 @@ export function validate(
     }
   }
 
-  if (
-    typeof value === "string" &&
-    typeof schema.minLength === "number" &&
-    value.length < schema.minLength
-  ) {
-    errors.push(`${instancePath}: shorter than minLength ${schema.minLength}`);
+  if (typeof value === "string") {
+    const charLength = Array.from(value).length;
+    if (typeof schema.minLength === "number" && charLength < schema.minLength) {
+      errors.push(`${instancePath}: shorter than minLength ${schema.minLength}`);
+    }
+    if (typeof schema.maxLength === "number" && charLength > schema.maxLength) {
+      errors.push(`${instancePath}: longer than maxLength ${schema.maxLength}`);
+    }
+    if (typeof schema.pattern === "string" && !new RegExp(schema.pattern, "u").test(value)) {
+      errors.push(`${instancePath}: does not match pattern ${schema.pattern}`);
+    }
   }
-  if (typeof value === "number" && typeof schema.minimum === "number" && value < schema.minimum) {
-    errors.push(`${instancePath}: smaller than minimum ${schema.minimum}`);
+  if (typeof value === "number") {
+    if (typeof schema.minimum === "number" && value < schema.minimum) {
+      errors.push(`${instancePath}: smaller than minimum ${schema.minimum}`);
+    }
+    if (typeof schema.maximum === "number" && value > schema.maximum) {
+      errors.push(`${instancePath}: larger than maximum ${schema.maximum}`);
+    }
   }
 
   if (Array.isArray(value)) {
     if (typeof schema.minItems === "number" && value.length < schema.minItems) {
       errors.push(`${instancePath}: shorter than minItems ${schema.minItems}`);
+    }
+    if (typeof schema.maxItems === "number" && value.length > schema.maxItems) {
+      errors.push(`${instancePath}: longer than maxItems ${schema.maxItems}`);
     }
     if (schema.uniqueItems === true) {
       const unique = value.every((entry, index) =>
@@ -376,6 +431,13 @@ export function validate(
 
   const object = asObject(value);
   if (object) {
+    const keyCount = Object.keys(object).length;
+    if (typeof schema.minProperties === "number" && keyCount < schema.minProperties) {
+      errors.push(`${instancePath}: fewer than minProperties ${schema.minProperties}`);
+    }
+    if (typeof schema.maxProperties === "number" && keyCount > schema.maxProperties) {
+      errors.push(`${instancePath}: more than maxProperties ${schema.maxProperties}`);
+    }
     const required = Array.isArray(schema.required) ? schema.required : [];
     for (const key of required) {
       if (typeof key === "string" && !Object.hasOwn(object, key)) {

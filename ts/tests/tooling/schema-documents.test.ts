@@ -22,19 +22,19 @@ function errors(value: unknown, schema: JsonSchema): Array<string> {
 describe("tooling/schema-documents", () => {
   it("refuses an unsupported keyword at the document's top level", () => {
     expect(() =>
-      assertSupportedSchema({ type: "string", pattern: "^a" }, "synthetic.schema.json")
-    ).toThrow(/unsupported JSON Schema keyword `pattern`/);
+      assertSupportedSchema({ type: "string", format: "uri" }, "synthetic.schema.json")
+    ).toThrow(/unsupported JSON Schema keyword `format`/);
   });
 
   it("refuses an unsupported keyword nested in properties, items and combinators", () => {
     const nested: JsonSchema = {
       type: "object",
       properties: {
-        rows: { type: "array", items: { type: "string", maxLength: 2 } }
+        rows: { type: "array", items: { type: "string", contentEncoding: "base64" } }
       }
     };
     expect(() => assertSupportedSchema(nested, "synthetic.schema.json")).toThrow(
-      /unsupported JSON Schema keyword `maxLength`/
+      /unsupported JSON Schema keyword `contentEncoding`/
     );
     expect(() =>
       assertSupportedSchema(
@@ -125,8 +125,8 @@ describe("tooling/schema-documents", () => {
 
   it("refuses an unsupported keyword beside $ref", () => {
     expect(() =>
-      assertSupportedSchema({ $ref: "#/$defs/name", pattern: "^a" }, "synthetic.schema.json")
-    ).toThrow(/unsupported JSON Schema keyword `pattern`/);
+      assertSupportedSchema({ $ref: "#/$defs/name", format: "uri" }, "synthetic.schema.json")
+    ).toThrow(/unsupported JSON Schema keyword `format`/);
   });
 
   it("accepts a value that matches any member of an array-form type", () => {

@@ -19,7 +19,7 @@ if (!cargoVersion) {
 if (npmVersion !== cargoVersion) {
   throw new Error(`version mismatch: npm ${String(npmVersion)}, Cargo ${cargoVersion}`);
 }
-for (const name of ["nightfire", "nightfire-json"]) {
+for (const name of ["nightfire", "nightfire-json", "nightfire-wasm"]) {
   const crate = await Bun.file(`rust/${name}/Cargo.toml`).text();
   if (
     !crate.split("\n").includes(`name = "${name}"`) ||
@@ -32,19 +32,21 @@ for (const name of ["nightfire", "nightfire-json"]) {
 }
 
 // `cargo package` needs a version beside the path, and it must be this one.
-const jsonDependency = workspace.match(/^nightfire-json = \{.*version = "=([^"]+)".*\}$/m)?.[1];
-if (jsonDependency !== cargoVersion) {
-  throw new Error(
-    `Cargo.toml must pin nightfire-json to =${cargoVersion}, found ${String(jsonDependency)}`
-  );
+for (const dep of ["nightfire", "nightfire-json"]) {
+  const pinned = workspace.match(new RegExp(`^${dep} = \\{.*version = "=([^"]+)".*\\}$`, "m"))?.[1];
+  if (pinned !== cargoVersion) {
+    throw new Error(`Cargo.toml must pin ${dep} to =${cargoVersion}, found ${String(pinned)}`);
+  }
 }
 
-// TypeScript stays on the 0.x fixtures until its own 1.0 stages replace them.
+// TypeScript runs v2 through WASM and keeps v1 until stage 4 removes 0.x.
 const v2Fixtures = [...new Bun.Glob("*.json").scanSync("fixtures/wire/v2")].map(
   (name) => `fixtures/wire/v2/${name}`
 );
+const wasmFixtures = v2Fixtures.filter((path) => !path.endsWith("/upgraded.json"));
 const consumers: Array<[string, Array<string>]> = [
   ["ts/tests/wire/conformance.test.ts", ["fixtures/wire/v1/nightfire-values.json"]],
+  ["ts/tests/wire/wasm-conformance.test.ts", wasmFixtures],
   ["rust/nightfire/tests/wire_conformance.rs", v2Fixtures]
 ];
 for (const [test, fixtures] of consumers) {

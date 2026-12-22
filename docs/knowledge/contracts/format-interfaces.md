@@ -1,8 +1,9 @@
 # Format interfaces
 
 How code declares, checks, reads, renders and edits
-[content format 1.0](../domain/content-format.md). Stages 1a through 1c provide the Rust
-crates. Later stages implement the TypeScript interfaces.
+[content format 1.0](../domain/content-format.md). Stages 1a through 2 provide the Rust
+crates, WASM crate and loader, generator, and generated starter types and schemas. Later
+stages implement the 1.0 renderer and editor.
 
 Stage 1a clarification: the copied refusal vector file includes eight reader
 cases. Praxis keeps running those cases because the readers stay there. Its

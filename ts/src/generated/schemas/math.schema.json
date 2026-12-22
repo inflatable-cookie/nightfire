@@ -1,0 +1,6 @@
+{
+  "$id": "math@1",
+  "$ref": "./catalogue.schema.json#/$defs/block:math",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "math@1"
+}

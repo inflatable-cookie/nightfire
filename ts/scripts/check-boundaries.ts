@@ -231,8 +231,16 @@ async function main(): Promise<void> {
     }
   }
 
-  const rustFiles = (await sourceFiles("rust/nightfire")).filter((path) => path.endsWith(".rs"));
-  for (const path of ["Cargo.toml", "rust/nightfire/Cargo.toml", ...rustFiles]) {
+  const rustFiles = [
+    ...(await sourceFiles("rust/nightfire")),
+    ...(await sourceFiles("rust/nightfire-wasm"))
+  ].filter((path) => path.endsWith(".rs"));
+  for (const path of [
+    "Cargo.toml",
+    "rust/nightfire/Cargo.toml",
+    "rust/nightfire-wasm/Cargo.toml",
+    ...rustFiles
+  ]) {
     const source = await Bun.file(path).text();
     if (/underlay|acowtancy|froyo|bovine|dairy/i.test(source)) {
       throw new Error(`forbidden product or Underlay Rust source: ${path}`);
@@ -258,6 +266,9 @@ async function main(): Promise<void> {
 
   function resolveSourceImport(importer: string, specifier: string): string | null {
     if (!specifier.startsWith(".")) {
+      return null;
+    }
+    if (specifier.endsWith(".json")) {
       return null;
     }
     const base = normalize(join(dirname(importer), specifier)).replace(/\.js$/, "");
@@ -384,12 +395,36 @@ async function main(): Promise<void> {
     );
   }
 
-  for (const entrypoint of ["ts/src/core.ts", "ts/src/validation.ts", "ts/src/index.ts"]) {
+  for (const entrypoint of [
+    "ts/src/core.ts",
+    "ts/src/validation.ts",
+    "ts/src/index.ts",
+    "ts/src/format.ts",
+    "ts/src/wasm.ts"
+  ]) {
     for (const path of await sourceGraph(entrypoint)) {
       const source = await Bun.file(path).text();
       if (hasSvelteRuntimeEdge(path, source)) {
         throw new Error(`${entrypoint} has a Svelte runtime edge through ${path}`);
       }
+    }
+  }
+
+  // Learner-facing renderer entry points and the Svelte-free core/format entry
+  // points must never reach the editor-only WASM loader.
+  const wasmModule = normalize("ts/src/wasm.ts");
+  for (const entrypoint of [
+    "ts/src/index.ts",
+    "ts/src/core.ts",
+    "ts/src/validation.ts",
+    "ts/src/format.ts",
+    "ts/src/renderer.ts",
+    "ts/src/render-registrations.ts",
+    "ts/src/rich-text.ts",
+    "ts/src/core-blocks.ts"
+  ]) {
+    if ((await sourceGraph(entrypoint)).includes(wasmModule)) {
+      throw new Error(`${entrypoint} reaches the editor-only WASM loader (${wasmModule})`);
     }
   }
 
@@ -464,13 +499,20 @@ async function main(): Promise<void> {
   const editorMarkers = blockEditorModules.map((path) =>
     path.replace(/^ts\/src\//, "").replace(/\.ts$/, "")
   );
-  for (const marker of ["editor-registrations", ...editorMarkers, "registerBlockEditor(", POODLE]) {
+  for (const marker of [
+    "editor-registrations",
+    ...editorMarkers,
+    "registerBlockEditor(",
+    POODLE,
+    "nightfire.wasm",
+    "loadNightfireWasm"
+  ]) {
     if (renderer.text.includes(marker)) {
-      throw new Error(`renderer bundle contains editor/registration marker: ${marker}`);
+      throw new Error(`renderer bundle contains editor/registration/WASM marker: ${marker}`);
     }
   }
-  if (renderCatalog.text.includes(POODLE)) {
-    throw new Error(`render catalog bundle contains a Poodle import`);
+  if (renderCatalog.text.includes(POODLE) || renderCatalog.text.includes("nightfire.wasm")) {
+    throw new Error(`render catalog bundle contains a Poodle or WASM import`);
   }
   for (const input of renderer.inputs) {
     if (isEditorModule(input)) {

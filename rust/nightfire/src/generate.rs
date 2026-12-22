@@ -1,0 +1,1009 @@
+//! Generates `catalogue.json`, TypeScript types, and JSON Schemas from a [`Catalogue`].
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+    fs, io,
+    path::Path,
+};
+
+use serde_json::{json, Map, Value};
+
+use crate::{
+    catalogue::{accepted, Catalogue, ReadyField},
+    declare::{Field, Id, Kind, Parts, TextStyle, FLOW, INLINE},
+    limits,
+};
+
+const JSON_SCHEMA_DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
+
+/// All generated artifacts for one [`Catalogue`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Generated {
+    /// Current declarations as `catalogue.json`.
+    pub catalogue_json: String,
+    /// TypeScript types for stored and reading forms of each current block and document.
+    pub types_ts: String,
+    /// One JSON Schema 2020-12 file per block, keyed by `<block-name>.schema.json`.
+    pub block_schemas: BTreeMap<String, String>,
+    /// Combined JSON Schema 2020-12 file (`catalogue.schema.json`) for editor tools.
+    pub combined_schema: String,
+}
+
+impl Generated {
+    /// Writes all generated files under `dir`:
+    /// - `<dir>/catalogue.json`
+    /// - `<dir>/types.ts`
+    /// - `<dir>/schemas/catalogue.schema.json`
+    /// - `<dir>/schemas/<block>.schema.json`
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error if any directory or file cannot be written.
+    pub fn write_to(&self, dir: impl AsRef<Path>) -> io::Result<()> {
+        let dir = dir.as_ref();
+        let schemas_dir = dir.join("schemas");
+        fs::create_dir_all(&schemas_dir)?;
+        fs::write(dir.join("catalogue.json"), &self.catalogue_json)?;
+        fs::write(dir.join("types.ts"), &self.types_ts)?;
+        fs::write(
+            schemas_dir.join("catalogue.schema.json"),
+            &self.combined_schema,
+        )?;
+        for (filename, content) in &self.block_schemas {
+            fs::write(schemas_dir.join(filename), content)?;
+        }
+        Ok(())
+    }
+}
+
+/// Configures generation for a [`Catalogue`] and optional named host fields.
+pub struct Generator<'a> {
+    catalogue: &'a Catalogue,
+    fields: BTreeMap<String, ReadyField>,
+}
+
+impl<'a> Generator<'a> {
+    /// Starts a generator for `catalogue`.
+    #[must_use]
+    pub fn new(catalogue: &'a Catalogue) -> Self {
+        Self {
+            catalogue,
+            fields: BTreeMap::new(),
+        }
+    }
+
+    /// Includes a proved standalone host field in `catalogue.json` and the combined schema.
+    #[must_use]
+    pub fn field(mut self, name: impl Into<String>, field: ReadyField) -> Self {
+        self.fields.insert(name.into(), field);
+        self
+    }
+
+    /// Produces `catalogue.json`, TypeScript types, per-block schemas and the combined schema.
+    #[must_use]
+    pub fn generate(&self) -> Generated {
+        let data = self.catalogue.to_data_with_fields(&self.fields);
+        let catalogue_json =
+            pretty_json(&serde_json::to_value(&data).expect("catalogue serializes"));
+        let types_ts = generate_types(self.catalogue);
+        let (combined_schema, block_schemas) = generate_schemas(self.catalogue, &self.fields);
+        Generated {
+            catalogue_json,
+            types_ts,
+            block_schemas,
+            combined_schema,
+        }
+    }
+}
+
+impl Catalogue {
+    /// Generates `catalogue.json`, TypeScript types, and JSON Schemas for this catalogue.
+    #[must_use]
+    pub fn generate(&self) -> Generated {
+        Generator::new(self).generate()
+    }
+}
+
+fn pretty_json(value: &Value) -> String {
+    let mut out = serde_json::to_string_pretty(value).expect("JSON value serializes");
+    out.push('\n');
+    out
+}
+
+// ---------------------------------------------------------------------------
+// TypeScript types
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Stored,
+    Read,
+}
+
+impl Form {
+    const fn prefix(self) -> &'static str {
+        match self {
+            Self::Stored => "Stored",
+            Self::Read => "Read",
+        }
+    }
+}
+
+fn pascal_case(name: &str) -> String {
+    let mut out = String::new();
+    for segment in name.split(['.', '-', '_']) {
+        let mut chars = segment.chars();
+        if let Some(first) = chars.next() {
+            out.push(first.to_ascii_uppercase());
+            out.push_str(chars.as_str());
+        }
+    }
+    out
+}
+
+fn block_type_name(form: Form, name: &str) -> String {
+    format!("{}{}Block", form.prefix(), pascal_case(name))
+}
+
+fn doc_type_name(form: Form, name: &str) -> String {
+    format!("{}{}Document", form.prefix(), pascal_case(name))
+}
+
+fn paragraph_is_v1(catalogue: &Catalogue) -> bool {
+    catalogue
+        .blocks
+        .get("paragraph")
+        .is_some_and(|block| block.decl.current() == 1)
+}
+
+fn generate_types(catalogue: &Catalogue) -> String {
+    let mut out = String::new();
+    out.push_str("// Generated by nightfire. Do not edit by hand.\n\n");
+    out.push_str(
+        "export type TextStyle =\n  | \"strong\"\n  | \"emphasis\"\n  | \"strike\"\n  | \"code\"\n  | \"superscript\"\n  | \"subscript\";\n\n",
+    );
+    out.push_str(
+        "export type StyledText = {\n  readonly text: string;\n  readonly styles: ReadonlyArray<TextStyle>;\n};\n\n",
+    );
+    out.push_str("export type InlineBreak = {\n  readonly break: true;\n};\n\n");
+    out.push_str("export type InlineMath = {\n  readonly math: string;\n};\n\n");
+    out.push_str(
+        "export type LinkInlinePiece = string | StyledText | InlineBreak | InlineMath;\n\n",
+    );
+    out.push_str("export type LinkInline = string | ReadonlyArray<LinkInlinePiece>;\n\n");
+    out.push_str(
+        "export type InlineLink = {\n  readonly link: string;\n  readonly text: LinkInline;\n};\n\n",
+    );
+    out.push_str(
+        "export type InlinePiece<TBlock = never> =\n  | string\n  | StyledText\n  | InlineLink\n  | InlineBreak\n  | InlineMath\n  | TBlock;\n\n",
+    );
+    out.push_str(
+        "export type Inline<TBlock = never> = string | ReadonlyArray<InlinePiece<TBlock>>;\n\n",
+    );
+    out.push_str(
+        "export type ReadingForm<TContent = unknown> = {\n  readonly read: \"nightfire.read@1\";\n  readonly fields: Readonly<Record<string, unknown>>;\n  readonly content: TContent;\n};\n",
+    );
+
+    for (name, block) in &catalogue.blocks {
+        let current = block.decl.current();
+        let version = block
+            .decl
+            .version(current)
+            .expect("a built block always has a current version");
+        for form in [Form::Stored, Form::Read] {
+            out.push('\n');
+            let _ = writeln!(out, "export type {} = {{", block_type_name(form, name));
+            let _ = writeln!(out, "  readonly type: \"{name}@{current}\";");
+            write_id_field(&mut out, &block.decl.ids, 2);
+            for field in &version.fields {
+                write_ts_field(&mut out, catalogue, form, field, 2);
+            }
+            out.push_str("};\n");
+        }
+    }
+
+    for (name, document) in &catalogue.documents {
+        let current = document.decl.current();
+        let version = document
+            .decl
+            .version(current)
+            .expect("a built document always has a current version");
+        for form in [Form::Stored, Form::Read] {
+            out.push('\n');
+            let _ = writeln!(out, "export type {} = {{", doc_type_name(form, name));
+            let _ = writeln!(out, "  readonly schema: \"{name}@{current}\";");
+            write_id_field(&mut out, &document.decl.ids, 2);
+            for field in &version.fields {
+                write_ts_field(&mut out, catalogue, form, field, 2);
+            }
+            out.push_str("};\n");
+        }
+    }
+
+    // Group unions: always emit Flow and Inline unions.
+    let mut groups: BTreeSet<&str> = BTreeSet::from([FLOW, INLINE]);
+    for block in catalogue.blocks.values() {
+        for group in &block.groups {
+            groups.insert(group.as_str());
+        }
+    }
+    for group in groups {
+        let members: Vec<&str> = catalogue
+            .members
+            .get(group)
+            .into_iter()
+            .flat_map(|set| set.iter().map(String::as_str))
+            .collect();
+        for form in [Form::Stored, Form::Read] {
+            out.push('\n');
+            let alias = format!("{}{}Block", form.prefix(), pascal_case(group));
+            write_ts_union(
+                &mut out,
+                &alias,
+                &members
+                    .iter()
+                    .map(|name| block_type_name(form, name))
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
+
+    // All-block unions and type-keyed maps.
+    let all_blocks: Vec<&str> = catalogue.blocks.keys().map(String::as_str).collect();
+    for form in [Form::Stored, Form::Read] {
+        out.push('\n');
+        let alias = format!("{}Block", form.prefix());
+        write_ts_union(
+            &mut out,
+            &alias,
+            &all_blocks
+                .iter()
+                .map(|name| block_type_name(form, name))
+                .collect::<Vec<_>>(),
+        );
+
+        out.push('\n');
+        let _ = writeln!(out, "export type {}BlockByType = {{", form.prefix());
+        for name in &all_blocks {
+            let version = catalogue.blocks[*name].decl.current();
+            let _ = writeln!(
+                out,
+                "  readonly \"{name}@{version}\": {};",
+                block_type_name(form, name)
+            );
+        }
+        out.push_str("};\n");
+    }
+
+    if !catalogue.documents.is_empty() {
+        let all_docs: Vec<&str> = catalogue.documents.keys().map(String::as_str).collect();
+        for form in [Form::Stored, Form::Read] {
+            out.push('\n');
+            let alias = format!("{}Document", form.prefix());
+            write_ts_union(
+                &mut out,
+                &alias,
+                &all_docs
+                    .iter()
+                    .map(|name| doc_type_name(form, name))
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
+
+    out
+}
+
+fn write_ts_union(out: &mut String, alias: &str, members: &[String]) {
+    if members.is_empty() {
+        let _ = writeln!(out, "export type {alias} = never;");
+    } else if members.len() == 1 {
+        let _ = writeln!(out, "export type {alias} = {};", members[0]);
+    } else {
+        let _ = writeln!(out, "export type {alias} =");
+        for (index, member) in members.iter().enumerate() {
+            let suffix = if index + 1 == members.len() { ";" } else { "" };
+            let _ = writeln!(out, "  | {member}{suffix}");
+        }
+    }
+}
+
+fn write_id_field(out: &mut String, id: &Id, indent: usize) {
+    let pad = " ".repeat(indent);
+    let optional = if id.required { "" } else { "?" };
+    let _ = writeln!(out, "{pad}readonly id{optional}: string;");
+}
+
+fn write_ts_field(
+    out: &mut String,
+    catalogue: &Catalogue,
+    form: Form,
+    field: &Field,
+    indent: usize,
+) {
+    let pad = " ".repeat(indent);
+    let optional = if field.required { "" } else { "?" };
+    let ts_type = ts_kind(catalogue, form, &field.kind, indent);
+    let _ = writeln!(out, "{pad}readonly {}{optional}: {ts_type};", field.name);
+}
+
+fn ts_kind(catalogue: &Catalogue, form: Form, kind: &Kind, indent: usize) -> String {
+    match kind {
+        Kind::Text(text) => {
+            if form == Form::Read && text.style == TextStyle::Markdown {
+                ts_children(catalogue, form, &catalogue.markdown_accepts)
+            } else {
+                "string".to_owned()
+            }
+        }
+        Kind::Inline(inline) => {
+            let names = accepted(&catalogue.members, &inline.accepts);
+            if names.is_empty() {
+                "Inline".to_owned()
+            } else if inline.accepts.len() == 1 && inline.accepts.contains(INLINE) {
+                format!("Inline<{}InlineBlock>", form.prefix())
+            } else {
+                let union = names
+                    .iter()
+                    .map(|name| block_type_name(form, name))
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                format!("Inline<{union}>")
+            }
+        }
+        Kind::Integer(_) => "number".to_owned(),
+        Kind::Flag => "true".to_owned(),
+        Kind::Choice(choice) => choice
+            .words
+            .iter()
+            .map(|word| format!("\"{word}\""))
+            .collect::<Vec<_>>()
+            .join(" | "),
+        Kind::Set(set) => {
+            let words = set
+                .words
+                .iter()
+                .map(|word| format!("\"{word}\""))
+                .collect::<Vec<_>>()
+                .join(" | ");
+            format!("ReadonlyArray<{words}>")
+        }
+        Kind::Media(_) | Kind::Link | Kind::Reference(_) => "string".to_owned(),
+        Kind::Children(children) => ts_children(catalogue, form, &children.accepts),
+        Kind::Parts(parts) => {
+            let obj = ts_object(catalogue, form, Some(&parts.ids), &parts.fields, indent);
+            if parts.short.is_some() && paragraph_is_v1(catalogue) {
+                format!("ReadonlyArray<string | {obj}>")
+            } else {
+                format!("ReadonlyArray<{obj}>")
+            }
+        }
+        Kind::Variants(variants) => variants
+            .iter()
+            .map(|(variant_kind, fields)| {
+                let mut body = String::from("{\n");
+                let pad = " ".repeat(indent + 2);
+                let _ = writeln!(body, "{pad}readonly kind: \"{variant_kind}\";");
+                for field in fields {
+                    write_ts_field(&mut body, catalogue, form, field, indent + 2);
+                }
+                let _ = write!(body, "{}}}", " ".repeat(indent));
+                body
+            })
+            .collect::<Vec<_>>()
+            .join(" | "),
+        Kind::Opaque(_) => "unknown".to_owned(),
+    }
+}
+
+fn ts_children(catalogue: &Catalogue, form: Form, accepts: &BTreeSet<String>) -> String {
+    let names = accepted(&catalogue.members, accepts);
+    let mut parts = Vec::new();
+    if paragraph_is_v1(catalogue) && names.contains("paragraph") {
+        parts.push("string".to_owned());
+    }
+    if accepts.len() == 1 && accepts.contains(FLOW) {
+        parts.push(format!("{}FlowBlock", form.prefix()));
+    } else {
+        for name in names {
+            parts.push(block_type_name(form, name));
+        }
+    }
+    if parts.is_empty() {
+        "ReadonlyArray<never>".to_owned()
+    } else {
+        format!("ReadonlyArray<{}>", parts.join(" | "))
+    }
+}
+
+fn ts_object(
+    catalogue: &Catalogue,
+    form: Form,
+    id: Option<&Id>,
+    fields: &[Field],
+    indent: usize,
+) -> String {
+    let mut out = String::from("{\n");
+    if let Some(id) = id {
+        write_id_field(&mut out, id, indent + 2);
+    }
+    for field in fields {
+        write_ts_field(&mut out, catalogue, form, field, indent + 2);
+    }
+    let _ = write!(out, "{}}}", " ".repeat(indent));
+    out
+}
+
+// ---------------------------------------------------------------------------
+// JSON Schema 2020-12
+// ---------------------------------------------------------------------------
+
+fn generate_schemas(
+    catalogue: &Catalogue,
+    host_fields: &BTreeMap<String, ReadyField>,
+) -> (String, BTreeMap<String, String>) {
+    let mut defs = Map::new();
+    add_common_defs(&mut defs);
+
+    for (name, block) in &catalogue.blocks {
+        let current = block.decl.current();
+        let version = block
+            .decl
+            .version(current)
+            .expect("a built block always has a current version");
+        let schema = block_schema(
+            catalogue,
+            "type",
+            &format!("{name}@{current}"),
+            &block.decl.ids,
+            &version.fields,
+            None,
+        );
+        defs.insert(format!("block:{name}"), schema);
+
+        if name == "paragraph" && current == 1 {
+            defs.insert(
+                "block_in_children:paragraph".to_owned(),
+                json!({
+                    "allOf": [
+                        { "$ref": "#/$defs/block:paragraph" },
+                        {
+                            "not": {
+                                "type": "object",
+                                "required": ["type", "text"],
+                                "maxProperties": 2,
+                                "properties": {
+                                    "type": { "const": "paragraph@1" },
+                                    "text": { "type": "string" }
+                                }
+                            }
+                        }
+                    ]
+                }),
+            );
+        }
+    }
+
+    for (name, doc) in &catalogue.documents {
+        let current = doc.decl.current();
+        let version = doc
+            .decl
+            .version(current)
+            .expect("a built document always has a current version");
+        let scope = doc.narrow.allow.as_ref().map(|allow| {
+            let allowed = accepted(&catalogue.members, allow);
+            let prefix = format!("narrow:document:{name}:");
+            add_narrow_block_defs(&mut defs, catalogue, &prefix, &allowed);
+            (prefix, allowed)
+        });
+        let scope_ref = scope
+            .as_ref()
+            .map(|(prefix, allowed)| (prefix.as_str(), allowed));
+        let schema = block_schema(
+            catalogue,
+            "schema",
+            &format!("{name}@{current}"),
+            &doc.decl.ids,
+            &version.fields,
+            scope_ref,
+        );
+        defs.insert(format!("document:{name}"), schema);
+    }
+
+    for (name, ready) in host_fields {
+        let host = ready.as_host_field();
+        let scope = host.narrow.allow.as_ref().map(|allow| {
+            let allowed = accepted(&catalogue.members, allow);
+            let prefix = format!("narrow:field:{name}:");
+            add_narrow_block_defs(&mut defs, catalogue, &prefix, &allowed);
+            (prefix, allowed)
+        });
+        let scope_ref = scope
+            .as_ref()
+            .map(|(prefix, allowed)| (prefix.as_str(), allowed));
+        let schema = kind_schema(catalogue, &host.kind, true, scope_ref);
+        defs.insert(format!("field:{name}"), schema);
+    }
+
+    let root_branches: Vec<Value> = if catalogue.documents.is_empty() {
+        catalogue
+            .blocks
+            .keys()
+            .map(|name| json!({ "$ref": format!("#/$defs/block:{name}") }))
+            .collect()
+    } else {
+        catalogue
+            .documents
+            .keys()
+            .map(|name| json!({ "$ref": format!("#/$defs/document:{name}") }))
+            .collect()
+    };
+
+    let combined = json!({
+        "$schema": JSON_SCHEMA_DRAFT,
+        "$id": "nightfire.catalogue.schema@1",
+        "title": "Nightfire catalogue schema",
+        "oneOf": root_branches,
+        "$defs": defs
+    });
+
+    let mut per_block = BTreeMap::new();
+    for (name, block) in &catalogue.blocks {
+        let current = block.decl.current();
+        let doc = json!({
+            "$schema": JSON_SCHEMA_DRAFT,
+            "$id": format!("{name}@{current}"),
+            "title": format!("{name}@{current}"),
+            "$ref": format!("./catalogue.schema.json#/$defs/block:{name}")
+        });
+        per_block.insert(format!("{name}.schema.json"), pretty_json(&doc));
+    }
+
+    (pretty_json(&combined), per_block)
+}
+
+fn add_common_defs(defs: &mut Map<String, Value>) {
+    defs.insert(
+        "id".to_owned(),
+        json!({
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        }),
+    );
+    defs.insert(
+        "media".to_owned(),
+        json!({
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_.-]+$"
+        }),
+    );
+    defs.insert(
+        "link".to_owned(),
+        json!({
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(https?://[^/\\\\?#:@\\s][^\\s]*|mailto:[^\\s]+|tel:[^\\s]+|media:[A-Za-z0-9_.-]{1,128}|#[a-z0-9][a-z0-9_-]{0,63}|/([^/\\\\\\s][^\\s]*)?)$"
+        }),
+    );
+    defs.insert(
+        "plain_non_empty".to_owned(),
+        json!({
+            "type": "string",
+            "minLength": 1,
+            "maxLength": limits::PLAIN_CHARS
+        }),
+    );
+    defs.insert(
+        "text_style".to_owned(),
+        json!({
+            "type": "string",
+            "enum": ["strong", "emphasis", "strike", "code", "superscript", "subscript"]
+        }),
+    );
+    defs.insert(
+        "styled_text".to_owned(),
+        json!({
+            "type": "object",
+            "required": ["text", "styles"],
+            "additionalProperties": false,
+            "properties": {
+                "text": { "$ref": "#/$defs/plain_non_empty" },
+                "styles": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/text_style" },
+                    "minItems": 1,
+                    "maxItems": 6,
+                    "uniqueItems": true
+                }
+            }
+        }),
+    );
+    defs.insert(
+        "inline_break".to_owned(),
+        json!({
+            "type": "object",
+            "required": ["break"],
+            "additionalProperties": false,
+            "properties": {
+                "break": { "const": true }
+            }
+        }),
+    );
+    defs.insert(
+        "inline_math".to_owned(),
+        json!({
+            "type": "object",
+            "required": ["math"],
+            "additionalProperties": false,
+            "properties": {
+                "math": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": limits::LONG_CHARS
+                }
+            }
+        }),
+    );
+    defs.insert(
+        "link_inline_piece".to_owned(),
+        json!({
+            "oneOf": [
+                { "$ref": "#/$defs/plain_non_empty" },
+                { "$ref": "#/$defs/styled_text" },
+                { "$ref": "#/$defs/inline_break" },
+                { "$ref": "#/$defs/inline_math" }
+            ]
+        }),
+    );
+    defs.insert(
+        "link_inline".to_owned(),
+        json!({
+            "oneOf": [
+                { "$ref": "#/$defs/plain_non_empty" },
+                {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/link_inline_piece" },
+                    "minItems": 1,
+                    "maxItems": limits::PIECES,
+                    "not": {
+                        "type": "array",
+                        "maxItems": 1,
+                        "items": { "type": "string" }
+                    }
+                }
+            ]
+        }),
+    );
+    defs.insert(
+        "inline_link".to_owned(),
+        json!({
+            "type": "object",
+            "required": ["link", "text"],
+            "additionalProperties": false,
+            "properties": {
+                "link": { "$ref": "#/$defs/link" },
+                "text": { "$ref": "#/$defs/link_inline" }
+            }
+        }),
+    );
+}
+
+type NarrowScope<'a> = (&'a str, &'a BTreeSet<&'a str>);
+
+fn add_narrow_block_defs(
+    defs: &mut Map<String, Value>,
+    catalogue: &Catalogue,
+    prefix: &str,
+    allowed: &BTreeSet<&str>,
+) {
+    let scope = Some((prefix, allowed));
+    for name in allowed {
+        let Some(block) = catalogue.blocks.get(*name) else {
+            continue;
+        };
+        let current = block.decl.current();
+        let version = block
+            .decl
+            .version(current)
+            .expect("a built block always has a current version");
+        let schema = block_schema(
+            catalogue,
+            "type",
+            &format!("{name}@{current}"),
+            &block.decl.ids,
+            &version.fields,
+            scope,
+        );
+        defs.insert(format!("{prefix}block:{name}"), schema);
+        if *name == "paragraph" && current == 1 {
+            defs.insert(
+                format!("{prefix}block_in_children:paragraph"),
+                json!({
+                    "allOf": [
+                        { "$ref": format!("#/$defs/{prefix}block:paragraph") },
+                        {
+                            "not": {
+                                "type": "object",
+                                "required": ["type", "text"],
+                                "maxProperties": 2,
+                                "properties": {
+                                    "type": { "const": "paragraph@1" },
+                                    "text": { "type": "string" }
+                                }
+                            }
+                        }
+                    ]
+                }),
+            );
+        }
+    }
+}
+
+fn block_schema(
+    catalogue: &Catalogue,
+    key: &str,
+    tag: &str,
+    id: &Id,
+    fields: &[Field],
+    scope: Option<NarrowScope<'_>>,
+) -> Value {
+    let mut properties = Map::new();
+    let mut required_keys = vec![Value::String(key.to_owned())];
+    properties.insert(key.to_owned(), json!({ "const": tag }));
+    properties.insert("id".to_owned(), json!({ "$ref": "#/$defs/id" }));
+    if id.required {
+        required_keys.push(Value::String("id".to_owned()));
+    }
+    for field in fields {
+        properties.insert(
+            field.name.clone(),
+            kind_schema(catalogue, &field.kind, field.required, scope),
+        );
+        if field.required {
+            required_keys.push(Value::String(field.name.clone()));
+        }
+    }
+    json!({
+        "type": "object",
+        "required": required_keys,
+        "additionalProperties": false,
+        "properties": properties
+    })
+}
+
+fn kind_schema(
+    catalogue: &Catalogue,
+    kind: &Kind,
+    required_field: bool,
+    scope: Option<NarrowScope<'_>>,
+) -> Value {
+    let prefix = scope.map_or("", |(prefix, _)| prefix);
+    let allowed = scope.map(|(_, allowed)| allowed);
+    match kind {
+        Kind::Text(text) => {
+            let min = if required_field {
+                text.min
+            } else {
+                text.min.max(1)
+            };
+            json!({
+                "type": "string",
+                "minLength": min,
+                "maxLength": text.max
+            })
+        }
+        Kind::Inline(inline) => {
+            let mut piece_branches = vec![
+                json!({ "$ref": "#/$defs/plain_non_empty" }),
+                json!({ "$ref": "#/$defs/styled_text" }),
+                json!({ "$ref": "#/$defs/inline_link" }),
+                json!({ "$ref": "#/$defs/inline_break" }),
+                json!({ "$ref": "#/$defs/inline_math" }),
+            ];
+            for name in accepted(&catalogue.members, &inline.accepts) {
+                if allowed.is_none_or(|set| set.contains(name)) {
+                    piece_branches.push(json!({ "$ref": format!("#/$defs/{prefix}block:{name}") }));
+                }
+            }
+            let min_items = inline.min.max(1);
+            let array_branch = json!({
+                "type": "array",
+                "items": { "oneOf": piece_branches },
+                "minItems": min_items,
+                "maxItems": inline.max,
+                "not": {
+                    "type": "array",
+                    "maxItems": 1,
+                    "items": { "type": "string" }
+                }
+            });
+            if inline.min > 1 {
+                array_branch
+            } else {
+                let str_min = if required_field && inline.min == 0 {
+                    0
+                } else {
+                    1
+                };
+                json!({
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "minLength": str_min,
+                            "maxLength": limits::PLAIN_CHARS
+                        },
+                        array_branch
+                    ]
+                })
+            }
+        }
+        Kind::Integer(integer) => {
+            let mut obj = Map::new();
+            obj.insert("type".to_owned(), json!("integer"));
+            obj.insert("minimum".to_owned(), json!(*integer.range.start()));
+            obj.insert("maximum".to_owned(), json!(*integer.range.end()));
+            if !required_field {
+                if let Some(default) = integer.default {
+                    obj.insert("not".to_owned(), json!({ "const": default }));
+                }
+            }
+            Value::Object(obj)
+        }
+        Kind::Flag => json!({ "const": true }),
+        Kind::Choice(choice) => {
+            let words: Vec<&String> = choice
+                .words
+                .iter()
+                .filter(|word| required_field || choice.default.as_ref() != Some(*word))
+                .collect();
+            json!({
+                "type": "string",
+                "enum": words
+            })
+        }
+        Kind::Set(set) => json!({
+            "type": "array",
+            "items": {
+                "type": "string",
+                "enum": set.words
+            },
+            "minItems": if required_field { set.min } else { set.min.max(1) },
+            "maxItems": set.words.len(),
+            "uniqueItems": true
+        }),
+        Kind::Media(_) => json!({ "$ref": "#/$defs/media" }),
+        Kind::Link => json!({ "$ref": "#/$defs/link" }),
+        Kind::Reference(_) => json!({ "$ref": "#/$defs/id" }),
+        Kind::Children(children) => {
+            let names = accepted(&catalogue.members, &children.accepts);
+            let mut branches = Vec::new();
+            let takes_paragraph =
+                names.contains("paragraph") && allowed.is_none_or(|set| set.contains("paragraph"));
+            if paragraph_is_v1(catalogue) && takes_paragraph {
+                branches.push(json!({ "$ref": "#/$defs/plain_non_empty" }));
+            }
+            for name in names {
+                if allowed.is_some_and(|set| !set.contains(name)) {
+                    continue;
+                }
+                let def = if name == "paragraph" && paragraph_is_v1(catalogue) {
+                    format!("{prefix}block_in_children:paragraph")
+                } else {
+                    format!("{prefix}block:{name}")
+                };
+                branches.push(json!({ "$ref": format!("#/$defs/{def}") }));
+            }
+            let item_schema = if branches.len() == 1 {
+                branches.pop().expect("len is 1")
+            } else {
+                json!({ "oneOf": branches })
+            };
+            json!({
+                "type": "array",
+                "items": item_schema,
+                "minItems": if required_field { children.min } else { children.min.max(1) },
+                "maxItems": children.max
+            })
+        }
+        Kind::Parts(parts) => parts_schema(catalogue, parts, required_field, scope),
+        Kind::Variants(variants) => {
+            let branches: Vec<Value> = variants
+                .iter()
+                .map(|(variant_kind, fields)| {
+                    let mut properties = Map::new();
+                    let mut required_keys = vec![Value::String("kind".to_owned())];
+                    properties.insert("kind".to_owned(), json!({ "const": variant_kind }));
+                    for field in fields {
+                        properties.insert(
+                            field.name.clone(),
+                            kind_schema(catalogue, &field.kind, field.required, scope),
+                        );
+                        if field.required {
+                            required_keys.push(Value::String(field.name.clone()));
+                        }
+                    }
+                    json!({
+                        "type": "object",
+                        "required": required_keys,
+                        "additionalProperties": false,
+                        "properties": properties
+                    })
+                })
+                .collect();
+            json!({ "oneOf": branches })
+        }
+        Kind::Opaque(_) => json!({ "not": { "type": "null" } }),
+    }
+}
+
+fn parts_schema(
+    catalogue: &Catalogue,
+    parts: &Parts,
+    required_field: bool,
+    scope: Option<NarrowScope<'_>>,
+) -> Value {
+    let allowed = scope.map(|(_, allowed)| allowed);
+    let mut properties = Map::new();
+    let mut required_keys = Vec::new();
+    properties.insert("id".to_owned(), json!({ "$ref": "#/$defs/id" }));
+    if parts.ids.required {
+        required_keys.push(Value::String("id".to_owned()));
+    }
+    for field in &parts.fields {
+        properties.insert(
+            field.name.clone(),
+            kind_schema(catalogue, &field.kind, field.required, scope),
+        );
+        if field.required {
+            required_keys.push(Value::String(field.name.clone()));
+        }
+    }
+    let mut object_branch = Map::new();
+    object_branch.insert("type".to_owned(), json!("object"));
+    if !required_keys.is_empty() {
+        object_branch.insert("required".to_owned(), Value::Array(required_keys));
+    }
+    object_branch.insert("additionalProperties".to_owned(), json!(false));
+    object_branch.insert("properties".to_owned(), Value::Object(properties));
+
+    let item_schema = if let Some(short_field) = parts.short.as_ref().filter(|_| {
+        paragraph_is_v1(catalogue) && allowed.is_none_or(|set| set.contains("paragraph"))
+    }) {
+        object_branch.insert(
+            "not".to_owned(),
+            json!({
+                "type": "object",
+                "required": [short_field],
+                "maxProperties": 1,
+                "properties": {
+                    short_field: {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "items": { "type": "string", "minLength": 1 }
+                    }
+                }
+            }),
+        );
+        json!({
+            "oneOf": [
+                { "$ref": "#/$defs/plain_non_empty" },
+                Value::Object(object_branch)
+            ]
+        })
+    } else {
+        Value::Object(object_branch)
+    };
+
+    json!({
+        "type": "array",
+        "items": item_schema,
+        "minItems": if required_field { parts.min } else { parts.min.max(1) },
+        "maxItems": parts.max
+    })
+}

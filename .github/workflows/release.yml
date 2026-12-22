@@ -109,6 +109,7 @@ jobs:
           EFFIGY_SOURCE_COMMIT: 651d102a8c4e1fd34cbeca378c36bb42f7a6497a
         run: |
           rustup toolchain install 1.100.0 --profile minimal
+          rustup target add --toolchain 1.100.0 wasm32-unknown-unknown
           archive="$RUNNER_TEMP/effigy-$EFFIGY_SOURCE_COMMIT.tar.gz"
           source="$RUNNER_TEMP/effigy-source"
           curl -fsSL "https://github.com/inflatable-cookie/effigy/archive/$EFFIGY_SOURCE_COMMIT.tar.gz" -o "$archive"

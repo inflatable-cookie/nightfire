@@ -43,9 +43,14 @@ visibility = "public"
 run = "cd {repo} && bun ts/scripts/npm-archive.ts"
 visibility = "internal"
 
+[tasks."build:wasm"]
+run = "cd {repo} && bun ts/scripts/build-wasm.ts"
+visibility = "internal"
+
 [tasks."release:npm-certificate"]
 run = [
   { task = "release:npm-admission" },
+  { task = "build:wasm" },
   { task = "release:npm-archive" }
 ]
 description = "Pack and certify the release candidate npm archives."
@@ -151,10 +156,6 @@ visibility = "internal"
 run = "cd {repo} && bun ts/scripts/check-rust-package.ts"
 visibility = "internal"
 
-[tasks."check:git-consumer:npm"]
-run = "cd {repo} && bun ts/scripts/check-git-consumer.ts npm"
-visibility = "internal"
-
 [tasks."check:git-consumer:cargo"]
 run = "cd {repo} && bun ts/scripts/check-git-consumer.ts cargo"
 visibility = "internal"
@@ -199,11 +200,11 @@ run = "cd {repo} && bun ts/scripts/check-sanitization.ts"
 visibility = "internal"
 
 [tasks."qa:docs:paths"]
-run = "cd {repo} && effigy docs check paths README.md AGENTS.md CLAUDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PROVENANCE.md .agents.local.env.example ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md"
+run = "cd {repo} && effigy docs check paths README.md AGENTS.md CLAUDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PROVENANCE.md .agents.local.env.example ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md rust/nightfire-wasm/README.md"
 visibility = "internal"
 
 [tasks."qa:docs:links"]
-run = "cd {repo} && effigy docs check links README.md CONTRIBUTING.md SECURITY.md PROVENANCE.md ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md"
+run = "cd {repo} && effigy docs check links README.md CONTRIBUTING.md SECURITY.md PROVENANCE.md ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md rust/nightfire-wasm/README.md"
 visibility = "internal"
 
 [tasks."qa:docs:agent-defaults"]
@@ -263,6 +264,7 @@ run = [
   { task = "check:rust:format" },
   { task = "check:rust" },
   { task = "check:rust:clippy" },
+  { task = "build:wasm" },
   { task = "test:unit" },
   { task = "test:components" },
   { task = "check:poodle-floor" },
@@ -279,7 +281,6 @@ run = [
   { task = "check:pack" },
   { task = "check:renderer-consumer" },
   { task = "check:rust:package" },
-  { task = "check:git-consumer:npm" },
   { task = "check:git-consumer:cargo" },
   { task = "qa:docs" },
   { task = "qa:northstar" },

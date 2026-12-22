@@ -95,21 +95,22 @@ import { renderSafeMarkdownPreview } from "@inflatable-cookie/nightfire/markdown
 The export map is the public surface: `.` (Svelte-free aggregate), `core`,
 `types`, `utils`, `block-versions`, `validation`, the three registries,
 `editor`, `editor-registrations`, `renderer`, `render-registrations`,
-`rich-text`, `markdown`, `strategies`, `media-source`, `styles.css` and
-`package.json`. There is no subpath for an internal seam or a zero-caller
-module.
+`rich-text`, `markdown`, `format`, `wasm`, `strategies`, `media-source`,
+`styles.css` and `package.json`. There is no subpath for an internal seam or a
+zero-caller module.
 
-`core`, `validation` and the root `.` have no Svelte runtime edge. Registry
-modules use Svelte only for type declarations. `strategies` imports Svelte
-stores, so it is a browser-only subpath and is not part of `.`; import it
-directly. Importing `renderer` does not load editors, registration side
-effects, or Poodle. Editor and renderer registration modules remain explicit
-opt-ins. Editors need Poodle installed; renderers do not.
+`core`, `validation`, `format`, `wasm` and the root `.` have no Svelte runtime
+edge. Registry modules use Svelte only for type declarations. `strategies`
+imports Svelte stores, so it is a browser-only subpath and is not part of `.`;
+import it directly. Importing `renderer` does not load editors, registration
+side effects, Poodle or WASM. Editor and renderer registration modules remain
+explicit opt-ins. Editors need Poodle installed; renderers do not.
 
 `main` is being rebuilt as [format 1.0](docs/knowledge/domain/content-format.md), and
-can't be released until its last stage. The Rust crate already reads only 1.0
-([README](rust/nightfire/README.md)). TypeScript, and the rest of this page, still
-describe 0.7. Each has its own versioned fixtures under `fixtures/wire/`.
+can't be released until its last stage. The Rust crate and the `./format` and
+`./wasm` TypeScript entry points implement 1.0 ([README](rust/nightfire/README.md));
+rendering and editing still describe 0.7. Each has its own versioned fixtures under
+`fixtures/wire/`.
 
 JSON Schema 2020-12 documents for the generic wire mechanics and every declared
 core block payload ship under `schemas/`. Their stable mechanics identifiers are

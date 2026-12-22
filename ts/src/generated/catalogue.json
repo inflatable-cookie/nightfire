@@ -1,0 +1,503 @@
+{
+  "blocks": {
+    "code": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "code",
+            "max": 262144,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 64,
+            "min": 1
+          },
+          "name": "language"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "download": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "description"
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "kind": "media",
+                  "role": "file"
+                },
+                "name": "media",
+                "required": true
+              },
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "title"
+              },
+              {
+                "kind": {
+                  "kind": "plain",
+                  "max": 16384,
+                  "min": 1
+                },
+                "name": "description"
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "files",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "heading": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 6,
+            "min": 1
+          },
+          "name": "level",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "image": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "media",
+            "role": "image"
+          },
+          "name": "media",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "alt"
+        },
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "decorative"
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "title"
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "caption"
+        },
+        {
+          "kind": {
+            "kind": "choice",
+            "words": [
+              "small",
+              "medium",
+              "large",
+              "full"
+            ]
+          },
+          "name": "size"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "list": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "ordered"
+        },
+        {
+          "kind": {
+            "default": 1,
+            "kind": "integer",
+            "max": 999999999,
+            "min": 0
+          },
+          "name": "start"
+        },
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "loose"
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "accepts": [
+                    "flow"
+                  ],
+                  "kind": "children",
+                  "max": 1024,
+                  "min": 1
+                },
+                "name": "body"
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1,
+            "short": "body"
+          },
+          "name": "items",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "markdown": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "markdown",
+            "max": 262144,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "math": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "tex",
+            "max": 262144,
+            "min": 1
+          },
+          "name": "tex",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "paragraph": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "text",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "quote": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "flow"
+            ],
+            "kind": "children",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "body",
+          "required": true
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "cite"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "rule": {
+      "fields": [],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "table": {
+      "fields": [
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "caption"
+        },
+        {
+          "kind": {
+            "fields": [
+              {
+                "kind": {
+                  "fields": [
+                    {
+                      "kind": {
+                        "accepts": [
+                          "flow"
+                        ],
+                        "kind": "children",
+                        "max": 1024,
+                        "min": 1
+                      },
+                      "name": "body"
+                    },
+                    {
+                      "kind": {
+                        "kind": "choice",
+                        "words": [
+                          "column",
+                          "row"
+                        ]
+                      },
+                      "name": "header"
+                    },
+                    {
+                      "kind": {
+                        "default": 1,
+                        "kind": "integer",
+                        "max": 1000,
+                        "min": 1
+                      },
+                      "name": "colspan"
+                    },
+                    {
+                      "kind": {
+                        "default": 1,
+                        "kind": "integer",
+                        "max": 1000,
+                        "min": 1
+                      },
+                      "name": "rowspan"
+                    },
+                    {
+                      "kind": {
+                        "kind": "choice",
+                        "words": [
+                          "left",
+                          "center",
+                          "right",
+                          "justify"
+                        ]
+                      },
+                      "name": "align"
+                    },
+                    {
+                      "kind": {
+                        "kind": "choice",
+                        "words": [
+                          "top",
+                          "middle",
+                          "bottom",
+                          "baseline"
+                        ]
+                      },
+                      "name": "valign"
+                    },
+                    {
+                      "kind": {
+                        "kind": "set",
+                        "min": 1,
+                        "words": [
+                          "top",
+                          "right",
+                          "bottom",
+                          "left"
+                        ]
+                      },
+                      "name": "borders"
+                    }
+                  ],
+                  "kind": "parts",
+                  "max": 1024,
+                  "min": 0,
+                  "short": "body"
+                },
+                "name": "cells",
+                "required": true
+              }
+            ],
+            "kind": "parts",
+            "max": 1024,
+            "min": 1
+          },
+          "name": "rows",
+          "required": true
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    },
+    "video": {
+      "fields": [
+        {
+          "kind": {
+            "kind": "choice",
+            "words": [
+              "youtube",
+              "vimeo",
+              "audioboom"
+            ]
+          },
+          "name": "provider",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 128,
+            "min": 1
+          },
+          "name": "video_id",
+          "required": true
+        },
+        {
+          "kind": {
+            "kind": "integer",
+            "max": 999999,
+            "min": 1
+          },
+          "name": "start"
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 64,
+            "min": 1
+          },
+          "name": "hash"
+        },
+        {
+          "kind": {
+            "kind": "flag"
+          },
+          "name": "no_cookie"
+        },
+        {
+          "kind": {
+            "kind": "plain",
+            "max": 16384,
+            "min": 1
+          },
+          "name": "title"
+        },
+        {
+          "kind": {
+            "accepts": [
+              "inline"
+            ],
+            "kind": "inline",
+            "max": 512,
+            "min": 1
+          },
+          "name": "caption"
+        }
+      ],
+      "groups": [
+        "flow"
+      ],
+      "version": 1
+    }
+  },
+  "format": "nightfire.catalogue@1"
+}

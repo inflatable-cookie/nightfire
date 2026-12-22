@@ -12,6 +12,7 @@
   },
   "packageManager": "bun@1.5.0",
   "files": [
+    "dist/nightfire.wasm",
     "ts/src",
     "fixtures/wire",
     "schemas",
@@ -44,7 +45,9 @@
     "./styles.css": "./ts/src/styles.css",
     "./package.json": "./package.json",
     "./editor-registrations": "./ts/src/editor-registrations.ts",
-    "./render-registrations": "./ts/src/render-registrations.ts"
+    "./render-registrations": "./ts/src/render-registrations.ts",
+    "./format": "./ts/src/format.ts",
+    "./wasm": "./ts/src/wasm.ts"
   },
   "dependencies": {
     "isomorphic-dompurify": "4.9.0",

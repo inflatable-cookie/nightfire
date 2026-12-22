@@ -1,0 +1,6 @@
+{
+  "$id": "paragraph@1",
+  "$ref": "./catalogue.schema.json#/$defs/block:paragraph",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "paragraph@1"
+}

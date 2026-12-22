@@ -35,6 +35,8 @@ after consumer migration begins.
   | `./editor`, `./editor-registrations` | Editor surfaces and their registration effect |
   | `./renderer`, `./render-registrations`, `./rich-text` | Render surfaces and their registration effect |
   | `./markdown` | Mixed markdown barrel: the markdown editor surface and the safe preview renderer |
+  | `./format` | Svelte- and WASM-free 1.0 generated types and starter `catalogue.json` |
+  | `./wasm` | Editor-only WASM loader for `dist/nightfire.wasm`; never imported by renderers or learner pages |
   | `./strategies`, `./media-source`, `./styles.css`, `./package.json` | Strategies loading, media resolution seam, editor appearance, manifest |
 
 - Keep `.` light and Svelte-free. A root import may not reach `./strategies` or
@@ -55,11 +57,12 @@ after consumer migration begins.
   the document, and sanitized with it. They change no wire shape, no block
   schema and no editor vocabulary
   ([vocabulary](../domain/vocabulary.md#consumer-inline-nodes)).
-- Keep `core` and `validation` free of Svelte runtime imports.
+- Keep `core`, `validation`, `format` and `wasm` free of Svelte runtime imports.
 - Allow registry modules to import Svelte types only.
-- Keep renderer imports free of editor modules, registration effects, and
-  runtime Poodle imports. Type-only Poodle imports pass. `./markdown` is not a
-  renderer entry point for this rule, because it carries the markdown editor.
+- Keep renderer imports free of editor modules, registration effects, runtime
+  Poodle imports, and `./wasm` / `nightfire.wasm`. Type-only Poodle imports pass.
+  `./markdown` is not a renderer entry point for this rule, because it carries the
+  markdown editor.
 - Keep `@inflatable-cookie/poodle-svelte` an optional peer of editor entry
   points only. Declare it as a range, not an exact version: below `1.0` a
   Poodle minor is breaking and moves the range in a Nightfire release, while a
@@ -135,6 +138,6 @@ graphs must not reach it at runtime.
 ## Proof
 
 The package boundary is not established by prose alone. Cargo format/check/
-clippy/test/package, npm export/source-graph/bundle/pack, wire, sanitization,
-component, type, version-sync, and clean Git-consumer checks must remain
-executable through Effigy.
+clippy/test/package, npm export/source-graph/bundle/pack (with `dist/nightfire.wasm`),
+wire, sanitization, component, type, version-sync, and clean Cargo Git-consumer checks
+must remain executable through Effigy.
