@@ -215,6 +215,36 @@
     ]
   },
   {
+    "name": "punctuation after a bare link",
+    "content": "https://example.com/a; or (https://example.com/b;) or \"at https://example.com/c\" or https://example.com/?a;b",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "link": "https://example.com/a",
+            "text": "https://example.com/a"
+          },
+          "; or (",
+          {
+            "link": "https://example.com/b",
+            "text": "https://example.com/b"
+          },
+          ";) or \"at ",
+          {
+            "link": "https://example.com/c",
+            "text": "https://example.com/c"
+          },
+          "\" or ",
+          {
+            "link": "https://example.com/?a;b",
+            "text": "https://example.com/?a;b"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "inline and display maths before markdown syntax",
     "content": "Compute \\(a_*b*+\\frac{1}{2}\\) now.\n\\[a\n+b\\]\nAfter.",
     "blocks": [
@@ -349,13 +379,312 @@
     ]
   },
   {
-    "name": "footnote",
+    "name": "undefined references are text",
+    "content": "[full][none], [collapsed][] and [shortcut], ![image][none].",
+    "blocks": [
+      "[full][none], [collapsed][] and [shortcut], ![image][none]."
+    ]
+  },
+  {
+    "name": "square brackets in a formula",
+    "content": "r = [nΣXY − (ΣX)(ΣY)] ÷ √([nΣX² − (ΣX)²][nΣY² − (ΣY)²])",
+    "blocks": [
+      "r = [nΣXY − (ΣX)(ΣY)] ÷ √([nΣX² − (ΣX)²][nΣY² − (ΣY)²])"
+    ]
+  },
+  {
+    "name": "words in an undefined reference keep their styles",
+    "content": "[**a**][b *c*]",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          "[",
+          {
+            "text": "a",
+            "styles": [
+              "strong"
+            ]
+          },
+          "][b ",
+          {
+            "text": "c",
+            "styles": [
+              "emphasis"
+            ]
+          },
+          "]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "undefined footnote marker is text",
     "content": "Text[^x]",
+    "blocks": [
+      "Text[^x]"
+    ]
+  },
+  {
+    "name": "full reference with its definition",
+    "content": "See [text][note].\n\n[note]: /path",
     "causes": [
       {
         "code": "nightfire.markdown_reference",
         "pointer": "",
-        "detail": "Line 1, column 5. Write a link as [text](https://example.com), or put the footnote's words in the text."
+        "detail": "Line 3, column 1. Write links inline, such as [text](https://example.com), and remove the reference definition."
+      }
+    ]
+  },
+  {
+    "name": "collapsed reference with its definition",
+    "content": "See [note][].\n\n[note]: /path",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 3, column 1. Write links inline, such as [text](https://example.com), and remove the reference definition."
+      }
+    ]
+  },
+  {
+    "name": "shortcut reference with its definition",
+    "content": "See [note].\n\n[note]: /path",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 3, column 1. Write links inline, such as [text](https://example.com), and remove the reference definition."
+      }
+    ]
+  },
+  {
+    "name": "footnote with its definition",
+    "content": "Text[^x]\n\n[^x]: Words",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 1, column 5. Put the footnote's words in the text, and remove its marker and definition."
+      }
+    ]
+  },
+  {
+    "name": "unused footnote definition",
+    "content": "Text\n[^x]: Words",
+    "causes": [
+      {
+        "code": "nightfire.markdown_reference",
+        "pointer": "",
+        "detail": "Line 2, column 1. Put the footnote's words in the text, and remove its marker and definition."
+      }
+    ]
+  },
+  {
+    "name": "a line break keeps bold",
+    "content": "**one\ntwo**",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one two",
+            "styles": [
+              "strong"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break keeps italic",
+    "content": "_one\ntwo_",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one two",
+            "styles": [
+              "emphasis"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break keeps strike",
+    "content": "~~one\ntwo~~",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one two",
+            "styles": [
+              "strike"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break keeps code",
+    "content": "`one\ntwo`",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one two",
+            "styles": [
+              "code"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break keeps nested styles",
+    "content": "***~~one\ntwo~~***",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one two",
+            "styles": [
+              "strong",
+              "emphasis",
+              "strike"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break takes only the styles open around it",
+    "content": "**one *two*\nthree**\nfour",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one ",
+            "styles": [
+              "strong"
+            ]
+          },
+          {
+            "text": "two",
+            "styles": [
+              "strong",
+              "emphasis"
+            ]
+          },
+          {
+            "text": " three",
+            "styles": [
+              "strong"
+            ]
+          },
+          " four"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break before styled text is plain",
+    "content": "one\n**two**\n**three**",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          "one ",
+          {
+            "text": "two",
+            "styles": [
+              "strong"
+            ]
+          },
+          " ",
+          {
+            "text": "three",
+            "styles": [
+              "strong"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break beside code in bold",
+    "content": "**one\n`two`\nthree**",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "text": "one ",
+            "styles": [
+              "strong"
+            ]
+          },
+          {
+            "text": "two",
+            "styles": [
+              "strong",
+              "code"
+            ]
+          },
+          {
+            "text": " three",
+            "styles": [
+              "strong"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a line break in a styled link",
+    "content": "~~[**one\ntwo**\nthree](/path)\nfour~~",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "link": "/path",
+            "text": [
+              {
+                "text": "one two",
+                "styles": [
+                  "strong",
+                  "strike"
+                ]
+              },
+              {
+                "text": " three",
+                "styles": [
+                  "strike"
+                ]
+              }
+            ]
+          },
+          {
+            "text": " four",
+            "styles": [
+              "strike"
+            ]
+          }
+        ]
       }
     ]
   },
@@ -433,17 +762,6 @@
         "code": "nightfire.markdown_link_title",
         "pointer": "",
         "detail": "Line 1, column 1. Write the link without its title, as [text](address)."
-      }
-    ]
-  },
-  {
-    "name": "undefined explicit reference",
-    "content": "[link][missing]",
-    "causes": [
-      {
-        "code": "nightfire.markdown_reference",
-        "pointer": "",
-        "detail": "Line 1, column 1. Write a link as [text](https://example.com), or put the footnote's words in the text."
       }
     ]
   },

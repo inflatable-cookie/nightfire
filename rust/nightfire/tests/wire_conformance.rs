@@ -5,7 +5,8 @@ mod support;
 use std::collections::BTreeSet;
 
 use nightfire::{
-    nightfire_json::refusal::RefusalCode, Catalogue, Checked, Code, ReadyField, Refusal,
+    children, field, nightfire_json::refusal::RefusalCode, Catalogue, Checked, Code, ReadyField,
+    Refusal, FLOW,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -166,6 +167,7 @@ fn every_code_has_a_fixture() {
 #[test]
 fn markdown_dialect_is_frozen() {
     let catalogue = support::catalogue();
+    let blocks = catalogue.field(field(children(FLOW).min(0))).unwrap();
     let cases: Vec<Value> = serde_json::from_str(MARKDOWN).expect("the fixture parses");
     for case in cases {
         let name = case["name"].as_str().expect("named case");
@@ -176,6 +178,8 @@ fn markdown_dialect_is_frozen() {
                 assert_eq!(read["read"], "nightfire.read@1", "{name}");
                 assert_eq!(read["fields"]["root"], "blocks", "{name}");
                 assert_eq!(read["content"], case["blocks"], "{name}");
+                let tidied = catalogue.tidy_field(&blocks, read["content"].clone());
+                assert_eq!(tidied, read["content"], "{name}: tidied");
                 assert_eq!(checked.current(), &case["content"], "{name}");
                 let warnings = case.get("warnings").cloned().unwrap_or_else(|| json!([]));
                 assert_eq!(json!(checked.warnings()), warnings, "{name}");

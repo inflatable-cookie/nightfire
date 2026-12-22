@@ -395,7 +395,8 @@ pull request, and updates the knowledge files it makes untrue.
 | --- | --- |
 | 1a | `hash_tests` goes. The Rust package proof covers both crates |
 | 1b | The old Rust tests and `wire_conformance.rs` go. The Rust package and Cargo Git-consumer proofs move to the new API and fixtures v2. TypeScript keeps checking fixtures v1 |
-| 1c | The markdown conformance set joins fixtures v2 and the Rust package proof |\n| 2 | `check-exports`, `check-pack` and the boundary check learn the new entry points and WASM file. A new conformance test runs fixtures v2 through WASM |
+| 1c | The markdown conformance set joins fixtures v2 and the Rust package proof |
+| 2 | `check-exports`, `check-pack` and the boundary check learn the new entry points and WASM file. A new conformance test runs fixtures v2 through WASM |
 | 3 | Tests of only the old renderers go. The item list, rich text, image, video, download and self-registration tests keep their editor half and lose their renderer half and its imports. The boundary check stops opening `render-registry.ts` and the old render entry points, and starts refusing `{@html}` in the new ones. The export, pack and renderer-consumer checks follow. The sanitizer tests keep the markdown preview cases |
 | 4 | The remaining 0.x tests, the sanitizer gate, the schema checks and the payload proof that uses them go. Every check still reading fixtures v1 moves to v2 |
 

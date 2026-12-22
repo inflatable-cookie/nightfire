@@ -205,9 +205,40 @@ fn stored_markdown_is_walked_and_upgraded_markdown_is_read() {
         .any(|visit| visit.locator() == "#/body/0/text#0"));
 }
 
+fn next(state: &mut u32) -> usize {
+    *state ^= *state << 13;
+    *state ^= *state >> 17;
+    *state ^= *state << 5;
+    *state as usize
+}
+
+#[test]
+fn a_line_break_reads_as_the_space_it_displays_as() {
+    let catalogue = Catalogue::starter().build().unwrap();
+    let field = catalogue.field(field(markdown())).unwrap();
+    // The letter keeps a mark after the break from starting a block.
+    let tokens = [
+        "a", "a", "*", "**", "_", "~~", "`", "[", "](/a)", "\nb", "\nb",
+    ];
+    let read = |text: &str| {
+        let bytes = serde_json::to_vec(text).unwrap();
+        let checked = catalogue.check_field(&field, &bytes);
+        checked.map(|checked| checked.read()).ok()
+    };
+    let mut state = 80_u32;
+    for case in 0..5_000 {
+        let text: String = (0..3 + case % 20)
+            .map(|_| tokens[next(&mut state) % tokens.len()])
+            .collect();
+        let text = format!("a{text}");
+        assert_eq!(read(&text), read(&text.replace('\n', " ")), "{text:?}");
+    }
+}
+
 #[test]
 fn arbitrary_markdown_can_refuse_without_panicking() {
     let catalogue = Catalogue::starter().build().unwrap();
+    let blocks = catalogue.field(field(children(FLOW).min(0))).unwrap();
     let field = catalogue.field(field(markdown().min(0))).unwrap();
     let alphabet = [
         'a', '&', '*', '<', '>', '$', '%', '.', '[', ']', '(', ')', '!', '\\', ':', '\x60', '~',
@@ -216,17 +247,15 @@ fn arbitrary_markdown_can_refuse_without_panicking() {
     let mut state = 21758_u32;
     for case in 0..5_000 {
         let text: String = (0..case % 160)
-            .map(|_| {
-                state ^= state << 13;
-                state ^= state >> 17;
-                state ^= state << 5;
-                alphabet[state as usize % alphabet.len()]
-            })
+            .map(|_| alphabet[next(&mut state) % alphabet.len()])
             .collect();
         let bytes = serde_json::to_vec(&text).unwrap();
         if let Ok(checked) = catalogue.check_field(&field, &bytes) {
             assert_eq!(checked.stored(), &Value::String(text));
-            assert_eq!(checked.read()["read"], "nightfire.read@1");
+            let read = checked.read();
+            assert_eq!(read["read"], "nightfire.read@1");
+            let tidied = catalogue.tidy_field(&blocks, read["content"].clone());
+            assert_eq!(tidied, read["content"]);
             let _visits = checked.walk();
         }
     }

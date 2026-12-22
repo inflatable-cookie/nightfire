@@ -164,7 +164,13 @@ blocks and inline pieces as everything else.
 links, quotes, rules, and line breaks from two spaces or a backslash.
 
 - **Links.** `[text](address)`, `<https://…>`, and bare `http://`, `https://`,
-  `www.` and email addresses, as GitHub markdown links them.
+  `www.` and email addresses, as GitHub markdown links them. Closing punctuation,
+  `;` and quotes included, stays outside a bare link.
+- **Square brackets** are text unless they make an inline link. `[a][b]`, `[a][]`
+  and `[a]` show as typed, so a formula can use them, and so does a `[^1]` that no
+  footnote defines. None of these warns.
+- **A line break in the source** displays as a space, in the styles open around it.
+  Bold text that runs over two lines stays one run.
 - **Lists** keep their start number. A list with blank lines between its items
   is `loose`.
 - **Maths.** `\(…\)` inline and `\[…\]` as a block. `\[` starts a line and `\]`
@@ -175,10 +181,13 @@ links, quotes, rules, and line breaks from two spaces or a backslash.
 - **`$` is always currency.** `$$` is literal too, with a warning.
 - **Images.** `![alt](media:ID)` or `![alt](media:ID "title")`, alone in its paragraph, list item or cell.
   `[text](media:ID)` links to a file. Write `media:ID` in place of `media://ID`.
-- **Refused, with the line and column:** raw HTML and comments, indented code, reference
-  links, link titles, footnotes, unclosed maths, an image inside a sentence, and an image with
+- **Refused, with the line and column:** raw HTML and comments, indented code, link
+  titles, unclosed maths, an image inside a sentence, and an image with
   any address but `media:`. Pipe tables require a heading and delimiter row.
   Short rows get empty cells. A row with extra cells is refused.
+- **Definitions are refused too.** `[note]: /path` and `[^1]: words` are refused
+  wherever Markdown reads them as definitions, used or not, because their text would
+  not show. A reference counts as one only when its definition exists.
 
 Custom blocks do not go in markdown. A product that needs them uses a child
 field.
