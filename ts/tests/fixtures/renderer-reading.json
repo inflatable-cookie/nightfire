@@ -1,0 +1,137 @@
+{
+  "read": "nightfire.read@1",
+  "fields": {
+    "demo.columns@1": [
+      ["stem", "blocks"],
+      [
+        "columns",
+        [
+          ["title", "inline"],
+          ["body", "blocks"]
+        ]
+      ]
+    ],
+    "demo.lesson@1": [["body", "blocks"]],
+    "heading@1": [["text", "inline"]],
+    "list@1": [["items", [["body", "blocks"]]]],
+    "paragraph@1": [["text", "inline"]],
+    "table@1": [
+      ["caption", "inline"],
+      ["rows", [["cells", [["body", "blocks"]]]]]
+    ]
+  },
+  "content": {
+    "body": [
+      {
+        "id": "guide",
+        "level": 1,
+        "text": "Trail guide",
+        "type": "heading@1"
+      },
+      {
+        "text": [
+          {
+            "link": "#trail-notes",
+            "text": "Jump to trail notes"
+          }
+        ],
+        "type": "paragraph@1"
+      },
+      {
+        "caption": "Trail notes",
+        "id": "trail-notes",
+        "rows": [
+          {
+            "cells": [
+              {
+                "body": ["Stop"],
+                "header": "column"
+              },
+              {
+                "body": ["Route details"],
+                "header": "column"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "body": ["Ridge"],
+                "header": "row"
+              },
+              {
+                "body": [
+                  {
+                    "items": [
+                      {
+                        "body": [
+                          {
+                            "columns": [
+                              {
+                                "body": [
+                                  {
+                                    "text": [
+                                      {
+                                        "link": "#summit",
+                                        "text": "Summit directions"
+                                      }
+                                    ],
+                                    "type": "paragraph@1"
+                                  }
+                                ],
+                                "id": "summit",
+                                "title": [
+                                  {
+                                    "styles": ["strong"],
+                                    "text": "Summit"
+                                  }
+                                ]
+                              },
+                              {
+                                "body": [
+                                  {
+                                    "text": [
+                                      {
+                                        "link": "#valley",
+                                        "text": "Valley directions"
+                                      }
+                                    ],
+                                    "type": "paragraph@1"
+                                  }
+                                ],
+                                "id": "valley",
+                                "title": "Valley"
+                              }
+                            ],
+                            "id": "routes",
+                            "stem": ["Choose a route."],
+                            "type": "demo.columns@1"
+                          }
+                        ]
+                      },
+                      "Carry water."
+                    ],
+                    "ordered": true,
+                    "start": 3,
+                    "type": "list@1"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "type": "table@1"
+      },
+      {
+        "text": [
+          {
+            "link": "#guide",
+            "text": "Back to guide"
+          }
+        ],
+        "type": "paragraph@1"
+      }
+    ],
+    "schema": "demo.lesson@1"
+  }
+}

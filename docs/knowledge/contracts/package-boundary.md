@@ -31,10 +31,10 @@ after consumer migration begins.
   | `./core` | Svelte-free durable value mechanics |
   | `./validation` | Save-boundary validation, FormData writer |
   | `./types`, `./utils`, `./block-versions` | Narrow type and normalisation modules |
-  | `./editor-registry`, `./render-registry`, `./validator-registry` | Registry mechanics with registration, unregistration and clear seams |
+  | `./editor-registry`, `./validator-registry` | Registry mechanics with registration, unregistration and clear seams |
   | `./editor`, `./editor-registrations` | Editor surfaces and their registration effect |
-  | `./renderer`, `./render-registrations`, `./rich-text` | Render surfaces and their registration effect |
-  | `./markdown` | Mixed markdown barrel: the markdown editor surface and the safe preview renderer |
+  | `./renderer` | 1.0 Svelte renderer, helpers and component types |
+  | `./markdown` | 0.7 markdown editor and safe preview |
   | `./format` | Svelte- and WASM-free 1.0 generated types and starter `catalogue.json` |
   | `./wasm` | Editor-only WASM loader for `dist/nightfire.wasm`; never imported by renderers or learner pages |
   | `./strategies`, `./media-source`, `./styles.css`, `./package.json` | Strategies loading, media resolution seam, editor appearance, manifest |
@@ -42,27 +42,16 @@ after consumer migration begins.
 - Keep `.` light and Svelte-free. A root import may not reach `./strategies` or
   a `.svelte` module: `strategies` imports Svelte stores at runtime and is a
   browser-only subpath.
-- `./markdown` is a mixed barrel, not a render-only entry point. It exports
-  `MarkdownEditor`, `MarkdownEditorSurface` and `MarkdownRenderer` next to
-  `renderSafeMarkdownPreview`, so importing it loads editor modules: Underlay
-  imports `MarkdownEditorSurface` from it and praxis imports
-  `renderSafeMarkdownPreview`. A consumer that must render without loading an
-  editor takes `./rich-text` or `./renderer`.
+- `./markdown` exports the legacy editor and its safe preview. Read 1.0 content
+  through `./renderer`.
+
 - Do not export `block-ids` and `media-locator` as extra subpaths: `./core`,
   `./validation` and `.` already answer them.
-- `./rich-text` is the stored rich-text path: the sanitized document renderer
-  and the schema-scoped inline-node renderer registry. It is a renderer entry
-  point, so it loads no editor, no registration effect, and no Poodle. Consumer
-  inline-node registrations are render-time only: schema scoped, composed into
-  the document, and sanitized with it. They change no wire shape, no block
-  schema and no editor vocabulary
-  ([vocabulary](../domain/vocabulary.md#consumer-inline-nodes)).
 - Keep `core`, `validation`, `format` and `wasm` free of Svelte runtime imports.
 - Allow registry modules to import Svelte types only.
 - Keep renderer imports free of editor modules, registration effects, runtime
   Poodle imports, and `./wasm` / `nightfire.wasm`. Type-only Poodle imports pass.
-  `./markdown` is not a renderer entry point for this rule, because it carries the
-  markdown editor.
+  The renderer graph also refuses markdown parsers, sanitizers and `{@html}`.
 - Keep `@inflatable-cookie/poodle-svelte` an optional peer of editor entry
   points only. Declare it as a range, not an exact version: below `1.0` a
   Poodle minor is breaking and moves the range in a Nightfire release, while a
@@ -76,13 +65,14 @@ after consumer migration begins.
 - Server-rendering an editor in Svelte dev mode (`vite dev`) needs Poodle
   `0.6.6` or later: earlier versions crash. `check:pack` proves it on the dev
   pin with the packed package.
-- Keep editor and renderer registration as explicit consumer opt-ins.
+- Keep editor registration an explicit consumer opt-in. Pass custom renderers
+  to each renderer root.
 - Every registry exposes `unregister` and `clear` next to its `register`. A
   process-global registry must be retirable, or tests and hot reloads leak one
   case's registrations into the next. A schema-scoped registry resolves the
   schema before the `*` wildcard.
 - Side effects are declared by file shape, not by an enumerated list:
-  `**/editor.ts`, `**/render.ts`, `**/*-registrations.ts` and `**/*.css` are the
+  `**/editor.ts`, `**/*-registrations.ts` and `**/*.css` are the
   side-effect modules. Adding a block must not require editing that list.
 
 ## Data and trust

@@ -36,7 +36,6 @@ export default defineConfig({
       // renderer/editor registration signatures consumers implement.
       files: [
         "ts/src/editor-registry.ts",
-        "ts/src/render-registry.ts",
         "ts/src/NightfireEditor.svelte",
         "ts/src/NightfireBlockEditor.svelte",
         "ts/src/editor/NightfireFieldBlockShell.svelte",

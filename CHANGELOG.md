@@ -6,6 +6,10 @@ immutable.
 
 ## [Unreleased]
 
+- **Breaking:** render 1.0 reading forms with `NightfireRenderer`, `Blocks` and
+  `Inline`. The 0.7 renderer, render registry and rich-text rendering exports
+  are removed.
+
 - Add `nightfire-json` with strict JSON admission, RFC 8785 canonical bytes,
   SHA-256 digests, and bounded refusals.
 - **Breaking:** remove the Rust `compute_block_hash` API and its BLAKE3 dependency.

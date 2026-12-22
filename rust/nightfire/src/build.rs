@@ -397,7 +397,7 @@ fn words(at: &str, words: &[String]) -> Checked {
     }
 }
 
-/// The reading form names each field once, so its kind can't depend on `kind`.
+/// A named field keeps its kind across variants.
 fn agree(at: &str, left: &[Field], right: &[Field]) -> Checked {
     for a in left {
         let Some(b) = right.iter().find(|b| b.name == a.name) else {

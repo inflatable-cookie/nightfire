@@ -27,19 +27,9 @@ nightfire = { git = "ssh://git@github.com/inflatable-cookie/nightfire.git", tag 
 
 Svelte 5 is a peer dependency. `@inflatable-cookie/poodle-svelte` is an
 optional peer for **editor** entry points only. A renderer-only consumer does
-not install Poodle:
-
-```ts
-import { NightfireRenderer } from "@inflatable-cookie/nightfire/renderer";
-import "@inflatable-cookie/nightfire/render-registrations";
-```
-
-Rendering on Bun older than 1.5.0 with `jsdom` 31.1.0 or later (installed
-through `isomorphic-dompurify`) throws
-`undiciInterceptors.decompress is not a function`
-([oven-sh/bun#50422](https://github.com/oven-sh/bun/issues/50422)). Use Bun
-1.5.0 or later, or add `"overrides": { "jsdom": "31.0.1" }` to your
-`package.json`. Node is unaffected.
+not install Poodle. The 0.7 editor previews need Bun 1.5.0 or later when
+`isomorphic-dompurify` resolves `jsdom` 31.1.0 or later. An override to
+`jsdom` 31.0.1 also works. [Bun issue 50422](https://github.com/oven-sh/bun/issues/50422).
 
 ### Editor styling
 
@@ -88,14 +78,12 @@ Use the narrowest export for the job:
 import type { NightfireValue } from "@inflatable-cookie/nightfire/types";
 import { prepareNightfireForSave } from "@inflatable-cookie/nightfire/validation";
 import { NightfireRenderer } from "@inflatable-cookie/nightfire/renderer";
-import { renderRichTextHtml } from "@inflatable-cookie/nightfire/rich-text";
 import { renderSafeMarkdownPreview } from "@inflatable-cookie/nightfire/markdown";
 ```
 
 The export map is the public surface: `.` (Svelte-free aggregate), `core`,
-`types`, `utils`, `block-versions`, `validation`, the three registries,
-`editor`, `editor-registrations`, `renderer`, `render-registrations`,
-`rich-text`, `markdown`, `format`, `wasm`, `strategies`, `media-source`,
+`types`, `utils`, `block-versions`, `validation`, the editor and validator registries,
+`editor`, `editor-registrations`, `renderer`, `markdown`, `format`, `wasm`, `strategies`, `media-source`,
 `styles.css` and `package.json`. There is no subpath for an internal seam or a
 zero-caller module.
 
@@ -103,14 +91,13 @@ zero-caller module.
 edge. Registry modules use Svelte only for type declarations. `strategies`
 imports Svelte stores, so it is a browser-only subpath and is not part of `.`;
 import it directly. Importing `renderer` does not load editors, registration
-side effects, Poodle or WASM. Editor and renderer registration modules remain
-explicit opt-ins. Editors need Poodle installed; renderers do not.
+side effects, Poodle or WASM. Editor registration remains an explicit opt-in.
 
 `main` is being rebuilt as [format 1.0](docs/knowledge/domain/content-format.md), and
 can't be released until its last stage. The Rust crate and the `./format` and
 `./wasm` TypeScript entry points implement 1.0 ([README](rust/nightfire/README.md));
-rendering and editing still describe 0.7. Each has its own versioned fixtures under
-`fixtures/wire/`.
+`./renderer` reads 1.0. The editor still uses 0.7. Versioned wire fixtures
+are under `fixtures/wire/`.
 
 JSON Schema 2020-12 documents for the generic wire mechanics and every declared
 core block payload ship under `schemas/`. Their stable mechanics identifiers are
@@ -142,57 +129,26 @@ relative to the block's `data`. TypeScript rejects an empty pointer, a `#`
 in the block id, an array index with a leading zero, and a malformed `~` escape;
 resolution finds a block nested inside another block's data too.
 
-Markdown is parsed by `marked` and sanitized by `isomorphic-dompurify` before
-entering Svelte `{@html}`. The malicious fixture suite exercises SSR, browser,
-and a Tauri-shaped WebView environment.
+The 0.7 editor previews parse Markdown with `marked` and sanitize the result
+with `isomorphic-dompurify`.
 
-## Rich text and consumer inline nodes
+## Rendering
 
-`rich_text` documents render through one public entry point that composes any
-schema-scoped consumer inline-node renderers and sanitizes the result:
+Pass the reading form from Rust's `checked.read()` to the Svelte component.
 
-```ts
-import {
-  registerRichTextInlineNodeRenderer,
-  renderRichTextHtml
-} from "@inflatable-cookie/nightfire/rich-text";
+```svelte
+<script lang="ts">
+  import { NightfireRenderer } from "@inflatable-cookie/nightfire/renderer";
+</script>
 
-registerRichTextInlineNodeRenderer("acme.maths", "math_inline", ({
-  node,
-  escapeText,
-  escapeAttribute
-}) => {
-  const latex = String(node.attrs.latex ?? "");
-  return `<span class="acme-math" data-latex="${escapeAttribute(latex)}">${escapeText(latex)}</span>`;
-});
-
-const html = renderRichTextHtml(storedDocument, { schema: "acme.maths" });
+<NightfireRenderer {reading} {renderers} />
 ```
 
-`NightfireRenderer` and the registered `rich_text` block renderer pass the
-value's schema on, including through nested `item_list` items, so a
-registration applies wherever the document sits.
-
-- Registration is scoped to one schema. There is no wildcard, and no
-  registration answers for another schema.
-- An admitted built-in node type cannot be overridden; registering one throws.
-- The last registration for a schema and type wins.
-  `unregisterRichTextInlineNodeRenderer` removes it and restores the fallback.
-- Marks compose around the returned HTML. The renderer also receives the node's
-  attributes, its rendered `childrenHtml` (empty for a leaf), and
-  `escapeText`/`escapeAttribute` helpers.
-- An unregistered leaf, or a renderer that throws or returns a non-string,
-  renders a visible escaped fallback —
-  `<span data-nightfire-inline-node="math_inline" data-nightfire-inline-fallback="unregistered">math_inline</span>`.
-  An unknown container keeps its children instead.
-- The result is sanitized and ready for `{@html}`; the raw serializer is not
-  public. Representative HTML maths markup survives, but arbitrary MathML or
-  SVG is not promised.
-
-This is rendering only. The rich-text editor still follows Poodle's closed
-vocabulary, does not round-trip a consumer node, and emptiness still treats an
-unknown leaf as no content. Typesetting and styles for registered output are
-the consumer's; Nightfire ships no maths markup and no appearance.
+The starter renderers are built in. Supply custom components by versioned type.
+They use `Blocks` and `Inline` to render declared fields. The renderer works on
+the server and in the browser with Svelte alone. See the
+[rendering contract](docs/knowledge/contracts/format-interfaces.md#rendering)
+for media, maths, link rules and missing renderers.
 
 ## Development
 
@@ -215,7 +171,7 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
   markdown, and rich-text **editor** components. Not a renderer dependency.
 - `svelte` (peer): component runtime supplied by the consumer.
 - `marked`: retained markdown parsing behavior.
-- `isomorphic-dompurify`: one sanitizer contract across DOM and SSR runtimes.
+- `isomorphic-dompurify`: sanitizer for legacy editor previews.
 - `serde` and `serde_json`: Rust JSON values and refusal serialization.
 - `serde_jcs`, `sha2`, `hex`, and `serde_stacker`: canonical JSON, digest
   bytes, and stack growth during admission in [nightfire-json](rust/nightfire-json/README.md).

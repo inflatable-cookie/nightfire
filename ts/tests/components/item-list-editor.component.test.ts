@@ -3,13 +3,10 @@ import { flushSync } from "svelte";
 import { cleanup, fireEvent, render, waitFor, within } from "../render";
 
 import "../../src/editor-registrations";
-import "../../src/render-registrations";
 import { getBlockEditor, isBlockContentEmpty } from "../../src/editor-registry";
-import { getBlockRenderer } from "../../src/render-registry";
 import ItemListEditorHarness from "./ItemListEditorHarness.svelte";
 
 const EditorComponent = getBlockEditor(undefined, "item_list");
-const RendererComponent = getBlockRenderer(undefined, "item_list");
 
 afterEach(cleanup);
 
@@ -41,7 +38,6 @@ function lastBlock(onChange: ReturnType<typeof mock>): ItemListBlockShape {
 describe("nightfire/item-list editor", () => {
   it("registers the editor and treats only titled or non-empty items as content", () => {
     expect(EditorComponent).toBeTruthy();
-    expect(RendererComponent).toBeTruthy();
     expect(isBlockContentEmpty(itemListBlock())).toBe(true);
     expect(isBlockContentEmpty(itemListBlock({ items: [{ body: [] }] }))).toBe(true);
     expect(
@@ -159,12 +155,6 @@ describe("nightfire/item-list editor", () => {
     expect(current.data.items[0]!.body[0]!.data.text).toBe("Nested body");
     expect(current.data.intro).toEqual({ type: "rich_text", retained: true });
     expect(current.data.variant).toBe("ordered");
-
-    const reloaded = render(RendererComponent as any, { block: current });
-    expect(reloaded.container.querySelector("[data-item-list-title]")).toBeNull();
-    expect(reloaded.container.querySelectorAll("[data-item-list-item]")).toHaveLength(2);
-    expect(reloaded.container.textContent).toContain("Second");
-    expect(reloaded.container.textContent).toContain("Nested body");
   });
 
   it("confirms before removing a content-bearing item and preserves it on refusal", async () => {

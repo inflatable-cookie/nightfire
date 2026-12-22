@@ -57,8 +57,14 @@ fn walker_media_ordinals_and_reading_fields_follow_the_declarations() {
             parts([required(
                 "display",
                 variants([
-                    ("note", [required("words", markdown())]),
-                    ("caption", [required("caption", inline())]),
+                    (
+                        "note",
+                        [required("title", inline()), required("words", markdown())],
+                    ),
+                    (
+                        "caption",
+                        [required("words", markdown()), required("title", inline())],
+                    ),
                 ]),
             )]),
         )],
@@ -70,7 +76,7 @@ fn walker_media_ordinals_and_reading_fields_follow_the_declarations() {
         .unwrap();
     let stored = json!({"schema":"demo.page@1","body":[
         {"type":"demo.card@1","id":"card","body":[{"display":{
-            "kind":"note","words":"![A](media:same)\n\n[File](media:same) [Site](/path)."
+            "kind":"note","title":"A note","words":"![A](media:same)\n\n[File](media:same) [Site](/path)."
         }}]},
         {"type":"markdown@1","text":"- ![B](media:other)\n"}
     ]});
@@ -129,7 +135,10 @@ fn walker_media_ordinals_and_reading_fields_follow_the_declarations() {
         read["fields"]["demo.card@1"],
         json!([[
             "body",
-            [["display", [["words", "blocks"], ["caption", "inline"]]]]
+            [["display", {"variants": {
+                "note": [["title", "inline"], ["words", "blocks"]],
+                "caption": [["words", "blocks"], ["title", "inline"]]
+            }}]]
         ]])
     );
     assert_eq!(read["fields"]["markdown@1"], json!([["text", "blocks"]]));

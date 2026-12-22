@@ -23,8 +23,7 @@
   "sideEffects": [
     "**/*.css",
     "**/*-registrations.ts",
-    "**/editor.ts",
-    "**/render.ts"
+    "**/editor.ts"
   ],
   "exports": {
     ".": "./ts/src/index.ts",
@@ -32,10 +31,8 @@
     "./types": "./ts/src/types.ts",
     "./editor": "./ts/src/editor.ts",
     "./renderer": "./ts/src/renderer.ts",
-    "./rich-text": "./ts/src/rich-text.ts",
     "./markdown": "./ts/src/markdown.ts",
     "./editor-registry": "./ts/src/editor-registry.ts",
-    "./render-registry": "./ts/src/render-registry.ts",
     "./validator-registry": "./ts/src/validator-registry.ts",
     "./strategies": "./ts/src/strategies.ts",
     "./media-source": "./ts/src/media-source.ts",
@@ -45,7 +42,6 @@
     "./styles.css": "./ts/src/styles.css",
     "./package.json": "./package.json",
     "./editor-registrations": "./ts/src/editor-registrations.ts",
-    "./render-registrations": "./ts/src/render-registrations.ts",
     "./format": "./ts/src/format.ts",
     "./wasm": "./ts/src/wasm.ts"
   },

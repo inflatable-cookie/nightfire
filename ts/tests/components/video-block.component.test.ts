@@ -1,16 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { fireEvent, render, waitFor, within } from "../render";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { flushSync } from "svelte";
 import VideoEditorHarness from "./VideoEditorHarness.svelte";
 
-import "../../src/render-registrations";
 import "../../src/editor-registrations";
-import { getBlockRenderer } from "../../src/render-registry";
 import { getBlockEditor, isBlockContentEmpty } from "../../src/editor-registry";
 
-const RendererComponent = getBlockRenderer(undefined, "video");
 const EditorComponent = getBlockEditor(undefined, "video");
 
 // The parent in these cases persists and reloads the payload, so the clone is
@@ -41,8 +36,7 @@ function urlInput(container: HTMLElement): HTMLTextAreaElement {
 }
 
 describe("nightfire/video block", () => {
-  it("registers both parts", () => {
-    expect(RendererComponent).toBeTruthy();
+  it("registers the editor", () => {
     expect(EditorComponent).toBeTruthy();
   });
 
@@ -61,130 +55,6 @@ describe("nightfire/video block", () => {
         data: { embed: { provider: "youtube", id: YOUTUBE_ID } }
       })
     ).toBe(false);
-  });
-
-  it("matches the committed video fixture HTML", () => {
-    const fixture = JSON.parse(readFileSync("fixtures/wire/v1/nightfire-values.json", "utf8")) as {
-      values: Array<{ name: string; value: { blocks: Array<{ type: string }> } }>;
-    };
-    const block = fixture.values
-      .find((entry) => entry.name === "core-payloads")!
-      .value.blocks.find((entry) => entry.type === "video");
-    const view = render(RendererComponent as any, { block });
-    const root = view.container.querySelector('[data-nightfire-block="video"]') as HTMLElement;
-    expect(root).toBeTruthy();
-    expect(root.getAttribute("data-embed-state")).toBe("ready");
-    const frame = root.querySelector("iframe") as HTMLIFrameElement;
-    expect(frame.getAttribute("src")).toBe("https://www.youtube.com/embed/dQw4w9WgXcQ");
-    expect(frame.getAttribute("title")).toBe("Example film");
-    expect(root.querySelector("[data-video-caption]")!.textContent).toBe("Seen from the ridge");
-  });
-
-  it("renders the embed with the title as its accessible name and no styling", () => {
-    const view = render(RendererComponent as any, { block: titledBlock });
-    const root = view.container.querySelector('[data-nightfire-block="video"]');
-    expect(root).toBeTruthy();
-    expect(root!.getAttribute("class")).toBeNull();
-    expect(root!.getAttribute("style")).toBeNull();
-    expect(root!.getAttribute("data-embed-state")).toBe("ready");
-
-    const frame = view.container.querySelector("iframe") as HTMLIFrameElement;
-    expect(frame).toBeTruthy();
-    expect(frame.getAttribute("src")).toBe(`https://www.youtube.com/embed/${YOUTUBE_ID}`);
-    expect(frame.getAttribute("title")).toBe("Example film");
-    expect(frame.getAttribute("style")).toBeNull();
-
-    expect(view.container.querySelector("[data-video-caption]")!.textContent).toBe(
-      "Seen from the ridge"
-    );
-  });
-
-  it("renders nothing with no addressable embed", () => {
-    for (const data of [
-      {},
-      { title: "x" },
-      { embed: null },
-      { embed: { provider: "", id: "" } },
-      { embed: { provider: "youtube" } }
-    ]) {
-      const view = render(RendererComponent as any, {
-        block: { type: "video", version: "initial", data }
-      });
-      expect(view.container.querySelector('[data-nightfire-block="video"]')).toBeNull();
-    }
-  });
-
-  it("renders inert output when Poodle cannot render the embed", () => {
-    // A generic provider with no pasted markup has no renderer: the block
-    // stays marked and keeps the author's caption rather than vanishing.
-    const view = render(RendererComponent as any, {
-      block: {
-        type: "video",
-        version: "initial",
-        data: {
-          embed: { provider: "generic", id: "https://example.com/foo" },
-          caption: "kept"
-        }
-      }
-    });
-    const root = view.container.querySelector('[data-nightfire-block="video"]');
-    expect(root).toBeTruthy();
-    expect(root!.getAttribute("data-embed-state")).toBe("inert");
-    expect(view.container.querySelector("iframe")).toBeNull();
-    expect(view.container.querySelector("[data-video-caption]")!.textContent).toBe("kept");
-  });
-
-  it("sanitizes a hostile embed value and a hostile title", () => {
-    const view = render(RendererComponent as any, {
-      block: {
-        type: "video",
-        version: "initial",
-        data: {
-          embed: {
-            provider: "generic",
-            id: "hostile",
-            originalEmbed: `<iframe src="https://www.youtube.com/embed/${YOUTUBE_ID}" onload="evil()" width="560"></iframe><script>evil()</script>`
-          },
-          title: `"><script>evil()</script>`,
-          caption: "kept"
-        }
-      }
-    });
-    const root = view.container.querySelector('[data-nightfire-block="video"]');
-    expect(root).toBeTruthy();
-    expect(root!.getAttribute("data-embed-state")).toBe("ready");
-
-    expect(view.container.querySelector("script")).toBeNull();
-    expect(view.container.innerHTML.toLowerCase()).not.toContain("onload");
-    expect(view.container.innerHTML.toLowerCase()).not.toContain("evil()");
-
-    const frame = view.container.querySelector("iframe") as HTMLIFrameElement;
-    expect(frame).toBeTruthy();
-    expect(frame.getAttribute("src")).toBe(`https://www.youtube.com/embed/${YOUTUBE_ID}`);
-    // A hostile title never reaches the frame as markup: the sanitizer drops
-    // the attribute rather than carrying attacker content. (A benign title is
-    // asserted as the accessible name in the render test above.)
-    const hostileTitle = frame.getAttribute("title");
-    expect(hostileTitle === null || !hostileTitle.includes("<")).toBe(true);
-  });
-
-  it("keeps provider detection in the editor and the provider allow-list in renderEmbed", () => {
-    const dir = join(import.meta.dir, "../../src/video");
-    const sources = Object.fromEntries(
-      readdirSync(dir)
-        .filter((entry) => entry.endsWith(".ts") || entry.endsWith(".svelte"))
-        .map((entry) => [entry, readFileSync(join(dir, entry), "utf8")])
-    );
-    expect(Object.keys(sources).length).toBeGreaterThan(0);
-    for (const [name, source] of Object.entries(sources)) {
-      // Provider detection stays in Poodle's EmbedInput; Nightfire does not host a parser.
-      expect(source, name).not.toMatch(/new RegExp|RegExp\(|detectParsedEmbed/);
-    }
-    expect(sources["VideoEditor.svelte"]).toContain("@inflatable-cookie/poodle-svelte");
-    expect(sources["VideoEditor.svelte"]).toContain("EmbedInput");
-    expect(sources["VideoRenderer.svelte"]).not.toContain("@inflatable-cookie/poodle-svelte");
-    expect(sources["render-embed.ts"]).toContain("renderEmbed");
-    expect(sources["render-embed.ts"]).toMatch(/youtube|vimeo|audioboom/);
   });
 
   it("pastes a supported URL, shows the provider, and stores the parsed embed", async () => {
@@ -301,13 +171,6 @@ describe("nightfire/video block", () => {
         caption: "Seen from the ridge"
       }
     };
-
-    const firstRender = render(RendererComponent as any, { block: saved });
-    const frame = firstRender.container.querySelector(
-      '[data-nightfire-block="video"] iframe'
-    ) as HTMLIFrameElement;
-    expect(frame.getAttribute("src")).toBe(`https://www.youtube.com/embed/${YOUTUBE_ID}`);
-    expect(frame.getAttribute("title")).toBe("Example film");
 
     // Reloading the editor starts from the stored embed's own URL.
     const reloaded = render(EditorComponent as any, {
