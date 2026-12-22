@@ -53,5 +53,19 @@
     "as": "demo.answer",
     "content": ["Plain"],
     "digest": "sha256:d32dd450136d73bbf72ad90fb3ec61cbbd5f8c09245053bb0fcc59a3b17fda8c"
+  },
+  {
+    "name": "a plain paragraph moved into a sentence stays a block",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.speaks@1", "body": ["keep me", "and me"]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.speaks@2", "line": [{"type": "paragraph@1", "text": "keep me"}, {"type": "paragraph@1", "text": "and me"}]}]},
+    "digest": "sha256:4c797d18a09c7f33bb1d06fdcb460d9686f28d8df67390ecb2719567a3d1af1f"
+  },
+  {
+    "name": "a paragraph moved out of a sentence becomes a string",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.writes@1", "line": [{"type": "paragraph@1", "text": "keep me"}, {"type": "paragraph@1", "text": ["and ", {"break": true}, "me"]}]}]},
+    "current": {"schema": "demo.lesson@1", "body": [{"type": "demo.writes@2", "body": ["keep me", {"type": "paragraph@1", "text": ["and ", {"break": true}, "me"]}]}]},
+    "digest": "sha256:7f2000bd7486f8d899eb607386929d7a115679da3dcf2eded4f41cf3c50723a3"
   }
 ]

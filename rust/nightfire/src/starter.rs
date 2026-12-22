@@ -96,7 +96,8 @@ fn table() -> BlockType {
                 optional("caption", inline()),
                 required(
                     "rows",
-                    parts([required("cells", parts(cell).short("body"))]),
+                    // A row can be covered by cells above it. The rule counts the columns.
+                    parts([required("cells", parts(cell).short("body").min(0))]),
                 ),
             ],
         )
@@ -149,6 +150,11 @@ fn even_rows(table: &Map<String, Value>, findings: &mut Findings) {
             covered[columns].fill(down);
         }
         let found = covered.iter().filter(|rows| **rows > 0).count();
+        if found == 0 {
+            let detail = "Write at least 1 cell here. A table has at least one column.";
+            findings.refuse_as(Code::TooFew, &format!("/rows/{index}/cells"), detail);
+            return;
+        }
         let expected = *width.get_or_insert(found);
         if found != expected {
             let fix = if found < expected {

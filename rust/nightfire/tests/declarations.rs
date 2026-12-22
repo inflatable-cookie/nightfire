@@ -3,7 +3,7 @@
 use nightfire::{
     block, children, choice, document, field, flag, inline, integer, optional, parts, plain,
     reference, required, set, to_block, to_part, variants, BlockType, Catalogue, CatalogueError,
-    Field, Id, Problem, FLOW, INLINE,
+    Code, Field, Id, Problem, FLOW, INLINE,
 };
 
 fn build(blocks: impl IntoIterator<Item = BlockType>) -> Result<(), CatalogueError> {
@@ -68,6 +68,41 @@ fn versions() {
         problem([versions(&[1]).rule(2, |_, _| {})]),
         Problem::StrayVersion(2)
     );
+}
+
+/// The last version a type can declare still upgrades, and every larger one a
+/// document names is newer.
+#[test]
+fn the_last_version() {
+    let last = u32::MAX - 1;
+    let versions = |from: u32, to: u32| {
+        let block = block("demo.a").group(FLOW);
+        block.version(from, []).version(to, []).upgrade(from, Ok)
+    };
+    assert_eq!(
+        problem([versions(last, u32::MAX)]),
+        Problem::VersionTooLarge(u32::MAX)
+    );
+    let catalogue = Catalogue::starter()
+        .add(versions(last - 1, last))
+        .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+        .build()
+        .expect("the declarations fit together");
+    let lesson = |version: &str| {
+        format!(r#"{{"schema":"demo.lesson@1","body":[{{"type":"demo.a@{version}"}}]}}"#)
+    };
+    let older = lesson(&(last - 1).to_string());
+    let checked = catalogue
+        .check_bytes(older.as_bytes())
+        .expect("it upgrades");
+    let current = format!("demo.a@{last}");
+    assert_eq!(checked.current()["body"][0]["type"], current.as_str());
+    for newer in ["4294967295", "4294967296", "18446744073709551616"] {
+        let refusal = catalogue
+            .check_bytes(lesson(newer).as_bytes())
+            .expect_err("it is newer");
+        assert_eq!(refusal.causes[0].code, Code::VersionNewer, "{newer}");
+    }
 }
 
 #[test]

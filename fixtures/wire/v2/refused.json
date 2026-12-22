@@ -573,6 +573,78 @@
     ]
   },
   {
+    "name": "a step hides its blocks in opaque JSON",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.hides@1", "body": ["keep me"]}]},
+    "causes": [
+      {"code": "nightfire.upgrade_lost_block", "pointer": "/body/0", "detail": "demo.hides can't move from @1 to @2: it put the paragraph at \"/body/0/body/0\" where no block can go. The fault is in that block type's upgrade, not in this content."}
+    ]
+  },
+  {
+    "name": "too few pieces in a string",
+    "as": "demo.pair",
+    "content": "one",
+    "causes": [
+      {"code": "nightfire.too_few", "pointer": "", "detail": "Write at least 2 pieces here, in an array."}
+    ]
+  },
+  {
+    "name": "too few pieces in an array",
+    "as": "demo.pair",
+    "content": ["one"],
+    "causes": [
+      {"code": "nightfire.too_few", "pointer": "", "detail": "Write at least 2 pieces here, in an array."}
+    ]
+  },
+  {
+    "name": "too few pieces in empty text",
+    "as": "demo.pair",
+    "content": "",
+    "causes": [
+      {"code": "nightfire.too_few", "pointer": "", "detail": "Write at least 2 pieces here, in an array."}
+    ]
+  },
+  {
+    "name": "an empty piece alone",
+    "as": "demo.words",
+    "content": [""],
+    "causes": [
+      {"code": "nightfire.field_invalid", "pointer": "", "detail": "This text can't be empty. Write something, or remove what holds it."}
+    ]
+  },
+  {
+    "name": "rows with no columns",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": []}]}, {"type": "table@1", "rows": [{"cells": ["A"]}, {"cells": []}]}]},
+    "causes": [
+      {"code": "nightfire.too_few", "pointer": "/body/0/rows/0/cells", "detail": "Write at least 1 cell here. A table has at least one column."},
+      {"code": "nightfire.too_few", "pointer": "/body/1/rows/1/cells", "detail": "Write at least 1 cell here. A table has at least one column."}
+    ]
+  },
+  {
+    "name": "a version past every number",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "rule@4294967295"}, {"type": "rule@4294967296"}, {"type": "rule@99999999999999999999999"}]},
+    "causes": [
+      {"code": "nightfire.version_newer", "pointer": "/body/0", "detail": "This app reads rule up to @1. A newer app wrote this, or the version is wrong."},
+      {"code": "nightfire.version_newer", "pointer": "/body/1", "detail": "This app reads rule up to @1. A newer app wrote this, or the version is wrong."},
+      {"code": "nightfire.version_newer", "pointer": "/body/2", "detail": "This app reads rule up to @1. A newer app wrote this, or the version is wrong."}
+    ]
+  },
+  {
+    "name": "long text in the wrong form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "paragraph@1", "text": "All of this has to survive being quoted, so the message must not show only the start of it."}, {"type": "list@1", "items": [{"body": ["All of this has to survive being quoted, so the message must not show only the start of it."]}]}, {"type": "paragraph@1", "text": ["All of this has to survive being quoted, so the message must not show only the start of it."], "id": "p"}, {"type": "paragraph@1", "text": [{"text": "All of this has to survive being quoted, so the message must not show only the start of it.", "styles": []}]}, {"type": "quote@1", "body": "All of this has to survive being quoted, so the message must not show only the start of it."}, {"type": "demo.steps@1", "steps": ["All of this has to survive being quoted, so the message must not show only the start of it."]}]},
+    "causes": [
+      {"code": "nightfire.shorthand_required", "pointer": "/body/0", "detail": "Write this paragraph as the string \"…\", where … is all of this text, unchanged."},
+      {"code": "nightfire.shorthand_required", "pointer": "/body/1/items/0", "detail": "Write this as the string \"…\", where … is all of this text, unchanged."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/2/text", "detail": "Write this text as the string \"…\", where … is all of this text, unchanged."},
+      {"code": "nightfire.not_canonical", "pointer": "/body/3/text/0", "detail": "Write text without styles as the string \"…\", where … is all of this text, unchanged."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/4/body", "detail": "\"body\" holds an array of blocks, such as [\"Plain text\"]. Write [\"…\"], where … is all of this text, unchanged."},
+      {"code": "nightfire.field_invalid", "pointer": "/body/5/steps/0", "detail": "Write this as an object, such as { \"body\": [\"Plain text\"] }."}
+    ]
+  },
+  {
     "name": "steps that never finish",
     "as": "document",
     "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.endless@1", "body": ["A"]}]},

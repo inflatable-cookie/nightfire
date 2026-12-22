@@ -44,6 +44,13 @@ struct Scope<'a> {
     parts: Vec<&'a str>,
 }
 
+/// Where a block is. Only a child field reads a string as a paragraph.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Home {
+    Children,
+    Sentence,
+}
+
 pub(crate) struct Checker<'a> {
     catalogue: &'a Catalogue,
     narrow: Option<&'a Narrow>,
@@ -53,6 +60,8 @@ pub(crate) struct Checker<'a> {
     depth: usize,
     causes: Causes<Code>,
     refused: usize,
+    /// What each accept list takes, as a message lists it.
+    choices: BTreeMap<&'a BTreeSet<String>, String>,
     warnings: Vec<Cause>,
     blocks: usize,
     outdated: bool,
@@ -71,6 +80,7 @@ impl<'a> Checker<'a> {
             depth: 0,
             causes: Causes::new(),
             refused: 0,
+            choices: BTreeMap::new(),
             warnings: Vec::new(),
             blocks: 0,
             outdated: false,
@@ -137,6 +147,12 @@ impl<'a> Checker<'a> {
             .push_with_detail(code, self.pointer.as_str(), detail);
     }
 
+    /// Whether a refusal already has more causes than it keeps. Checking on would
+    /// change nothing.
+    fn full(&self) -> bool {
+        self.refused > MAX_CAUSES
+    }
+
     fn warn(&mut self, code: Code, detail: impl Into<String>) {
         if self.warnings.len() < MAX_CAUSES {
             let warning = Cause::with_detail(code, self.pointer.as_str(), detail);
@@ -170,7 +186,11 @@ impl<'a> Checker<'a> {
 
     // Blocks
 
-    fn block(&mut self, accepts: &BTreeSet<String>, value: &Value) {
+    /// Checks a block in a child field, or in a sentence.
+    fn block(&mut self, accepts: &'a BTreeSet<String>, value: &Value, home: Home) {
+        if self.full() {
+            return;
+        }
         if let Some(sealed) = Sealed::find(self.sealed, value) {
             self.accepts(accepts, &sealed.name);
             return;
@@ -199,13 +219,13 @@ impl<'a> Checker<'a> {
         self.depth += 1;
         match value {
             Value::String(words) => self.short_paragraph(accepts, words),
-            _ => self.long_block(accepts, value),
+            _ => self.long_block(accepts, value, home),
         }
         self.depth -= 1;
     }
 
     /// A string in a child field is a `paragraph@1`, for ever.
-    fn short_paragraph(&mut self, accepts: &BTreeSet<String>, words: &str) {
+    fn short_paragraph(&mut self, accepts: &'a BTreeSet<String>, words: &str) {
         if self.accepts(accepts, "paragraph") {
             let paragraph = self.catalogue.blocks.get("paragraph");
             self.outdated |= paragraph.is_some_and(|block| block.decl.current() > 1);
@@ -213,7 +233,7 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn long_block(&mut self, accepts: &BTreeSet<String>, value: &Value) {
+    fn long_block(&mut self, accepts: &'a BTreeSet<String>, value: &Value, home: Home) {
         let Some((decl, map, version)) = self.typed_block(value) else {
             return;
         };
@@ -221,7 +241,10 @@ impl<'a> Checker<'a> {
             return;
         }
         // A paragraph with one plain string has a short form, unless it has an ID.
-        if (decl.name.as_str(), version.number, map.len()) == ("paragraph", 1, 2) {
+        // In a sentence a string is only words, so there it has none.
+        if home == Home::Children
+            && (decl.name.as_str(), version.number, map.len()) == ("paragraph", 1, 2)
+        {
             let words = match map.get("text") {
                 Some(Value::String(words)) => Some(words),
                 Some(Value::Array(pieces)) => match pieces.as_slice() {
@@ -231,10 +254,9 @@ impl<'a> Checker<'a> {
                 _ => None,
             };
             if let Some(words) = words.filter(|words| !words.is_empty()) {
-                let detail = format!(
-                    "Write this paragraph as the string {}.",
-                    shape::quoted(words)
-                );
+                let detail = shape::replace(words, |string| {
+                    format!("Write this paragraph as the string {string}")
+                });
                 self.refuse(Code::ShorthandRequired, detail);
                 return;
             }
@@ -324,33 +346,30 @@ impl<'a> Checker<'a> {
         decl.version(number)
     }
 
-    fn accepts(&mut self, accepts: &BTreeSet<String>, name: &str) -> bool {
+    fn accepts(&mut self, accepts: &'a BTreeSet<String>, name: &str) -> bool {
         let catalogue = self.catalogue;
-        let allowed = |narrow: &Narrow| {
+        let allowed = |narrow: &Narrow, name: &str| {
             let allow = narrow.allow.as_ref();
             allow.is_none_or(|allow| catalogue.takes(allow, name))
         };
         let here = catalogue.takes(accepts, name);
-        if here && self.narrow.is_none_or(allowed) {
+        if here && self.narrow.is_none_or(|narrow| allowed(narrow, name)) {
             return true;
         }
-        let takes: Vec<_> = catalogue
-            .accepted(accepts)
-            .filter(|name| {
-                let allow = self.narrow.and_then(|narrow| narrow.allow.as_ref());
-                allow.is_none_or(|allow| catalogue.takes(allow, name))
-            })
-            .collect();
+        let narrow = self.narrow;
+        let takes = self.choices.entry(accepts).or_insert_with(|| {
+            let names = catalogue.accepted(accepts);
+            let names: Vec<_> = names
+                .filter(|name| narrow.is_none_or(|narrow| allowed(narrow, name)))
+                .collect();
+            shape::list(&names)
+        });
         let detail = match (takes.is_empty(), here) {
             (true, _) => format!("{name} can't go here, and neither can any other block."),
-            (false, true) => format!(
-                "This content doesn't allow {name} anywhere. This place takes {}.",
-                shape::list(&takes)
-            ),
-            (false, false) => format!(
-                "{name} can't go here. This place takes {}.",
-                shape::list(&takes)
-            ),
+            (false, true) => {
+                format!("This content doesn't allow {name} anywhere. This place takes {takes}.")
+            }
+            (false, false) => format!("{name} can't go here. This place takes {takes}."),
         };
         self.refuse(Code::NotAccepted, detail);
         false
@@ -484,7 +503,9 @@ impl<'a> Checker<'a> {
             }
             (Kind::Children(rule), Value::Array(blocks)) => {
                 for (index, block) in blocks.iter().enumerate() {
-                    self.at_index(index, |this| this.block(&rule.accepts, block));
+                    self.at_index(index, |this| {
+                        this.block(&rule.accepts, block, Home::Children)
+                    });
                 }
             }
             (Kind::Parts(rule), Value::Array(parts)) => {
@@ -498,6 +519,9 @@ impl<'a> Checker<'a> {
     }
 
     fn part(&mut self, scope: &mut Scope<'a>, rule: &'a Parts, value: &Value) {
+        if self.full() {
+            return;
+        }
         let short = rule.short.as_ref().and_then(|short| {
             let field = rule.fields.iter().find(|field| field.name == *short)?;
             match &field.kind {
@@ -509,7 +533,7 @@ impl<'a> Checker<'a> {
             (Value::Object(map), _) => map,
             (Value::String(_), Some((_, children))) => {
                 // The string is the paragraph in the part's child field.
-                self.block(&children.accepts, value);
+                self.block(&children.accepts, value, Home::Children);
                 return;
             }
             (Value::String(words), None) => {
@@ -525,7 +549,8 @@ impl<'a> Checker<'a> {
         };
         if let Some(words) = short.and_then(|(short, _)| short_part(short, map)) {
             if !words.is_empty() {
-                let detail = format!("Write this as the string {}.", shape::quoted(words));
+                let detail =
+                    shape::replace(words, |string| format!("Write this as the string {string}"));
                 self.refuse(Code::ShorthandRequired, detail);
                 return;
             }
@@ -687,7 +712,7 @@ impl<'a> Checker<'a> {
 
     /// Checks inline text. A link's own text has no `rule`: it takes no blocks
     /// and no links.
-    fn inline(&mut self, rule: Option<&Inline>, value: &Value) {
+    fn inline(&mut self, rule: Option<&'a Inline>, value: &Value) {
         let pieces = match value {
             Value::String(words) => {
                 self.advise(TextStyle::Plain, words);
@@ -719,7 +744,7 @@ impl<'a> Checker<'a> {
     }
 
     /// Checks one piece, and returns its styles if it is text.
-    fn piece<'v>(&mut self, rule: Option<&Inline>, piece: &'v Value) -> Option<&'v [Value]> {
+    fn piece<'v>(&mut self, rule: Option<&'a Inline>, piece: &'v Value) -> Option<&'v [Value]> {
         const PLAIN: Text = Text::new(TextStyle::Plain);
         let map = match piece {
             Value::String(words) if words.is_empty() => {
@@ -739,7 +764,7 @@ impl<'a> Checker<'a> {
         let has = |key: &str| map.contains_key(key);
         if has("type") || Sealed::find(self.sealed, piece).is_some() {
             match rule {
-                Some(rule) => self.block(&rule.accepts, piece),
+                Some(rule) => self.block(&rule.accepts, piece, Home::Sentence),
                 None => self.refuse(
                     Code::NotAccepted,
                     "A link's text can't hold a block. Move the block beside the link.",
@@ -804,10 +829,9 @@ impl<'a> Checker<'a> {
         let written = match map.get("styles") {
             Some(Value::Array(styles)) if !styles.is_empty() => styles,
             None | Some(Value::Null | Value::Array(_)) => {
-                let detail = format!(
-                    "Write text without styles as the string {}.",
-                    shape::quoted(words)
-                );
+                let detail = shape::replace(words, |string| {
+                    format!("Write text without styles as the string {string}")
+                });
                 self.refuse(Code::NotCanonical, detail);
                 return None;
             }
@@ -841,7 +865,7 @@ impl<'a> Checker<'a> {
         Some(written)
     }
 
-    fn link(&mut self, rule: Option<&Inline>, map: &Map<String, Value>) {
+    fn link(&mut self, rule: Option<&'a Inline>, map: &Map<String, Value>) {
         if rule.is_none() {
             let detail = "A link's text can't hold another link. End the first link before it.";
             self.refuse(Code::FieldInvalid, detail);

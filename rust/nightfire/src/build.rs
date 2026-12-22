@@ -62,6 +62,8 @@ pub enum Problem {
     BadRange,
     /// A limit over Nightfire's own.
     LimitRaised(usize),
+    /// A version that stands for every larger one.
+    VersionTooLarge(u32),
     /// No words, or an empty one.
     NoWords,
     /// Two variants use the field for different kinds of thing.
@@ -93,6 +95,9 @@ impl fmt::Display for Problem {
             Self::RequiredFlag => f.write_str("a flag is true or left out, so it is optional"),
             Self::BadRange => f.write_str("the range is empty, or the default is outside it"),
             Self::LimitRaised(limit) => write!(f, "the limit is {limit}"),
+            Self::VersionTooLarge(version) => {
+                write!(f, "version {version} is too large; the last is {}", version - 1)
+            }
             Self::NoWords => f.write_str("the words are missing or empty"),
             Self::VariantsDisagree(field) => {
                 write!(f, "two variants use {field} for different kinds of thing")
@@ -214,6 +219,9 @@ fn declaration(draft: Draft, owner: Owner, author: Author) -> Checked<Decl> {
     }
     let mut versions: Vec<Version> = Vec::with_capacity(declared.len());
     for (number, fields) in declared {
+        if number == syntax::PAST_VERSIONS {
+            return wrong(&at, Problem::VersionTooLarge(number));
+        }
         let expected = versions
             .last()
             .map_or(number.max(1), |last| last.number + 1);

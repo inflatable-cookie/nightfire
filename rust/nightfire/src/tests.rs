@@ -1,12 +1,18 @@
 //! Tests that need a paragraph no product could declare.
 
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
+
 use serde_json::{json, Value};
 
 use crate::{
     block,
     build::{self, Author},
+    catalogue::TAKES_CALLS,
     children, choice, document, inline, opaque, optional, parts, required, starter, Catalogue,
-    FLOW,
+    StepError, FLOW,
 };
 
 /// The starter blocks as they would be once `paragraph@2` ships.
@@ -112,6 +118,71 @@ fn opaque_json_is_never_read_as_a_seal() {
         .expect("opaque JSON may hold anything");
     let current = lesson(json!([{ "type": "demo.outer@2", "rows": rows }]));
     assert_eq!(checked.current(), &current);
+}
+
+/// A refusal costs the same however much more of the content is wrong, and lists
+/// what one place takes once.
+#[test]
+fn refusing_content_does_not_grow_with_160_types() {
+    let types = 160;
+    let mut builder = Catalogue::starter()
+        .document(document("demo.lesson").version(1, [required("body", children(FLOW))]));
+    for number in 0..types {
+        // Finding the one type this takes means looking past most of the others.
+        let body = required("body", children("demo.last").min(0));
+        let nest = block(&format!("demo.nest-{number}")).group(FLOW);
+        builder = builder.add(nest.version(1, [body]));
+    }
+    let last = block("demo.last").version(1, []);
+    // Named to sort after the rest, as a scan would meet it.
+    let zed = block("demo.zed").group(FLOW);
+    let catalogue = builder
+        .add(last)
+        .add(zed.version(1, [required("body", children("demo.zed-only").min(0))]))
+        .add(block("demo.zed-only").version(1, []))
+        .build()
+        .expect("the declarations fit together");
+    let lookups = |wrong: &Value, count: usize| {
+        let quote = json!({ "type": "quote@1", "body": vec![wrong; count / 16] });
+        let stored = lesson(json!(vec![quote; 16])).to_string();
+        TAKES_CALLS.with(|calls| calls.set(0));
+        let refusal = catalogue.check_bytes(stored.as_bytes());
+        let refusal = refusal.expect_err("every block is wrong");
+        assert_eq!((refusal.causes.len(), refusal.truncated), (64, true));
+        TAKES_CALLS.with(std::cell::Cell::get)
+    };
+    let misplaced = json!({ "type": "demo.zed@1", "body": [{ "type": "rule@1" }] });
+    let misshapen = json!({ "type": "demo.zed@1", "body": "A" });
+    for wrong in [&misplaced, &misshapen] {
+        assert_eq!(lookups(wrong, 1_600), lookups(wrong, 16_000), "{wrong}");
+    }
+    let found = lookups(&misplaced, 16_000);
+    assert!(found < 3 * types, "{found} lookups");
+}
+
+/// Each block's own step fails, and the refusal still stops at its last cause.
+#[test]
+fn failing_steps_stop_with_the_refusal() {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&runs);
+    let fails = block("demo.fails")
+        .group(FLOW)
+        .version(1, [])
+        .version(2, [])
+        .upgrade(1, move |_| {
+            counted.fetch_add(1, Ordering::Relaxed);
+            Err(StepError::new("it always does"))
+        });
+    let catalogue = Catalogue::starter()
+        .add(fails)
+        .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+        .build()
+        .expect("the declarations fit together");
+    let stored = lesson(json!(vec![json!({ "type": "demo.fails@1" }); 1_000])).to_string();
+    let refusal = catalogue.check_bytes(stored.as_bytes());
+    let refusal = refusal.expect_err("every step fails");
+    assert_eq!((refusal.causes.len(), refusal.truncated), (64, true));
+    assert_eq!(runs.load(Ordering::Relaxed), 65);
 }
 
 trait Summary {

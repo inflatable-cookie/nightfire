@@ -31,14 +31,18 @@ pub(crate) fn is_field_name(text: &str) -> bool {
             .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_'))
 }
 
-/// Splits `name@version`. A version too large for `u32` is still a version.
+/// The version that stands for every larger one. No declaration may use it, so
+/// it always reads as newer.
+pub(crate) const PAST_VERSIONS: u32 = u32::MAX;
+
+/// Splits `name@version`. A version too large to declare is still a version.
 pub(crate) fn parse_type(text: &str) -> Option<(&str, u32)> {
     let (name, version) = text.split_once('@')?;
     let well_formed = text.len() <= MAX_TYPE_LEN
         && is_name(name)
         && version.starts_with(|c: char| matches!(c, '1'..='9'))
         && version.bytes().all(|b| b.is_ascii_digit());
-    well_formed.then(|| (name, version.parse().unwrap_or(u32::MAX)))
+    well_formed.then(|| (name, version.parse().unwrap_or(PAST_VERSIONS)))
 }
 
 fn is_id_byte(b: u8) -> bool {
@@ -107,7 +111,7 @@ mod tests {
     #[test]
     fn types() {
         assert_eq!(parse_type("praxis.pick@2"), Some(("praxis.pick", 2)));
-        assert_eq!(parse_type("a@99999999999"), Some(("a", u32::MAX)));
+        assert_eq!(parse_type("a@99999999999"), Some(("a", PAST_VERSIONS)));
         for bad in [
             "", "a", "a@", "@1", "a@0", "a@01", "a@1x", "a@+1", "A@1", ".a@1", "a.@1", "a.1b@1",
             "a@1@2", "a b@1",

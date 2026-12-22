@@ -99,6 +99,12 @@ impl<'a> Root<'a> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How often this thread asked what an accept list takes, to prove its cost.
+    pub(crate) static TAKES_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Catalogue {
     /// Starts from Nightfire's own blocks.
     #[must_use]
@@ -186,6 +192,8 @@ impl Catalogue {
 
     /// Whether an accept list takes the block type `name`.
     pub(crate) fn takes(&self, accepts: &BTreeSet<String>, name: &str) -> bool {
+        #[cfg(test)]
+        TAKES_CALLS.with(|calls| calls.set(calls.get() + 1));
         accepts.contains(name)
             || self
                 .blocks

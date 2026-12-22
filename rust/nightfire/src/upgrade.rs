@@ -9,7 +9,7 @@ use std::{
     fmt,
 };
 
-use nightfire_json::refusal::Causes;
+use nightfire_json::refusal::{Causes, MAX_CAUSES};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -266,6 +266,7 @@ pub(crate) fn upgrade(
     let mut upgrader = Upgrader {
         catalogue,
         causes: Causes::new(),
+        refused: 0,
         blocks: 0,
         halted: false,
         sealed: Vec::new(),
@@ -316,6 +317,7 @@ fn after_upgrading(mut refusal: Refusal) -> Refusal {
 struct Upgrader<'a> {
     catalogue: &'a Catalogue,
     causes: Causes<Code>,
+    refused: usize,
     blocks: usize,
     halted: bool,
     /// Every block sealed so far. A step can put one inside a block it makes, so
@@ -338,7 +340,8 @@ impl<'a> Upgrader<'a> {
 
     fn opened(&mut self, value: &mut Value, place: &Place, depth: usize) {
         // Steps can make blocks that make blocks, so the first limit met ends it.
-        if self.halted {
+        // Past the most causes a refusal keeps, no more can be said.
+        if self.halted || self.refused > MAX_CAUSES {
             return;
         }
         self.blocks += 1;
@@ -355,15 +358,12 @@ impl<'a> Upgrader<'a> {
             self.causes.push_with_detail(code, place.pointer(), detail);
             return;
         }
-        if let Value::String(words) = value {
+        if value.is_string() {
             let paragraph = self.catalogue.blocks.get("paragraph");
             if paragraph.is_none_or(|block| block.decl.current() == 1) {
                 return;
             }
-            *value = Value::Object(Map::from_iter([
-                ("type".to_owned(), "paragraph@1".into()),
-                ("text".to_owned(), std::mem::take(words).into()),
-            ]));
+            *value = long_paragraph(value.take());
         }
         let Value::Object(map) = value else { return };
         if let Some((decl, _)) = self.catalogue.block_version(map) {
@@ -402,6 +402,7 @@ impl<'a> Upgrader<'a> {
                     for cause in refusal.causes {
                         let pointer = place.pointer().to_owned();
                         self.causes.push_cause(Cause { pointer, ..cause });
+                        self.refused += 1;
                     }
                     return Map::new();
                 }
@@ -422,6 +423,14 @@ impl<'a> Upgrader<'a> {
     }
 }
 
+/// The object a string in a child field stands for.
+fn long_paragraph(words: Value) -> Value {
+    Value::Object(Map::from_iter([
+        ("type".to_owned(), "paragraph@1".into()),
+        ("text".to_owned(), words),
+    ]))
+}
+
 /// Visits every block a field holds directly, in its parts, variants and text.
 fn visit_blocks(
     kind: &Kind,
@@ -439,6 +448,10 @@ fn visit_blocks(
             for (index, piece) in pieces.iter_mut().enumerate() {
                 if piece.get("type").is_some() || Sealed::mark(piece).is_some() {
                     visit(piece, &place.child(index));
+                    // A string here is only words, so a paragraph has its long form.
+                    if piece.is_string() {
+                        *piece = long_paragraph(piece.take());
+                    }
                 }
             }
         }
@@ -510,22 +523,26 @@ impl Step<'_> {
         let result = step(self.contents(&self.from.fields, map))
             .map_err(|error| self.fault(Code::UpgradeFailed, &format!("it stopped: {error}")))?;
 
-        let mut returned = BTreeMap::new();
+        let mut returned = BTreeSet::new();
         let mut map = object(result, &mut returned);
+        let mut placed = BTreeMap::new();
+        self.placed(&self.to.fields, &mut map, &mut placed);
         for mark in given {
-            let times = returned.remove(&mark).unwrap_or(0);
-            if times != 1 {
-                let child = &sealed[mark];
-                let did = if times == 0 { "dropped" } else { "repeated" };
-                let what = format!(
-                    "it {did} the {} at \"{}\"",
-                    child.name,
-                    child.place.pointer()
-                );
-                return Err(self.fault(Code::UpgradeLostBlock, &what));
-            }
+            let (did, wrongly) = match placed.remove(&mark) {
+                Some(1) => continue,
+                Some(_) => ("repeated", ""),
+                None if returned.contains(&mark) => ("put", " where no block can go"),
+                None => ("dropped", ""),
+            };
+            let child = &sealed[mark];
+            let what = format!(
+                "it {did} the {} at \"{}\"{wrongly}",
+                child.name,
+                child.place.pointer()
+            );
+            return Err(self.fault(Code::UpgradeLostBlock, &what));
         }
-        if !returned.is_empty() {
+        if !placed.is_empty() {
             let what = "it returned a block it was not given";
             return Err(self.fault(Code::UpgradeLostBlock, what));
         }
@@ -551,6 +568,26 @@ impl Step<'_> {
             return Err(self.fault(Code::UpgradeChangedIds, &what));
         }
         Ok(map)
+    }
+
+    /// Counts each seal in a place a block can go, in the result and in the new
+    /// blocks it holds. A seal anywhere else, such as in opaque JSON, is lost.
+    fn placed(
+        &self,
+        fields: &[Field],
+        map: &mut Map<String, Value>,
+        placed: &mut BTreeMap<usize, usize>,
+    ) {
+        let nowhere = Place::Made(String::new());
+        visit_fields(fields, map, &nowhere, &mut |value, _| {
+            if let Some(mark) = Sealed::mark(value) {
+                *placed.entry(mark).or_default() += 1;
+            } else if let Value::Object(map) = value {
+                if let Some((_, version)) = self.catalogue.block_version(map) {
+                    self.placed(&version.fields, map, placed);
+                }
+            }
+        });
     }
 
     fn fault(&self, code: Code, what: &str) -> Refusal {
@@ -688,15 +725,15 @@ impl Step<'_> {
     }
 }
 
-/// Writes a step's result as JSON, counting each seal it returned.
-fn object(fields: Fields, returned: &mut BTreeMap<usize, usize>) -> Map<String, Value> {
+/// Writes a step's result as JSON, noting each seal it returned.
+fn object(fields: Fields, returned: &mut BTreeSet<usize>) -> Map<String, Value> {
     let members = fields.0.into_iter();
     members
         .map(|(name, content)| (name, json(content, returned)))
         .collect()
 }
 
-fn json(content: Content, returned: &mut BTreeMap<usize, usize>) -> Value {
+fn json(content: Content, returned: &mut BTreeSet<usize>) -> Value {
     match content {
         Content::Flag(flag) => flag.into(),
         Content::Integer(number) => number.into(),
@@ -704,7 +741,7 @@ fn json(content: Content, returned: &mut BTreeMap<usize, usize>) -> Value {
         Content::List(items) => items.into_iter().map(|item| json(item, returned)).collect(),
         Content::Object(fields) => Value::Object(object(fields, returned)),
         Content::Child(child) => {
-            *returned.entry(child.mark).or_default() += 1;
+            returned.insert(child.mark);
             Sealed::seal(child.mark)
         }
         Content::Json(value) => value,

@@ -113,5 +113,23 @@
       {"code": "nightfire.image_undescribed", "pointer": "/body/6", "detail": "Describe this image in \"alt\", or write \"decorative\": true."},
       {"code": "nightfire.markdown_marker", "pointer": "/body/7/items/0", "detail": "This is plain text, so 1. displays as written. For formatting, use styles, a link, maths or a list block."}
     ]
+  },
+  {
+    "name": "a row covered by the cells above it",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "table@1", "rows": [{"cells": [{"body": ["A"], "rowspan": 2}]}, {"cells": []}]}, {"type": "table@1", "rows": [{"cells": [{"rowspan": 3}, {"rowspan": 2}]}, {"cells": []}, {"cells": ["B"]}]}]},
+    "digest": "sha256:24e2cff2190c44fa567b537f21e43d305ca621f9d9b5a05249df0a4ab4703902"
+  },
+  {
+    "name": "a paragraph in a sentence keeps its long form",
+    "as": "document",
+    "content": {"schema": "demo.lesson@1", "body": [{"type": "demo.speaks@2", "line": [{"type": "paragraph@1", "text": "Plain"}]}, {"type": "demo.speaks@2", "line": ["Words ", {"type": "paragraph@1", "text": "Plain"}, " more"]}]},
+    "digest": "sha256:96a9af2988c5d0202167ae3724f27fe25c7d6545d673ee74a52b24c032f3117d"
+  },
+  {
+    "name": "a sentence with the fewest pieces",
+    "as": "demo.pair",
+    "content": ["A", {"break": true}],
+    "digest": "sha256:750e92d0b9484ea2dca38f371b86651eaf524e0497185662573d6478afd24332"
   }
 ]

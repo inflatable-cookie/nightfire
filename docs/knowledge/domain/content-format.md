@@ -75,8 +75,8 @@ that text, and is never read as markdown. It is the short form of `paragraph@1`
 only, for ever. If `paragraph@2` ships, a stored string, short parts included,
 still means `paragraph@1` and upgrades like one, and a new paragraph is always
 written as an object: `{ "type": "paragraph@2", "text": "Plain" }`. A part holding
-one is then an object too. No other type or version
-has a short form.
+one is then an object too. In an inline field a string is only words, so a paragraph
+allowed there is always an object. No other type or version has a short form.
 
 **Variant.** An unversioned object chosen by `kind`, such as a number input
 against a text input. `kind` appears nowhere else.
@@ -115,7 +115,8 @@ Every one is at `@1` and may carry an `id`. `?` marks an optional field.
 - `video_id` holds only letters, digits, `_` and `-`, and `hash` only letters and
   digits, because both become part of the frame's address.
 - `no_cookie` uses YouTube's privacy-enhanced host.
-- Every table row covers the same number of columns, counting spans. Cells don't
+- Every table row covers the same number of columns, counting spans, and a table has
+  at least one. A row that cells above cover completely has `"cells": []`. Cells don't
   overlap, and no `rowspan` runs past the last row. A span is 1 to 1,000.
 - An image is always a block, never inline. `alt` and `decorative` exclude each
   other. Having neither is a warning.
@@ -202,6 +203,7 @@ digit, so UUIDs fit. A declaration may be stricter.
 ## Versions and upgrades
 
 - A name keeps one ID rule across its versions, because no step may add an ID.
+- The largest version is 4,294,967,294. A larger one in stored content is newer.
 - A type registers its current version, the declaration of every older version it
   still reads, and one pure upgrade for each step.
 - Readers upgrade in memory, at every depth. Stored content and its digest never
@@ -229,9 +231,9 @@ Reading runs in this order:
 
 A step receives the blocks in its child and inline fields sealed. It can move
 them within the block, or wrap them in a new one, but cannot open, change, copy,
-drop or replace them. Each original must appear exactly once in the result,
-whatever new blocks the step adds. Otherwise the step is at fault and the document
-is refused.
+drop or replace them. Each original must appear exactly once in the result, in a
+child or inline field, whatever new blocks the step adds. JSON another format owns
+doesn't count. Otherwise the step is at fault and the document is refused.
 
 A step gets a short part spelled out as an object, so its block can be sealed.
 Nightfire writes each step's result in canonical form before checking it, because a
@@ -267,7 +269,9 @@ digest alone.
 A refusal lists up to 64 causes, each with a code, a JSON Pointer and a message
 that gives the exact fix where there is one: the shape expected, the field to leave
 out, the string to write, the styles in their right order. Checking stops at the
-first cause in one object and carries on with its siblings. Nothing is dropped, retyped or repaired.
+first cause in one object and carries on with its siblings. It stops altogether once
+a refusal is full. A replacement string over 80 characters is described, never cut
+short. Nothing is dropped, retyped or repaired.
 
 | Code | When |
 | --- | --- |
@@ -284,7 +288,7 @@ first cause in one object and carries on with its siblings. Nothing is dropped, 
 | `markdown_html`, `markdown_indented`, `markdown_reference`, `markdown_math`, `markdown_image`, `markdown_link_title` | Outside the dialect |
 | `table_uneven` | Rows of different widths, or a span that doesn't fit |
 | `depth_exceeded`, `limit_exceeded` | See limits |
-| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or an original block is missing or repeated |
+| `upgrade_failed`, `upgrade_invalid`, `upgrade_changed_ids`, `upgrade_lost_block` | A fault in the type's own step: it stopped, its result broke that version's declaration, it changed IDs, or an original block is missing, repeated or where no block can go |
 
 Strict JSON refusals, such as a duplicate key, keep their existing `core.*`
 codes and gain a message. A product's own rules use its own prefix.

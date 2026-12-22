@@ -87,6 +87,10 @@ pub(crate) fn kind(catalogue: &Catalogue, subject: &str, kind: &Kind, value: &Va
             if words.is_empty() && rule.min == 0 {
                 return Ok(());
             }
+            // A string is one piece.
+            if rule.min > 1 {
+                return few_pieces(rule.min);
+            }
             text(&Text::new(TextStyle::Plain), words)
         }
         (Kind::Inline(rule), Value::Array(pieces)) => inline(rule, pieces),
@@ -193,7 +197,7 @@ pub(crate) fn undoubled(letter: &str, command: &str) -> String {
 }
 
 fn inline(rule: &Inline, pieces: &[Value]) -> Shape {
-    if pieces.is_empty() {
+    if pieces.is_empty() || pieces == [""] {
         return if rule.min == 0 {
             problem(Code::NotCanonical, "Write empty text as \"\".")
         } else {
@@ -203,8 +207,13 @@ fn inline(rule: &Inline, pieces: &[Value]) -> Shape {
             )
         };
     }
+    if pieces.len() < rule.min {
+        return few_pieces(rule.min);
+    }
     if let [Value::String(words)] = pieces {
-        let detail = format!("Write this text as the string {}.", quoted(words));
+        let detail = replace(words, |string| {
+            format!("Write this text as the string {string}")
+        });
         return problem(Code::NotCanonical, detail);
     }
     if pieces.len() > rule.max {
@@ -220,11 +229,12 @@ fn inline(rule: &Inline, pieces: &[Value]) -> Shape {
         );
         return problem(code, detail);
     }
-    if pieces.len() < rule.min {
-        let detail = format!("Write at least {} pieces here.", rule.min);
-        return problem(Code::TooFew, detail);
-    }
     Ok(())
+}
+
+fn few_pieces(min: usize) -> Shape {
+    let detail = format!("Write at least {min} pieces here, in an array.");
+    problem(Code::TooFew, detail)
 }
 
 pub(crate) fn link(address: &str) -> Shape {
@@ -347,7 +357,7 @@ fn fix(catalogue: &Catalogue, kind: &Kind, value: &Value) -> Option<String> {
     match (kind, value) {
         (Kind::Children(rule), Value::String(words)) => catalogue
             .takes(&rule.accepts, "paragraph")
-            .then(|| format!("Write [{}].", quoted(words))),
+            .then(|| replace(words, |string| format!("Write [{string}]"))),
         (Kind::Children(_) | Kind::Parts(_) | Kind::Inline(_), Value::Object(_)) => {
             Some("Put this object in an array: [{ … }].".to_owned())
         }
@@ -363,7 +373,9 @@ fn fix(catalogue: &Catalogue, kind: &Kind, value: &Value) -> Option<String> {
         (Kind::Text(_), Value::Array(_)) => {
             Some("It can't hold styles, links or blocks.".to_owned())
         }
-        (Kind::Set(_), Value::String(word)) => Some(format!("Write [{}].", quoted(word))),
+        (Kind::Set(_), Value::String(word)) => {
+            Some(replace(word, |string| format!("Write [{string}]")))
+        }
         (Kind::Media(_), Value::String(id)) if id.starts_with("media:") => {
             Some("Write only the ID, without \"media:\".".to_owned())
         }
@@ -380,17 +392,13 @@ pub(crate) fn long_part(catalogue: &Catalogue, rule: &Parts, words: &str) -> Str
     };
     let mut fields = rule.fields.iter().filter(takes_text);
     match (fields.next(), fields.next()) {
-        (Some(field), None) if !rule.ids.required => {
-            let words = quoted(words);
+        (Some(field), None) if !rule.ids.required => replace(words, |string| {
             let value = match field.kind {
-                Kind::Children(_) => format!("[{words}]"),
-                _ => words,
+                Kind::Children(_) => format!("[{string}]"),
+                _ => string.to_owned(),
             };
-            format!(
-                "Write this as the object {{ \"{}\": {value} }}.",
-                field.name
-            )
-        }
+            format!("Write this as the object {{ \"{}\": {value} }}", field.name)
+        }),
         _ => format!(
             "Write this as an object, such as {}.",
             part(catalogue, rule)
@@ -421,14 +429,14 @@ pub(crate) fn undeclared<'m>(
         .min()
 }
 
-/// A JSON string, cut short if it is long.
-pub(crate) fn quoted(words: &str) -> String {
+/// Says to write `words` in a new place. `fix` is given them as a JSON string,
+/// or a stand-in if they are long, so a fix never shows only some of them.
+pub(crate) fn replace(words: &str, fix: impl FnOnce(&str) -> String) -> String {
     const MOST: usize = 80;
     if scalar_len(words) <= MOST {
-        return Value::from(words).to_string();
+        return fix(&Value::from(words).to_string()) + ".";
     }
-    let start: String = words.chars().take(MOST).collect();
-    Value::from(format!("{start}…")).to_string()
+    fix("\"…\"") + ", where … is all of this text, unchanged."
 }
 
 /// Quoted words with commas, cut short if there are many.

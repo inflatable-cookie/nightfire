@@ -46,7 +46,7 @@ converter when `1.0.0` ships.
 | `table.rows[].section` | A person. It splits rows into groups that apps can style, and 1.0 has no such groups. No editor writes it |
 | `table.rows[].cells[].markdown` | The cell's `body`, parsed; left out when empty. A cell that is only one plain string becomes that string |
 | `cells[].is_header` | `header: "column"` when the whole row is headers, otherwise `"row"`. Head and body groups come out as today |
-| `cells[].colspan`, `rowspan` | Same; left out when 1 |
+| `cells[].colspan`, `rowspan` | Same; left out when 1. A row that cells above cover completely keeps `"cells": []` |
 | `cells[].horizontal_align`, `vertical_align` | `align`, `valign` |
 | `cells[].borders` | A list of the true edges |
 | Rows of different widths | A person. The suggestion pads with empty cells |

@@ -157,7 +157,8 @@ impl Inline {
         }
     }
 
-    /// Set to 0 to allow `""` in a required field.
+    /// The fewest pieces: 1 unless set. A plain string is one piece. Set to 0 to
+    /// allow `""` in a required field.
     #[must_use]
     pub fn min(self, min: usize) -> Self {
         Self { min, ..self }

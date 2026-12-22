@@ -14,6 +14,7 @@ pub fn host_field(catalogue: &Catalogue, name: &str) -> ReadyField {
             .max_depth(2),
         "demo.words" => field(inline()),
         "demo.note" => field(inline().min(0)),
+        "demo.pair" => field(inline().min(2)),
         "demo.name" => field(plain().max(20)),
         other => panic!("no host field is called {other}"),
     };
@@ -308,6 +309,9 @@ fn faulty(mut builder: CatalogueBuilder) -> CatalogueBuilder {
     builder
         .add(mended())
         .add(moves())
+        .add(hides())
+        .add(speaks())
+        .add(writes())
         .add(nests())
         .add(endless())
 }
@@ -359,6 +363,45 @@ fn moves() -> BlockType {
             block.set("items", cells);
             let line = block.take("line")?;
             block.set("end", line);
+            Ok(block)
+        })
+}
+
+/// Puts its blocks in JSON another format owns, where nothing would read them.
+fn hides() -> BlockType {
+    block("demo.hides")
+        .group(FLOW)
+        .version(1, [required("body", children(FLOW))])
+        .version(2, [required("saved", opaque(|_| Ok(())))])
+        .upgrade(1, |mut block| {
+            let body = block.take("body")?;
+            block.set("saved", body);
+            Ok(block)
+        })
+}
+
+/// Moves paragraphs into a sentence, where a string is only words.
+fn speaks() -> BlockType {
+    block("demo.speaks")
+        .group(FLOW)
+        .version(1, [required("body", children("paragraph"))])
+        .version(2, [required("line", inline().accepts(["paragraph"]))])
+        .upgrade(1, |mut block| {
+            let body = block.take("body")?;
+            block.set("line", body);
+            Ok(block)
+        })
+}
+
+/// Moves paragraphs out of a sentence.
+fn writes() -> BlockType {
+    block("demo.writes")
+        .group(FLOW)
+        .version(1, [required("line", inline().accepts(["paragraph"]))])
+        .version(2, [required("body", children("paragraph"))])
+        .upgrade(1, |mut block| {
+            let line = block.take("line")?;
+            block.set("body", line);
             Ok(block)
         })
 }
