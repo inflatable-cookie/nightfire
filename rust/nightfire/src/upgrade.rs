@@ -221,41 +221,59 @@ impl Sealed {
         map: &Map<String, Value>,
     ) -> Map<String, Value> {
         let mut opened = map.clone();
-        let nowhere = Place::Made(String::new());
-        visit_fields(&version.fields, &mut opened, &nowhere, &mut |value, _| {
-            if let Some(found) = Self::find(sealed, value) {
-                *value = found.value.clone();
-            }
-            // A block made by an earlier step can itself hold seals.
-            if let Value::Object(map) = value {
-                if let Some((_, version)) = catalogue.block_version(map) {
-                    *map = Self::open(catalogue, sealed, version, map);
+        visit_fields(
+            &version.fields,
+            &mut opened,
+            &Place::root(),
+            &mut |value, _| {
+                if let Some(found) = Self::find(sealed, value) {
+                    *value = found.value.clone();
                 }
-            }
-        });
+                // A block made by an earlier step can itself hold seals.
+                if let Value::Object(map) = value {
+                    if let Some((_, version)) = catalogue.block_version(map) {
+                        *map = Self::open(catalogue, sealed, version, map);
+                    }
+                }
+            },
+        );
         opened
     }
 }
 
-/// Where a value was stored, or the stored block whose step made it.
+/// Where a value is.
 #[derive(Clone)]
-enum Place {
-    Stored(String),
-    Made(String),
+struct Place {
+    /// Where it was stored, or where the stored block whose step made it was.
+    pointer: String,
+    /// Whether a step made it.
+    made: bool,
+    /// How many arrays and objects are around it now.
+    level: usize,
+    /// In a child field, how many bytes the part around it adds once a string
+    /// here becomes an object. In a sentence a block is already an object.
+    unshortened: Option<usize>,
 }
 
 impl Place {
-    fn child(&self, segment: impl fmt::Display) -> Self {
-        match self {
-            // Declared names and indexes need no escaping.
-            Self::Stored(pointer) => Self::Stored(format!("{pointer}/{segment}")),
-            Self::Made(_) => self.clone(),
+    const fn root() -> Self {
+        Self {
+            pointer: String::new(),
+            made: false,
+            level: 0,
+            unshortened: None,
         }
     }
 
-    fn pointer(&self) -> &str {
-        let (Self::Stored(pointer) | Self::Made(pointer)) = self;
-        pointer
+    fn child(&self, segment: impl fmt::Display) -> Self {
+        let mut child = self.clone();
+        child.level += 1;
+        child.unshortened = None;
+        if !child.made {
+            // Declared names and indexes need no escaping.
+            child.pointer = format!("{}/{segment}", child.pointer);
+        }
+        child
     }
 }
 
@@ -271,9 +289,10 @@ pub(crate) fn upgrade(
         refused: 0,
         blocks: 0,
         halted: false,
+        bytes: admit::size(stored)?,
         sealed: Vec::new(),
     };
-    let place = Place::Stored(String::new());
+    let place = Place::root();
     let mut current = stored.clone();
     match root {
         Root::Document(document) => {
@@ -291,6 +310,8 @@ pub(crate) fn upgrade(
         Root::Document(_) => tidy::document(catalogue, &mut current),
         Root::Field(kind, _) => tidy::field(catalogue, kind, &mut current),
     }
+    // Each step was held to the size of the whole, so the running count is exact.
+    debug_assert_eq!(Ok(upgrader.bytes), admit::size(&current));
     finished(catalogue, root, &current).map_err(after_upgrading)?;
     Ok(current)
 }
@@ -317,6 +338,8 @@ struct Upgrader<'a> {
     refused: usize,
     blocks: usize,
     halted: bool,
+    /// The canonical size of the whole content, as upgraded so far.
+    bytes: usize,
     /// Every block sealed so far. A step can put one inside a block it makes, so
     /// its seal outlives that step, and marks are never reused.
     sealed: Vec<Sealed>,
@@ -328,7 +351,11 @@ impl<'a> Upgrader<'a> {
         let mark = Sealed::mark(value);
         if let Some(found) = mark.and_then(|mark| self.sealed.get_mut(mark)) {
             *value = found.value.take();
-            let place = found.place.clone();
+            let place = Place {
+                pointer: found.place.pointer.clone(),
+                made: found.place.made,
+                ..place.clone()
+            };
             self.opened(value, &place, depth);
         } else {
             self.opened(value, place, depth);
@@ -350,22 +377,31 @@ impl<'a> Upgrader<'a> {
             None
         };
         if let Some((code, limit)) = over {
-            self.halted = true;
-            let detail = format!("Once upgraded, this content {limit}. Split it.");
-            self.causes.push_with_detail(code, place.pointer(), detail);
+            self.halt(code, limit, place);
             return;
         }
-        if value.is_string() {
+        if let Some(words) = plain_paragraph(value) {
             let paragraph = self.catalogue.blocks.get("paragraph");
             if paragraph.is_none_or(|block| block.decl.current() == 1) {
                 return;
             }
-            *value = long_paragraph(value.take());
+            // No later version has a short form.
+            *value = long_paragraph(words.clone());
+            if let Some(around) = place.unshortened {
+                self.bytes += LONG_PARAGRAPH.len() + around;
+            }
         }
         let Value::Object(map) = value else { return };
         if let Some((decl, _)) = self.catalogue.block_version(map) {
             *map = self.owner(decl, std::mem::take(map), place, depth + 1);
         }
+    }
+
+    fn halt(&mut self, code: Code, limit: &str, place: &Place) {
+        self.halted = true;
+        let detail = format!("Once upgraded, this content {limit}. Split it.");
+        self.causes
+            .push_with_detail(code, place.pointer.as_str(), detail);
     }
 
     /// Moves one block or document through its steps, then enters it. `depth`
@@ -394,17 +430,32 @@ impl<'a> Upgrader<'a> {
                 to: next,
             };
             match step.run(map, &mut self.sealed, &place) {
-                Ok(upgraded) => map = upgraded,
+                Ok(stepped) => {
+                    // A later step could bring the content back inside a limit.
+                    self.bytes = self.bytes + stepped.bytes - stepped.bytes_before;
+                    let over = if place.level + stepped.height > limits::JSON_DEPTH {
+                        Some((Code::DepthExceeded, "nests JSON more than 256 deep"))
+                    } else if self.bytes > limits::DOCUMENT_BYTES {
+                        Some((Code::LimitExceeded, "is over 8 MiB"))
+                    } else {
+                        None
+                    };
+                    if let Some((code, limit)) = over {
+                        self.halt(code, limit, &place);
+                        return Map::new();
+                    }
+                    map = stepped.map;
+                }
                 Err(refusal) => {
                     for cause in refusal.causes {
-                        let pointer = place.pointer().to_owned();
+                        let pointer = place.pointer.clone();
                         self.causes.push_cause(Cause { pointer, ..cause });
                         self.refused += 1;
                     }
                     return Map::new();
                 }
             }
-            place = Place::Made(place.pointer().to_owned());
+            place.made = true;
             version = next;
         }
         visit_fields(&version.fields, &mut map, &place, &mut |value, place| {
@@ -419,6 +470,9 @@ impl<'a> Upgrader<'a> {
         });
     }
 }
+
+/// What [`long_paragraph`] writes around its words.
+const LONG_PARAGRAPH: &str = r#"{"text":,"type":"paragraph@1"}"#;
 
 /// The object a string in a child field stands for.
 fn long_paragraph(words: Value) -> Value {
@@ -437,8 +491,11 @@ fn visit_blocks(
 ) {
     match (kind, value) {
         (Kind::Children(_), Value::Array(blocks)) => {
+            let around = place.unshortened.filter(|_| blocks.len() == 1).unwrap_or(0);
             for (index, block) in blocks.iter_mut().enumerate() {
-                visit(block, &place.child(index));
+                let mut place = place.child(index);
+                place.unshortened = Some(around);
+                visit(block, &place);
             }
         }
         (Kind::Inline(_), Value::Array(pieces)) => {
@@ -455,15 +512,34 @@ fn visit_blocks(
         (Kind::Parts(rule), Value::Array(parts)) => {
             for (index, part) in parts.iter_mut().enumerate() {
                 let place = place.child(index);
-                if let (Value::String(_), Some(short)) = (&*part, &rule.short) {
-                    // The string is a paragraph. Only another block spells the part out.
-                    visit(part, &place);
-                    if !part.is_string() {
-                        let block = Value::Array(vec![part.take()]);
-                        *part = Value::Object(Map::from_iter([(short.clone(), block)]));
+                match (&mut *part, &rule.short) {
+                    (Value::String(_), Some(short)) => {
+                        // The string is a paragraph. Only another block spells the
+                        // part out, which puts it in an object and an array.
+                        let inside = Place {
+                            level: place.level + 2,
+                            unshortened: Some(around_short(short)),
+                            ..place
+                        };
+                        visit(part, &inside);
+                        if !part.is_string() {
+                            let block = Value::Array(vec![part.take()]);
+                            *part = Value::Object(Map::from_iter([(short.clone(), block)]));
+                        }
                     }
-                } else if let Value::Object(map) = part {
-                    visit_fields(&rule.fields, map, &place, visit);
+                    (Value::Object(map), Some(short)) if map.len() == 1 => {
+                        // Stored as a string if this holds one plain paragraph.
+                        let mut inside = place.child(short);
+                        inside.unshortened = Some(around_short(short));
+                        let field = rule.fields.iter().find(|field| field.name == *short);
+                        if let (Some(field), Some(value)) = (field, map.get_mut(short)) {
+                            visit_blocks(&field.kind, value, &inside, visit);
+                        } else {
+                            visit_fields(&rule.fields, map, &place, visit);
+                        }
+                    }
+                    (Value::Object(map), _) => visit_fields(&rule.fields, map, &place, visit),
+                    _ => {}
                 }
             }
         }
@@ -478,6 +554,11 @@ fn visit_blocks(
         }
         _ => {}
     }
+}
+
+/// The size of `{"body":[]}`, where `body` is the short field.
+const fn around_short(short: &str) -> usize {
+    short.len() + r#"{"":[]}"#.len()
 }
 
 fn visit_fields(
@@ -500,11 +581,11 @@ fn visit_seals(
     fields: &[Field],
     map: &mut Map<String, Value>,
     place: &Place,
-    visit: &mut dyn FnMut(&mut Value, usize, &str),
+    visit: &mut dyn FnMut(&mut Value, usize, &Place),
 ) {
     visit_fields(fields, map, place, &mut |value, place| {
         if let Some(mark) = Sealed::mark(value) {
-            visit(value, mark, place.pointer());
+            visit(value, mark, place);
         } else if let Value::Object(map) = value {
             if let Some((_, version)) = catalogue.block_version(map) {
                 visit_seals(catalogue, &version.fields, map, place, visit);
@@ -531,14 +612,14 @@ impl StoredForm {
     ) -> Self {
         let mut own = map.clone();
         let mut deepest = (0, String::new());
-        let root = Place::Stored(String::new());
+        let root = Place::root();
         let fields = &version.fields;
         visit_seals(
             catalogue,
             fields,
             &mut own,
             &root,
-            &mut |value, mark, pointer| {
+            &mut |value, mark, place| {
                 let Some(child) = sealed.get(mark) else {
                     return;
                 };
@@ -549,9 +630,9 @@ impl StoredForm {
                     return;
                 }
                 *value = Value::Object(Map::new());
-                let height = pointer.matches('/').count() + child.height;
+                let height = place.level + child.height;
                 if height > deepest.0 {
-                    deepest = (height, pointer.to_owned());
+                    deepest = (height, place.pointer.clone());
                 }
             },
         );
@@ -566,12 +647,12 @@ impl StoredForm {
         height(&self.own).max(self.deepest.0)
     }
 
-    /// Checks it against the rules stored JSON has to meet.
-    fn admit(self) -> Result<(), Refusal> {
+    /// Checks it against the rules stored JSON has to meet wherever it is.
+    fn admit(&self) -> Result<(), Refusal> {
         admit::recheck(&self.own)?;
-        let (height, pointer) = self.deepest;
-        if height > limits::JSON_DEPTH {
-            return Err(admit::too_deep(pointer));
+        let (height, pointer) = &self.deepest;
+        if *height > limits::JSON_DEPTH {
+            return Err(admit::too_deep(pointer.clone()));
         }
         Ok(())
     }
@@ -598,6 +679,15 @@ fn plain_paragraph(value: &Value) -> Option<&Value> {
     words.is_string().then_some(words)
 }
 
+/// What a step made of a block, and how it changed the whole content. The two
+/// sizes leave out the same sealed blocks, so only their difference means much.
+struct Stepped {
+    map: Map<String, Value>,
+    bytes_before: usize,
+    bytes: usize,
+    height: usize,
+}
+
 /// One version step of one block or document.
 struct Step<'a> {
     catalogue: &'a Catalogue,
@@ -612,10 +702,12 @@ impl Step<'_> {
         mut map: Map<String, Value>,
         sealed: &mut Vec<Sealed>,
         place: &Place,
-    ) -> Result<Map<String, Value>, Refusal> {
+    ) -> Result<Stepped, Refusal> {
         let key = self.decl.owner.key();
-        map.remove(key);
         let given = self.seal(&mut map, sealed, place);
+        let before = StoredForm::of(self.catalogue, sealed, (self.decl, self.from), &map);
+        let bytes_before = admit::size(&before.own)?;
+        map.remove(key);
         let ids = Self::ids(&self.from.fields, &map);
         let own_id = map.get("id").cloned();
 
@@ -652,7 +744,12 @@ impl Step<'_> {
             let what = format!("it added or removed the ID \"{what}\"");
             return Err(self.fault(Code::UpgradeChangedIds, &what));
         }
-        Ok(map)
+        Ok(Stepped {
+            map,
+            bytes_before,
+            bytes: admit::size(&form.own)?,
+            height: form.height(),
+        })
     }
 
     /// Proves each block given came back once, where a block can go. `returned`
@@ -667,14 +764,14 @@ impl Step<'_> {
     ) -> Result<(), Refusal> {
         let mut placed: BTreeMap<usize, usize> = BTreeMap::new();
         let mut strange = false;
-        let root = Place::Stored(String::new());
+        let root = Place::root();
         visit_seals(
             self.catalogue,
             &self.to.fields,
             map,
             &root,
-            &mut |_, mark, pointer| {
-                if returned.get(pointer) == Some(&mark) {
+            &mut |_, mark, place| {
+                if returned.get(&place.pointer) == Some(&mark) {
                     *placed.entry(mark).or_default() += 1;
                 } else {
                     strange = true;
@@ -693,8 +790,7 @@ impl Step<'_> {
             let child = &sealed[*mark];
             let what = format!(
                 "it {did} the {} at \"{}\"{wrongly}",
-                child.name,
-                child.place.pointer()
+                child.name, child.place.pointer
             );
             return Err(self.fault(Code::UpgradeLostBlock, &what));
         }
@@ -752,8 +848,8 @@ impl Step<'_> {
                 .map_or("paragraph", |(name, _)| name)
                 .to_owned();
             // Only a block that a step made can hold seals of its own.
-            let made = match (&*value, place) {
-                (Value::Object(map), Place::Made(_)) => self
+            let made = match &*value {
+                Value::Object(map) if place.made => self
                     .catalogue
                     .block_version(map)
                     .map(|declared| StoredForm::of(self.catalogue, sealed, declared, map).height()),

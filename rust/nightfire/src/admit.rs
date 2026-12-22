@@ -30,11 +30,16 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Value, Refusal> {
 /// Checks content an upgrade made against the rules stored JSON has to meet.
 pub(crate) fn recheck(value: &Value) -> Result<(), Refusal> {
     nightfire_json::json::check_value(value, LIMITS).map_err(refusal)?;
-    let bytes = canonical_bytes(value).map_err(Refusal::from)?;
-    if bytes.len() > limits::DOCUMENT_BYTES {
+    if size(value)? > limits::DOCUMENT_BYTES {
         return Err(Refusal::with_detail(Code::LimitExceeded, "", TOO_LARGE));
     }
     Ok(())
+}
+
+/// The size of `value` in canonical JSON.
+pub(crate) fn size(value: &Value) -> Result<usize, Refusal> {
+    let bytes = canonical_bytes(value).map_err(Refusal::from)?;
+    Ok(bytes.len())
 }
 
 /// Refuses content that nests past the JSON limit at `pointer`.

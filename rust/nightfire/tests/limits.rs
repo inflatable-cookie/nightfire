@@ -1,7 +1,7 @@
 //! The limits, and what checking costs.
 
 use nightfire::{
-    block, children, document, field, inline, optional, parts, plain, required, variants,
+    block, children, document, field, inline, opaque, optional, parts, plain, required, variants,
     Catalogue, Code, Content, Field, FieldKind, Fields, Refusal, FLOW,
 };
 use serde_json::{json, Value};
@@ -168,6 +168,87 @@ fn a_wrapped_block_reaches_the_json_depth() {
         let checked = check(&catalogue, &stored);
         assert_eq!(checked.is_ok(), fits, "{levels}: {checked:?}");
     }
+}
+
+/// A block's step is held to the JSON depth where the block is, even if its next
+/// step would take the extra nesting away.
+#[test]
+fn a_step_deep_in_a_document_keeps_the_json_depth() {
+    // The document, three quotes and the block take 9 of the 256.
+    for (levels, fits) in [(247, true), (248, false)] {
+        let any = || opaque(|_| Ok(()));
+        let deepens = block("demo.deepens")
+            .group(FLOW)
+            .version(1, [required("in", any())])
+            .version(2, [buried(levels, any().into())])
+            .version(3, [])
+            .upgrade(1, move |mut block| {
+                let value = block.take("in")?;
+                let wrap =
+                    |inner: Content, _| Fields::new().with("kind", "a").with("in", inner).into();
+                block.set("in", (0..levels).fold(value, wrap));
+                Ok(block)
+            })
+            .upgrade(2, |mut block| {
+                block.take("in")?;
+                Ok(block)
+            });
+        let catalogue = Catalogue::starter()
+            .add(deepens)
+            .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
+            .build()
+            .expect("the declarations fit together");
+        let inner = json!({ "type": "demo.deepens@1", "in": 1 });
+        let quoted = (0..3).fold(
+            inner,
+            |inner, _| json!({ "type": "quote@1", "body": [inner] }),
+        );
+        let checked = check(&catalogue, &lesson(vec![quoted]));
+        assert_eq!(checked.is_ok(), fits, "{levels}: {checked:?}");
+        if let Err(refusal) = checked {
+            assert_eq!(refusal.causes.len(), 1);
+            assert_eq!(refusal.causes[0].code, Code::DepthExceeded);
+            assert_eq!(refusal.causes[0].pointer, "/body/0/body/0/body/0/body/0");
+        }
+    }
+}
+
+/// The whole content is held to 8 MiB after every step, even if a later one
+/// would shrink it.
+#[test]
+fn a_document_is_at_most_8_mib_after_each_step() {
+    const LIMIT: usize = 8 * 1024 * 1024;
+    let any = || opaque(|_| Ok(()));
+    let shrinks = block("demo.shrinks")
+        .group(FLOW)
+        .version(1, [required("data", any())])
+        .version(2, [])
+        .upgrade(1, |mut block| {
+            block.take("data")?;
+            Ok(block)
+        });
+    let root = document("demo.lesson")
+        .version(1, [required("body", children(FLOW))])
+        .version(
+            2,
+            [required("body", children(FLOW)), required("pad", any())],
+        )
+        .upgrade(1, |root| Ok(root.with("pad", "x".repeat(1_000))));
+    let catalogue = Catalogue::starter().add(shrinks).document(root).build();
+    let catalogue = catalogue.expect("the declarations fit together");
+    let content = |data: usize| {
+        lesson(vec![
+            json!("Short"),
+            json!({ "type": "demo.shrinks@1", "data": "x".repeat(data) }),
+        ])
+    };
+    // What the document's step leaves: `,"pad":"…"` is 9 characters and the pad.
+    let around = content(0).to_string().len() + 9 + 1_000;
+    assert_eq!(check(&catalogue, &content(LIMIT - around)), Ok(()));
+    let over = check(&catalogue, &content(LIMIT - around + 1)).expect_err("one byte over");
+    assert_eq!(over.causes.len(), 1);
+    assert_eq!(over.causes[0].code, Code::LimitExceeded);
+    assert_eq!(over.causes[0].pointer, "");
 }
 
 #[test]

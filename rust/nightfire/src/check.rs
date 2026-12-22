@@ -241,7 +241,8 @@ impl<'a> Checker<'a> {
     }
 
     fn long_block(&mut self, accepts: &'a BTreeSet<String>, value: &Value, home: Home) {
-        let Some((decl, map, version)) = self.typed_block(value) else {
+        let string = home == Home::Children && self.reach().takes(accepts, "paragraph");
+        let Some((decl, map, version)) = self.typed_block(value, string) else {
             return;
         };
         if !self.accepts(accepts, &decl.name) {
@@ -271,16 +272,22 @@ impl<'a> Checker<'a> {
         self.declared(decl, version, map);
     }
 
+    /// Finds the declaration a block names. `string` says whether a plain
+    /// paragraph could be written here instead.
     fn typed_block<'v>(
         &mut self,
         value: &'v Value,
+        string: bool,
     ) -> Option<(&'a Decl, &'v Map<String, Value>, &'a Version)> {
         let catalogue = self.catalogue;
         let Value::Object(map) = value else {
-            self.refuse(
-                Code::FieldInvalid,
-                "A block is an object with a \"type\", or a string for a plain paragraph.",
-            );
+            let or = if string {
+                ", or a string for a plain paragraph"
+            } else {
+                ""
+            };
+            let detail = format!("A block is an object with a \"type\"{or}.");
+            self.refuse(Code::FieldInvalid, detail);
             return None;
         };
         let written = map.get("type").and_then(Value::as_str);
@@ -301,7 +308,12 @@ impl<'a> Checker<'a> {
                     self.refuse(Code::KindForType, detail);
                 }
                 _ => {
-                    let detail = "Name this block with \"type\": \"name@version\", or write a plain paragraph as a string.";
+                    let or = if string {
+                        ", or write a plain paragraph as a string"
+                    } else {
+                        ""
+                    };
+                    let detail = format!("Name this block with \"type\": \"name@version\"{or}.");
                     self.refuse(Code::TypeMissing, detail);
                 }
             }
@@ -551,7 +563,8 @@ impl<'a> Checker<'a> {
                 return;
             }
             _ => {
-                let either = if short.is_some() { " or a string" } else { "" };
+                let string = shape::takes_string(self.reach(), rule);
+                let either = if string { " or a string" } else { "" };
                 self.refuse(Code::FieldInvalid, format!("Write an object{either} here."));
                 return;
             }

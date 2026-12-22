@@ -225,8 +225,9 @@ Reading runs in this order:
    step the result is checked against that version's declaration. Any child block
    the step made is checked like a stored one, strict JSON rules included, before
    another step can change it. A step may write an older version of a child, which
-   is upgraded when its turn comes, so old steps never need editing. Limits count
-   the content as it would be stored, never how Nightfire holds a sealed block.
+   is upgraded when its turn comes, so old steps never need editing. After each
+   step the whole content also has to fit the byte and JSON depth limits, counted as
+   it would be stored.
 3. **Check the finished document** again: references, limits, the document's
    allowed blocks and product rules. These pointers are into the upgraded content,
    and the message says so.

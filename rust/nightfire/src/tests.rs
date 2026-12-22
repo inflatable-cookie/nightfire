@@ -280,6 +280,48 @@ fn a_narrowed_root_never_meets_what_it_leaves_out() {
     }
 }
 
+/// A short part is a paragraph, so where none is allowed no message offers one.
+#[test]
+fn a_string_is_only_suggested_where_it_passes() {
+    let catalogue = Catalogue::starter().build().expect("the starter blocks");
+    let short = || parts([optional("body", children(FLOW))]).short("body");
+    let detail = |field: crate::HostField, content: Value| {
+        let field = catalogue.field(field).expect("the field is valid");
+        let refusal = catalogue.check_field(&field, content.to_string().as_bytes());
+        let refusal = refusal.expect_err("the content is wrong");
+        refusal.causes[0].detail.clone().expect("a fix")
+    };
+    let array = "This field holds an array of parts, such as";
+    let block = "A block is an object with a \"type\"";
+    let name = "Name this block with \"type\": \"name@version\"";
+    for (content, anywhere, narrowed) in [
+        (
+            json!("A"),
+            format!("{array} [\"Plain text\"]."),
+            format!("{array} [{{ \"body\": [{{ \"type\": \"quote@1\", … }}] }}]."),
+        ),
+        (
+            json!([1]),
+            "Write an object or a string here.".to_owned(),
+            "Write an object here.".to_owned(),
+        ),
+        (
+            json!([{ "body": [1] }]),
+            format!("{block}, or a string for a plain paragraph."),
+            format!("{block}."),
+        ),
+        (
+            json!([{ "body": [{}] }]),
+            format!("{name}, or write a plain paragraph as a string."),
+            format!("{name}."),
+        ),
+    ] {
+        assert_eq!(detail(field(short()), content.clone()), anywhere);
+        let quotes = field(short()).allow(["quote"]);
+        assert_eq!(detail(quotes, content), narrowed);
+    }
+}
+
 /// Nothing is looked at once a refusal is full, in any later field or rule.
 #[test]
 fn a_full_refusal_stops_checking() {
