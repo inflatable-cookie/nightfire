@@ -9,8 +9,17 @@ const START = lesson(
   { type: "quote@1", body: ["Two", { type: "list@1", items: ["Three", { body: ["Four"] }] }] },
   { type: "demo.hologram@4", id: "holo", beam: [1, { type: "x@1" }] },
   { type: "table@1", rows: [{ cells: ["A", "B"] }, { cells: ["C", { body: ["D", "E"] }] }] },
-  { type: "demo.tip@2", tone: "note", body: [{ type: "heading@1", id: "top", level: 2, text: "Top" }] }
+  {
+    type: "demo.tip@2",
+    tone: "note",
+    body: [{ type: "heading@1", id: "top", level: 2, text: "Top" }]
+  }
 );
+
+/** Each copy of the unknown block that is still exactly what was stored. */
+function holograms(json: string): RegExpMatchArray | null {
+  return json.match(/\{"beam":\[1,\{"type":"x@1"\}\],"id":"holo","type":"demo\.hologram@4"\}/g);
+}
 
 /** The same numbers every run. */
 function seeded(seed: number): (below: number) => number {
@@ -31,7 +40,6 @@ describe("any run of changes", () => {
     const store = new EditorStore({ catalogue });
     store.open(START);
     const first = JSON.stringify(store.content());
-    const holograms = (json: string) => json.match(/\{"beam":\[1,\{"type":"x@1"\}\],"id":"holo","type":"demo\.hologram@4"\}/g);
     expect(holograms(first)).toHaveLength(1);
     let clip: Clip | null = null;
     for (let turn = 0; turn < 80; turn += 1) {
