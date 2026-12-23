@@ -11,6 +11,16 @@ function withMod(event: KeyboardEvent): boolean {
   );
 }
 
+const INPUT_METHOD = 229;
+
+/**
+ * Whether an input method has this key. WebKit ends a composition before it sends the
+ * key that ended it, so there only the code says the key is spent.
+ */
+export function isComposing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === INPUT_METHOD;
+}
+
 /** Undo and redo, wherever the focus is. */
 export function historyKey(store: EditorStore, event: KeyboardEvent): boolean {
   const key = event.key.toLowerCase();

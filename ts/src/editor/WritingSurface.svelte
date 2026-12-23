@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { readCaret, writeCaret } from "./caret";
   import type { Caret } from "./caret";
+  import { isComposing } from "./keys";
   import { fromDoc, toDoc } from "./writing";
   import type { Line } from "./writing";
 
@@ -69,13 +70,11 @@
     }
     root.focus();
     const place = at === "start" ? 0 : at === "end" ? Number.POSITIVE_INFINITY : at;
-    // ProseMirror keeps its own caret, and reads the page's only when that changes. Just
-    // after a focus it also takes the very start for a browser's mistake, once. So go to
-    // the end first, then say the place twice.
-    if (line === 0 && place === 0) {
-      say(root, root.children.length - 1, Number.POSITIVE_INFINITY);
-    }
-    say(root, line, place);
+    // ProseMirror keeps its own caret, and reads the page's only when that changes. For
+    // a moment after a focus it also takes the very start for a browser's mistake, once.
+    // So go to the end and the start first, or the next key to reach the start is lost.
+    say(root, root.children.length - 1, Number.POSITIVE_INFINITY);
+    say(root, 0, 0);
     say(root, line, place);
     return true;
   }
@@ -116,10 +115,38 @@
   });
 
   function keydown(event: KeyboardEvent): void {
-    if (single && event.key === "Enter" && !event.isComposing) {
+    // ProseMirror would take the Enter that ends a composition in WebKit for a new line.
+    const spent = isComposing(event) && !event.isComposing;
+    if (spent || (single && event.key === "Enter" && !event.isComposing)) {
       event.preventDefault();
       event.stopPropagation();
     }
+  }
+  /** The surface has no tables, and would run their words together. Each row is a line. */
+  function paste(event: ClipboardEvent): void {
+    const board = event.clipboardData;
+    const html = board?.getData("text/html") ?? "";
+    if (!board || !/<t[dh]\b/i.test(html)) {
+      return;
+    }
+    const page = new DOMParser().parseFromString(html, "text/html");
+    // A table inside another comes after it, so go backwards.
+    for (const table of [...page.querySelectorAll("table")].reverse()) {
+      const lines = [...table.rows].map((row) => {
+        const line = page.createElement("div");
+        line.append(...[...row.cells].flatMap((cell) => [...cell.childNodes, " "]));
+        return line;
+      });
+      table.replaceWith(...lines);
+    }
+    const lined = page.documentElement.outerHTML;
+    // A new event can't carry this in Firefox, so the real one answers with it.
+    Object.defineProperty(event, "clipboardData", {
+      value: {
+        files: board.files,
+        getData: (type: string) => (type === "text/html" ? lined : board.getData(type))
+      }
+    });
   }
 </script>
 
@@ -129,6 +156,7 @@
   style:--nf-tools-top={`${toolsTop}px`}
   bind:this={host}
   onkeydowncapture={keydown}
+  onpastecapture={paste}
   role="presentation"
 >
   <RichTextEditor

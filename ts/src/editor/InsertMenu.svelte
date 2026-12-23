@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { createStableId } from "../dom";
   import type { MenuPlace } from "./context";
+  import { isComposing } from "./keys";
   import type { EditorNode } from "./nodes.svelte";
   import type { EditorStore } from "./store.svelte";
 
@@ -59,6 +60,9 @@
 
   function keydown(event: KeyboardEvent): void {
     event.stopPropagation();
+    if (isComposing(event)) {
+      return;
+    }
     if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       onClose(true);
@@ -67,7 +71,7 @@
       const by = event.key === "ArrowDown" ? 1 : -1;
       chosen = found.length === 0 ? 0 : (chosen + by + found.length) % found.length;
       menu.querySelectorAll("[role=option]")[chosen]?.scrollIntoView?.({ block: "nearest" });
-    } else if (event.key === "Enter" && !event.isComposing) {
+    } else if (event.key === "Enter") {
       event.preventDefault();
       insert(found[chosen]);
     } else if (event.key === "Backspace" && sought === "") {

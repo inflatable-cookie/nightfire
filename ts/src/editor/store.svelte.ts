@@ -211,13 +211,12 @@ export class EditorStore {
       merge !== null &&
       last?.merge === merge &&
       now - last.at < MERGE_MS &&
-      this.#redo.length === 0 &&
-      patches.every(({ node }) => last.patches.some((patch) => patch.node === node));
+      this.#redo.length === 0;
     if (joins && last) {
-      const merged = last.patches.map((patch) => ({
-        ...patch,
-        after: next.get(patch.node) ?? patch.after
-      }));
+      const merged = [
+        ...last.patches.map((patch) => ({ ...patch, after: next.get(patch.node) ?? patch.after })),
+        ...patches.filter(({ node }) => !last.patches.some((patch) => patch.node === node))
+      ];
       this.#undo = [...this.#undo.slice(0, -1), { ...step, patches: merged, before: last.before }];
     } else {
       this.#undo = [...this.#undo, step].slice(-HISTORY);

@@ -6,6 +6,7 @@
   import type { StyledText } from "../generated/types";
   import BlockFrame from "./BlockFrame.svelte";
   import { getHost } from "./context";
+  import { isComposing } from "./keys";
   import { EditorNode, STYLES, joined, styled, stylesOf, wordsOf } from "./nodes.svelte";
   import type { Piece } from "./nodes.svelte";
   import type { List } from "./store.svelte";
@@ -72,14 +73,14 @@
     save(next, merge);
   }
 
-  function note(slot: Slot, box: HTMLTextAreaElement): void {
-    const start = startOf(slot.at);
+  function note(box: HTMLTextAreaElement): void {
+    const start = Number(box.dataset.start);
     chosen = { from: start + box.selectionStart, to: start + box.selectionEnd };
     store.caret = { line: 0, ...chosen };
   }
 
-  /** Puts the caret at a place in the sentence. */
-  export async function focusAt(at: "start" | "end" | number): Promise<void> {
+  /** Puts the caret at a place in the sentence, or selects from `since` to there. */
+  export async function focusAt(at: "start" | "end" | number, since?: number): Promise<void> {
     await tick();
     const boxes = [...row.querySelectorAll<HTMLTextAreaElement>("textarea[data-start]")];
     const place = at === "start" ? 0 : at === "end" ? Number.POSITIVE_INFINITY : at;
@@ -92,8 +93,10 @@
       const start = Number(box.dataset.start);
       const inside = (value: number) => Math.max(0, Math.min(box.value.length, value - start));
       // Keeps a selection made in the writing surface, to style it here.
-      const from = caret && caret.to === place ? caret.from : place;
+      const from = since ?? (caret && caret.to === place ? caret.from : place);
       box.setSelectionRange(inside(from), inside(place));
+      // WebKit sends no event for a caret put somewhere, only for a selection.
+      note(box);
     }
   }
 
@@ -112,7 +115,7 @@
     } else {
       save(toggleStyle(pieces, from, to, style));
     }
-    void focusAt(to);
+    void focusAt(to, from);
   }
 
   function add(piece: Piece): void {
@@ -162,7 +165,7 @@
 
   function keydown(event: KeyboardEvent, slot: Slot): void {
     const box = event.currentTarget;
-    if (!(box instanceof HTMLTextAreaElement) || event.isComposing) {
+    if (!(box instanceof HTMLTextAreaElement) || isComposing(event)) {
       return;
     }
     const { selectionStart: from, selectionEnd: to, value } = box;
@@ -198,6 +201,13 @@
     }
   }
 
+  /** A button leaves the focus where it is. WebKit would give it to the block. */
+  function keepFocus(event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest("button")) {
+      event.preventDefault();
+    }
+  }
+
   function chipKeys(event: KeyboardEvent, slot: Slot): void {
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
@@ -206,9 +216,14 @@
     }
   }
 
+  /** Lets go once the focus is really elsewhere. A change takes it out and puts it back. */
   function left(event: FocusEvent): void {
     if (!(event.relatedTarget instanceof Node) || !row.contains(event.relatedTarget)) {
-      onHold?.(false);
+      setTimeout(() => {
+        if (row && !row.contains(document.activeElement)) {
+          onHold?.(false);
+        }
+      });
     }
   }
 
@@ -246,12 +261,12 @@
           value={words}
           oninput={({ currentTarget }) => {
             put(slot, styled(currentTarget.value.replaceAll("\n", " "), stylesOf(slot.piece)), true);
-            note(slot, currentTarget);
+            note(currentTarget);
           }}
-          onselect={({ currentTarget }) => { note(slot, currentTarget); }}
-          onkeyup={({ currentTarget }) => { note(slot, currentTarget); }}
-          onpointerup={({ currentTarget }) => { note(slot, currentTarget); }}
-          onfocus={({ currentTarget }) => { note(slot, currentTarget); }}
+          onselect={({ currentTarget }) => { note(currentTarget); }}
+          onkeyup={({ currentTarget }) => { note(currentTarget); }}
+          onpointerup={({ currentTarget }) => { note(currentTarget); }}
+          onfocus={({ currentTarget }) => { note(currentTarget); }}
           onkeydown={(event) => { keydown(event, slot); }}
         ></textarea>
       {:else if slot.piece instanceof EditorNode}
@@ -262,6 +277,7 @@
         <span
           class="nf-pieces__chip"
           data-chip={slot.at}
+          onmousedown={keepFocus}
           onkeydown={(event) => { chipKeys(event, slot); }}
         >
           {#if "math" in piece}

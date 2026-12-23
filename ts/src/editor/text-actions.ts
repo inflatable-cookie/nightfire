@@ -240,7 +240,7 @@ export function textKey(
   lines: number,
   event: KeyboardEvent
 ): boolean {
-  if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) {
+  if (event.metaKey || event.ctrlKey || event.altKey) {
     return false;
   }
   const size = node ? length(node.pieces("text")) : 0;

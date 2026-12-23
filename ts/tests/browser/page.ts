@@ -1,0 +1,49 @@
+// The page the browser proof drives: the real editor over the real checker.
+import { mount, unmount } from "svelte";
+import { NightfireEditor } from "../../src/editor";
+import { loadNightfireWasm } from "../../src/wasm";
+import demoCatalogue from "../fixtures/demo-catalogue.json";
+
+type Editor = {
+  content(): unknown;
+  check(): boolean;
+  undo(): boolean;
+  redo(): boolean;
+  focus(): void;
+};
+
+const wasm = await loadNightfireWasm("/nightfire.wasm");
+const catalogue = wasm.loadCatalogue(demoCatalogue);
+const target = document.querySelector("main") ?? document.body;
+let mounted: Record<string, unknown> | null = null;
+
+const proof = {
+  editor: null as Editor | null,
+  /** Mounts a fresh editor, with an empty history. */
+  async open(value: unknown, props: Record<string, unknown> = {}): Promise<void> {
+    if (mounted) {
+      await unmount(mounted);
+    }
+    mounted = mount(NightfireEditor, { target, props: { catalogue, value, ...props } });
+    proof.editor = mounted as unknown as Editor;
+  },
+  catalogue,
+  /** How many keys have been let go. */
+  keys: 0,
+  /** What the page threw. */
+  errors: [] as Array<string>
+};
+
+export type Proof = typeof proof;
+
+declare global {
+  interface Window {
+    proof: Proof;
+  }
+}
+
+window.proof = proof;
+addEventListener("keyup", () => (proof.keys += 1), true);
+addEventListener("error", ({ message }) => proof.errors.push(message));
+addEventListener("unhandledrejection", ({ reason }) => proof.errors.push(String(reason)));
+document.body.dataset.ready = "true";

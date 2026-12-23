@@ -8,7 +8,7 @@
   import EditorBar from "./editor/EditorBar.svelte";
   import Fields from "./editor/Fields.svelte";
   import InsertMenu from "./editor/InsertMenu.svelte";
-  import { blockKey, fieldKey, historyKey } from "./editor/keys";
+  import { blockKey, fieldKey, historyKey, isComposing } from "./editor/keys";
   import Problems from "./editor/Problems.svelte";
   import { EditorStore } from "./editor/store.svelte";
   import type { LinkAttributes, MathsProps } from "./render/types";
@@ -159,7 +159,7 @@
       event.key === "Escape" &&
       event.target instanceof HTMLElement &&
       event.target.isContentEditable;
-    if ((event.defaultPrevented && !unused) || event.isComposing) {
+    if ((event.defaultPrevented && !unused) || isComposing(event)) {
       return;
     }
     const block = framed();

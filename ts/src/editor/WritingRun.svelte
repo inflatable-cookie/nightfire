@@ -5,6 +5,7 @@
   import { getHost } from "./context";
   import { EditorNode, withValues } from "./nodes.svelte";
   import type { NodeState } from "./nodes.svelte";
+  import { isComposing } from "./keys";
   import Problems from "./Problems.svelte";
   import type { FocusTarget, List } from "./store.svelte";
   import { textKey } from "./text-actions";
@@ -76,10 +77,13 @@
       states.set(list.node, withValues(list.node.state, { [list.field]: whole }));
     }
     const [typed] = states.keys();
+    // The first letter in an empty field makes its paragraph, and is still typing.
+    const [made] = blocks.length === 0 && kept.length === 1 ? kept : [];
+    const merge = moved ? made : states.size === 1 ? typed : undefined;
     store.change(states, {
       from: target(blocks, before),
       typed: true,
-      ...(!moved && states.size === 1 && typed ? { merge: `${typed.key}.text` } : {})
+      ...(merge ? { merge: `${merge.key}.text` } : {})
     });
     store.settle(target(kept, after));
   }
@@ -138,11 +142,12 @@
   function keydown(event: KeyboardEvent): void {
     const caret = surface?.caret();
     const node = caret ? (blocks[caret.line] ?? null) : null;
-    if (!caret || !(event.target instanceof HTMLElement) || !event.target.isContentEditable) {
+    const { target: at } = event;
+    if (!caret || isComposing(event) || !(at instanceof HTMLElement) || !at.isContentEditable) {
       return;
     }
     const empty = node === null || node.pieces("text").length === 0;
-    if (event.key === "/" && empty && !event.isComposing) {
+    if (event.key === "/" && empty) {
       event.preventDefault();
       event.stopPropagation();
       host().openMenu({
