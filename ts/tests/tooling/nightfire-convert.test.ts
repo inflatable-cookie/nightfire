@@ -566,17 +566,44 @@ describe("Markdown mappings", () => {
     );
   });
 
-  test("a refused Markdown value can still give warnings for a later formula", () => {
-    const report = run([markdown("<b>Raw</b>\n\n$$x$\ty$$")]);
+  test("a refused Markdown value keeps source warning positions after host media rewrites", () => {
+    const link = "[File](media://asset)";
+    const report = run([markdown("<b>Raw</b> " + link + "\n\n💡 " + link + " \\(x$\ty\\)")], {
+      ...rules,
+      media: () => "host-assigned-asset-id"
+    });
     expect(report).not.toHaveProperty("output");
     expect(report).toHaveProperty("warnings", [
       expect.objectContaining({
         code: "nightfire.tex_dollar",
-        detail: expect.stringContaining("Line 3, column 4.")
+        pointer: "/blocks/0/data/text",
+        detail: expect.stringContaining("Line 3, column 28.")
       }),
       expect.objectContaining({
         code: "nightfire.tex_tab",
-        detail: expect.stringContaining("Line 3, column 5.")
+        pointer: "/blocks/0/data/text",
+        detail: expect.stringContaining("Line 3, column 29.")
+      })
+    ]);
+  });
+
+  test("rewriting a media link keeps one warning per TeX character at its source column", () => {
+    const formula = "\\(x$\ty\\)";
+    const result = run([markdown("[File](media://asset) " + formula)]);
+    expect(result).toHaveProperty(
+      "output",
+      body({ type: "markdown@1", text: "[File](media:asset) " + formula })
+    );
+    expect(result).toHaveProperty("warnings", [
+      expect.objectContaining({
+        code: "nightfire.tex_dollar",
+        pointer: "/blocks/0/data/text",
+        detail: expect.stringContaining("Line 1, column 26.")
+      }),
+      expect.objectContaining({
+        code: "nightfire.tex_tab",
+        pointer: "/blocks/0/data/text",
+        detail: expect.stringContaining("Line 1, column 27.")
       })
     ]);
   });

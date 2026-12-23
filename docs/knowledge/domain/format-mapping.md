@@ -85,7 +85,8 @@ span or code block.
 | `\(…\)`, or `\[…\]` starting and ending its lines | Unchanged: it is maths in both | A person. 0.x shows plain brackets, and 1.0 would show maths |
 | Any other `\(` or `\[` whose backslash isn't itself escaped | A person | A person |
 
-A single `$` is never changed. TeX warnings and positions go into the report.
+A single `$` is never changed. The report locates TeX warnings in the source
+Markdown, including when a media address changes length during conversion.
 
 Every converted markdown value is then read by both parsers and compared, leaving
 out only the maths this table recognises. Any other difference goes to a person.

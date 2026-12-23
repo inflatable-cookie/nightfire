@@ -9,6 +9,7 @@ import type { Report } from "./report";
 type Mode = "typeset" | "literal";
 type Marker = { marker: string; text: string; at: number };
 type Formula = { at: number; end: number; stored: string; tex: string };
+type MediaEdit = { start: number; end: number; originalStart: number; originalEnd: number };
 
 function probe(source: string, pattern: RegExp): { markedSource: string; markers: Array<Marker> } {
   let prefix = "nightfiremigrationprobe";
@@ -69,6 +70,38 @@ function position(source: string, at: number): string {
   );
 }
 
+function mapPosition(
+  detail: string | undefined,
+  text: string,
+  locate: (at: number) => string
+): string | undefined {
+  return detail?.replace(/^Line (\d+), column (\d+)\. /, (_, line: string, column: string) => {
+    let at = 0;
+    for (let row = 1; row < Number(line); row += 1) {
+      at = text.indexOf("\n", at) + 1;
+    }
+    // Rust counts Unicode scalars. JavaScript slices consume UTF-16 offsets.
+    for (let col = 1; col < Number(column); col += 1) {
+      at += (text.codePointAt(at) ?? 0) > 0xff_ff ? 2 : 1;
+    }
+    return locate(at);
+  });
+}
+
+function originalOffset(at: number, edits: ReadonlyArray<MediaEdit>): number {
+  let delta = 0;
+  for (const edit of edits) {
+    if (at < edit.start) {
+      break;
+    }
+    if (at < edit.end) {
+      return edit.originalStart;
+    }
+    delta = edit.originalEnd - edit.end;
+  }
+  return at + delta;
+}
+
 function escaped(source: string, at: number): boolean {
   let start = at;
   while (source[start - 1] === "\\") {
@@ -77,7 +110,14 @@ function escaped(source: string, at: number): boolean {
   return (at - start) % 2 === 1;
 }
 
-function mathSource(source: string, mode: Mode, cell: boolean, pointer: string, report: Report) {
+function mathSource(
+  source: string,
+  mode: Mode,
+  cell: boolean,
+  pointer: string,
+  report: Report,
+  locate: (at: number) => string
+) {
   const { markedSource, markers } = probe(source, /\$\$|\\[()[\]]/g);
   const tokens = marked.lexer(markedSource);
   const code = codeMarkers(tokens, markers);
@@ -98,7 +138,7 @@ function mathSource(source: string, mode: Mode, cell: boolean, pointer: string, 
     report.issue(
       "markdown_math",
       pointer,
-      position(source, at) + detail,
+      locate(at) + detail,
       "Choose whether these characters are TeX or literal text."
     );
   const outside = markers.filter(({ at }) => !code.has(at) && !escaped(source, at));
@@ -183,7 +223,10 @@ function mathSource(source: string, mode: Mode, cell: boolean, pointer: string, 
   return { stored: apply(false), comparison: apply(true), formulas };
 }
 
-function rewriteMedia(source: string, media: (address: string) => string | undefined): string {
+function rewriteMedia(
+  source: string,
+  media: (address: string) => string | undefined
+): { text: string; edits: ReadonlyArray<MediaEdit> } {
   // Probe complete destination text. Only substitutions Marked sees as a
   // destination apply; literal occurrences, including those in code, survive.
   const tokens = marked.lexer(source);
@@ -200,7 +243,7 @@ function rewriteMedia(source: string, media: (address: string) => string | undef
     }
   });
   if (addresses.size === 0) {
-    return source;
+    return { text: source, edits: [] };
   }
   const pattern = [...addresses.keys()]
     .sort((a, b) => b.length - a.length)
@@ -208,7 +251,7 @@ function rewriteMedia(source: string, media: (address: string) => string | undef
     .map((address) => address.replaceAll(/[.*+?^${}()|[\]\\]/g, (match) => "\\" + match))
     .join("|");
   if (!pattern) {
-    return source;
+    return { text: source, edits: [] };
   }
   const { markedSource, markers } = probe(source, new RegExp(pattern, "g"));
   const eligible = new Set<string>();
@@ -217,12 +260,21 @@ function rewriteMedia(source: string, media: (address: string) => string | undef
       eligible.add(String(token.href));
     }
   });
+  let text = "";
+  let copied = 0;
+  const edits: Array<MediaEdit> = [];
   for (const entry of markers) {
-    if (eligible.has(entry.marker)) {
-      entry.text = addresses.get(entry.text) ?? entry.text;
+    const replacement = eligible.has(entry.marker) ? addresses.get(entry.text) : undefined;
+    if (!replacement || replacement === entry.text) {
+      continue;
     }
+    text += source.slice(copied, entry.at);
+    const start = text.length;
+    text += replacement;
+    copied = entry.at + entry.text.length;
+    edits.push({ start, end: text.length, originalStart: entry.at, originalEnd: copied });
   }
-  return restore(markedSource, markers);
+  return { text: text + source.slice(copied), edits };
 }
 
 // No extensions are installed. Narrow Marked's extension token index
@@ -375,15 +427,17 @@ export function convertMarkdown(
   report: Report,
   media: (address: string) => string | undefined
 ): { stored: string; blocks: ReadonlyArray<unknown> } {
-  const prepared = rewriteMedia(source, media);
-  const { stored, comparison, formulas } = mathSource(prepared, mode, cell, pointer, report);
+  const { text, edits } = rewriteMedia(source, media);
+  const locate = (at: number) => position(source, originalOffset(at, edits));
+  // The maths rewrite changes the delimiters in place, preserving their lengths.
+  const { stored, comparison, formulas } = mathSource(text, mode, cell, pointer, report, locate);
   const parsed = catalogue.parseMarkdown(stored);
   if (!parsed.ok) {
     for (const cause of parsed.refusal.causes) {
       report.issue(
         cause.code,
         pointer,
-        cause.detail ?? "The 1.0 dialect refused this value.",
+        mapPosition(cause.detail, stored, locate) ?? "The 1.0 dialect refused this value.",
         "Write this content in the 1.0 dialect."
       );
     }
@@ -396,24 +450,17 @@ export function convertMarkdown(
       if (!checked.ok) {
         continue;
       }
-      const start = prepared.slice(0, formula.at + 2).split("\n");
       for (const warning of checked.warnings) {
-        const detail = warning.detail?.replace(
-          /^Line (\d+), column (\d+)\./,
-          (_, line, column) =>
-            "Line " +
-            (start.length - 1 + Number(line)) +
-            ", column " +
-            (Number(column) + (line === "1" ? Array.from(start.at(-1) ?? "").length : 0)) +
-            "."
+        const detail = mapPosition(warning.detail, formula.tex, (at) =>
+          position(stored, formula.at + 2 + at)
         );
-        report.warnings.push({ ...warning, pointer, detail });
+        report.warn({ ...warning, detail }, pointer, mapPosition(detail, stored, locate));
       }
     }
     return { stored, blocks: [] };
   }
   for (const warning of parsed.warnings) {
-    report.warnings.push({ ...warning, pointer });
+    report.warn(warning, pointer, mapPosition(warning.detail, stored, locate));
   }
 
   try {

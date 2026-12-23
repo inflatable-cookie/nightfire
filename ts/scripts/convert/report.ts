@@ -1,3 +1,5 @@
+import type { Cause } from "../../src/wasm";
+
 export type RecordValue = Record<string, unknown>;
 
 function isRecord(value: unknown): value is RecordValue {
@@ -23,10 +25,34 @@ export type Review = {
   suggestion: unknown;
 };
 
+function warningKey(warning: Cause): string {
+  return warning.code + "\n" + (warning.detail ?? "");
+}
+
 export class Report {
   readonly review: Array<Review> = [];
-  readonly warnings: Array<{ code: string; pointer: string; detail?: string }> = [];
+  readonly warnings: Array<Cause> = [];
   readonly dropped: Record<string, number> = {};
+  readonly #seenWarnings = new Map<string, number>();
+
+  warn(warning: Cause, pointer: string, detail = warning.detail): void {
+    this.warnings.push({ ...warning, pointer, detail });
+    // The destination check repeats the warning at its converted position.
+    const key = warningKey(warning);
+    this.#seenWarnings.set(key, (this.#seenWarnings.get(key) ?? 0) + 1);
+  }
+
+  addDestinationWarnings(warnings: ReadonlyArray<Cause>): void {
+    for (const warning of warnings) {
+      const key = warningKey(warning);
+      const count = this.#seenWarnings.get(key) ?? 0;
+      if (count > 0) {
+        this.#seenWarnings.set(key, count - 1);
+      } else {
+        this.warnings.push(warning);
+      }
+    }
+  }
 
   issue(code: string, pointer: string, detail: string, suggestion: unknown): void {
     this.review.push({ code, pointer, detail, suggestion: suggestion ?? "Supply a replacement." });

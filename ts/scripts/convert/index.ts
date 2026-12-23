@@ -292,7 +292,7 @@ class Conversion {
         const result = this.catalogue.checkField(tex, value);
         if (result.ok) {
           for (const warning of result.warnings) {
-            this.report.warnings.push({ ...warning, pointer: at });
+            this.report.warn(warning, at);
           }
         }
       },
@@ -435,10 +435,6 @@ class Conversion {
   }
 }
 
-function warningKey(warning: { code: string; detail?: string }): string {
-  return warning.code + "\n" + (warning.detail ?? "");
-}
-
 export function convertInput(
   bytes: Uint8Array,
   catalogue: NightfireCatalogue,
@@ -534,26 +530,13 @@ export function convertInput(
       );
     }
   }
-  const seen = new Map<string, number>();
-  for (const warning of report.warnings) {
-    const identity = warningKey(warning);
-    seen.set(identity, (seen.get(identity) ?? 0) + 1);
-  }
   const opened = checked.ok
     ? checked
     : "schema" in destination
       ? catalogue.openDocument(tidied)
       : catalogue.openField(destination.field, tidied);
   if (opened.ok) {
-    for (const warning of opened.warnings) {
-      const identity = warningKey(warning);
-      const count = seen.get(identity) ?? 0;
-      if (count > 0) {
-        seen.set(identity, count - 1);
-      } else {
-        report.warnings.push(warning);
-      }
-    }
+    report.addDestinationWarnings(opened.warnings);
   }
   const acceptance = rules.accept;
   const accepted: Record<string, number> = {};
