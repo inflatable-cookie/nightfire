@@ -47,7 +47,7 @@ person with its pointer. The 1.0 output keeps its whole-number rule.
 | `markdown.text` | `markdown@1.text`, or the field itself where a host stores one markdown value |
 | `rich_text.document` | One block for each top-level node, spliced in where the block stood |
 | `table.caption` | `caption` |
-| `table.rows[].section` | Dropped and counted as `table.section` when leading `header` rows contain only header cells, all remaining rows are `body` with no header cells, and the automatic header ends at that boundary. A rowspan across the boundary or any other explicit section pattern goes to a person |
+| `table.rows[].section` | Dropped and counted as `table.section` when leading `header` rows contain only header cells, all remaining rows are `body` with no header cells, and the automatic header ends at that boundary. A rowspan across the boundary, a table whose rows are all `header`, or any other explicit section pattern goes to a person |
 | `table.rows[].cells[].markdown` | The cell's `body`, parsed; left out when empty. A cell that is only one plain string becomes that string |
 | `cells[].is_header` | `header: "column"` when the whole row is headers, otherwise `"row"`. Header cells keep their scope. The 1.0 renderer groups rows as described in the [rendering contract](../contracts/format-interfaces.md#rendering) |
 | `cells[].colspan`, `rowspan` | Same; left out when 1. A row that cells above cover completely keeps `"cells": []` |
@@ -95,8 +95,12 @@ Markdown, including when a media address changes length during conversion.
 
 Both parsers read each converted Markdown value for comparison. The comparison
 sets aside the maths this table recognises and collapses runs of browser
-whitespace in ordinary text. It preserves whitespace in code and beside hard
-breaks. A difference in the reading goes to a person.
+whitespace in ordinary text, including a leading space at a paragraph start,
+after a hard break or beside styled text. It preserves whitespace in code and
+before hard breaks. A blank table cell compares equal to a cell with no body;
+cell presence, position, spans, header role, alignment and text still compare.
+List looseness is ignored when no item holds a paragraph of its own. Any other
+difference in the reading goes to a person.
 
 ### Video addresses
 

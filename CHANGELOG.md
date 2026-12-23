@@ -517,12 +517,12 @@ and published.
   state, unused mode arguments, the duplicate random id generator in
   the Poodle adapter, and the unused `onBlockContextChange` prop from
   `NightfireMultiBlockItem`.
-- **Breaking:** the leaked Acowtancy question-prefix stripping and
+- **Breaking:** the leaked app-specific question-prefix stripping and
   hard-coded question subcategories in the block type picker.
   Consumers supply labels and order via `groupedOptions`.
 - **Breaking:** the tightened `schemas/blocks/{table,item_list,video}.schema.json`
   (cell alignment enum, `intro` string-or-null, `video` dimensions
-  minimum 1). Silo re-mirrors on repin.
+  minimum 1).
 - `resolve_block_implementation` and
   `NightfireMediaLocator::find_block`. Neither had a caller.
 - The test-only `ts/tests/vitest.ts` shim. Tests import `bun:test`
