@@ -202,33 +202,59 @@ export class Driver {
     );
   }
 
-  /** Picks an option from a `<select>` by its label and the option's label or value. */
+  /** Reaches a `<select>` with Tab and chooses an option via native keyboard type-ahead. */
   async select(label: string, option: string): Promise<void> {
-    await this.run(
-      ([wantedLabel, wantedOption]) => {
-        const selects = [...document.querySelectorAll<HTMLSelectElement>("select")];
-        const found = selects.find(
-          (each) =>
-            each.ariaLabel === wantedLabel && each.checkVisibility({ visibilityProperty: true })
+    const MAX_TABS = 20;
+    let reached = false;
+    for (let step = 0; step <= MAX_TABS; step += 1) {
+      const current = await this.run((wantedLabel) => {
+        const active = document.activeElement;
+        return active instanceof HTMLSelectElement && active.ariaLabel === wantedLabel;
+      }, label);
+      if (current) {
+        reached = true;
+        break;
+      }
+      if (step < MAX_TABS) {
+        await this.press("Tab");
+      }
+    }
+    if (!reached) {
+      throw new Error(`could not reach select called ${label} with Tab`);
+    }
+    const target = await this.run((wantedOption) => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLSelectElement)) {
+        throw new Error("active element is not a select");
+      }
+      const options = [...active.options].map((opt) => ({
+        value: opt.value,
+        text: opt.textContent.trim()
+      }));
+      const match = options.find((opt) => opt.value === wantedOption || opt.text === wantedOption);
+      if (!match) {
+        throw new Error(
+          `no option ${wantedOption} (${options.map((opt) => `${opt.value}:${opt.text}`).join(", ")})`
         );
-        if (!found) {
-          throw new Error(`no select called ${wantedLabel}`);
+      }
+      // Type the shortest unique prefix so native type-ahead selects the option in every engine.
+      const lower = match.text.toLowerCase();
+      let prefix = lower.slice(0, 1);
+      for (let len = 1; len <= lower.length; len += 1) {
+        prefix = lower.slice(0, len);
+        if (options.filter((opt) => opt.text.toLowerCase().startsWith(prefix)).length === 1) {
+          break;
         }
-        const match = [...found.options].find(
-          (opt) => opt.value === wantedOption || opt.textContent.trim() === wantedOption
-        );
-        if (!match) {
-          const names = [...found.options].map((opt) => `${opt.value}:${opt.textContent.trim()}`);
-          throw new Error(`no option ${wantedOption} in ${wantedLabel} (${names.join(", ")})`);
-        }
-        found.focus();
-        found.value = match.value;
-        found.dispatchEvent(new Event("input", { bubbles: true }));
-        found.dispatchEvent(new Event("change", { bubbles: true }));
-      },
-      [label, option] as const
+      }
+      return { value: match.value, prefix };
+    }, option);
+    await this.type(target.prefix);
+    const chosen = await this.run(() =>
+      document.activeElement instanceof HTMLSelectElement ? document.activeElement.value : null
     );
-    await this.settle();
+    if (chosen !== target.value) {
+      throw new Error(`select ${label} ended on ${chosen}, expected ${target.value}`);
+    }
   }
 
   /** Clicks a block in the insert menu. */
