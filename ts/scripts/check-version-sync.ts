@@ -39,13 +39,12 @@ for (const dep of ["nightfire", "nightfire-json"]) {
   }
 }
 
-// TypeScript runs v2 through WASM and keeps v1 until stage 4 removes 0.x.
+// Both languages run the same fixtures, TypeScript through WASM.
 const v2Fixtures = [...new Bun.Glob("*.json").scanSync("fixtures/wire/v2")].map(
   (name) => `fixtures/wire/v2/${name}`
 );
 const wasmFixtures = v2Fixtures.filter((path) => !path.endsWith("/upgraded.json"));
 const consumers: Array<[string, Array<string>]> = [
-  ["ts/tests/wire/conformance.test.ts", ["fixtures/wire/v1/nightfire-values.json"]],
   ["ts/tests/wire/wasm-conformance.test.ts", wasmFixtures],
   ["rust/nightfire/tests/wire_conformance.rs", v2Fixtures]
 ];
@@ -69,5 +68,5 @@ for (const fixture of v2Fixtures) {
 }
 
 console.log(
-  `version sync passed: npm and Cargo ${cargoVersion}; TypeScript consumes root wire v1, Rust and Cargo packaging root wire v2`
+  `version sync passed: npm and Cargo ${cargoVersion}; TypeScript, Rust and Cargo packaging consume root wire v2`
 );

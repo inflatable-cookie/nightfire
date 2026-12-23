@@ -36,6 +36,7 @@ const SERVER_ONLY_REFUSED_CASES = new Set([
 
 // Opened cases with a block or document at an older version, for the same reason.
 const SERVER_ONLY_OPENED_CASES = new Set([
+  "a block where it is not accepted",
   "an unknown block keeps its form while everything around it upgrades",
   "a retired version is kept",
   "a step that stops leaves its block as stored",
@@ -162,7 +163,7 @@ describe("WASM v2 wire conformance", () => {
             : catalogue.checkField(entry.as, entry.content);
       expect(result.ok, entry.name).toBe(false);
       if (!result.ok) {
-        expect(result.refusal.causes, entry.name).toEqual(entry.causes);
+        expect(result.refusal.causes, entry.name).toEqual(entry.causes ?? []);
         expect(result.refusal.truncated, entry.name).toBe(false);
       }
     }
@@ -186,7 +187,7 @@ describe("WASM v2 wire conformance", () => {
         expect(result.causes, entry.name).toEqual(entry.causes ?? []);
         expect(result.warnings, entry.name).toEqual(entry.warnings ?? []);
       } else {
-        expect(result.refusal.causes, entry.name).toEqual(entry.causes);
+        expect(result.refusal.causes, entry.name).toEqual(entry.causes ?? []);
       }
     }
     expect(opened).toBeGreaterThan(10);

@@ -15,9 +15,7 @@ Repository scripts are proof helpers invoked through Effigy.
 | `probe-server-render.ts` | The server render `check-pack` runs inside its installed consumer |
 | `check-release-automation.ts` | Asserts the release workflow's structure and mutation guards as text |
 | `check-rust-package.ts` | Tests both unpacked Cargo crates and compares their fixtures with source |
-| `check-schemas.ts` | Proves published JSON Schema documents against the shared wire fixtures |
-| `schema-documents.ts` | Shared JSON Schema loader and validator used by `check-schemas` and editor payload tests |
-| `check-sanitization.ts` | Exercises malicious markup across supported runtime shapes |
+| `schema-documents.ts` | JSON Schema loader and validator the generated-schema tests use |
 | `check-version-sync.ts` | Proves npm/Cargo version, the `nightfire-json` pin and shared-fixture alignment |
 | `check-git-consumer.ts` | Exercises a disposable Cargo Git consumer |
 | `npm-admission.ts` | Refuses to certify a candidate from a dirty tree |

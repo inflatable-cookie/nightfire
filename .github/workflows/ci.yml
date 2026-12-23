@@ -2,7 +2,7 @@ name: CI
 
 # Release gate. Every check the repository owns is reachable through `effigy qa`,
 # which composes `validate` (health, svelte-check, tsc, cargo fmt/check/clippy,
-# unit/component/rust tests), the sanitization test, the packaging proofs, the
+# unit/component/rust tests), the packaging proofs, the
 # cross-language consumer proofs, and the docs gates. CI calls that surface
 # rather than restating it, so local and CI cannot drift apart.
 #

@@ -44,7 +44,7 @@ if (failures.length > 0) {
 
 files.sort();
 const needsWasm = files.some((file) =>
-  /(?:generated|wasm-conformance|schema-conformance)\.test\.ts$/.test(file)
+  /(?:generated|wasm-conformance|schema-conformance|component)\.test\.ts$/.test(file)
 );
 if (needsWasm && !existsSync("dist/nightfire.wasm")) {
   await buildWasm();

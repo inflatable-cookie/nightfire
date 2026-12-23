@@ -15,39 +15,21 @@
     "dist/nightfire.wasm",
     "ts/src",
     "fixtures/wire",
-    "schemas",
     "README.md",
     "LICENSE",
     "PROVENANCE.md"
   ],
   "sideEffects": [
-    "**/*.css",
-    "**/*-registrations.ts",
-    "**/editor.ts"
+    "**/*.css"
   ],
   "exports": {
-    ".": "./ts/src/index.ts",
-    "./core": "./ts/src/core.ts",
-    "./types": "./ts/src/types.ts",
     "./editor": "./ts/src/editor.ts",
-    "./renderer": "./ts/src/renderer.ts",
-    "./markdown": "./ts/src/markdown.ts",
-    "./editor-registry": "./ts/src/editor-registry.ts",
-    "./validator-registry": "./ts/src/validator-registry.ts",
-    "./strategies": "./ts/src/strategies.ts",
-    "./media-source": "./ts/src/media-source.ts",
-    "./block-versions": "./ts/src/block-versions.ts",
-    "./utils": "./ts/src/utils.ts",
-    "./validation": "./ts/src/validation.ts",
-    "./styles.css": "./ts/src/styles.css",
-    "./package.json": "./package.json",
-    "./editor-registrations": "./ts/src/editor-registrations.ts",
     "./format": "./ts/src/format.ts",
-    "./wasm": "./ts/src/wasm.ts"
-  },
-  "dependencies": {
-    "isomorphic-dompurify": "4.9.0",
-    "marked": "18.3.0"
+    "./markdown": "./ts/src/markdown.ts",
+    "./renderer": "./ts/src/renderer.ts",
+    "./wasm": "./ts/src/wasm.ts",
+    "./styles.css": "./ts/src/styles.css",
+    "./package.json": "./package.json"
   },
   "peerDependencies": {
     "@inflatable-cookie/poodle-svelte": ">=0.4.4 <0.9",

@@ -1,6 +1,6 @@
 import type { Component } from "svelte";
 import type { ReadBlockByType, ReadingForm } from "../generated/types";
-import type { ResolvedMedia } from "../media-source";
+import type { ResolvedMedia } from "./media";
 
 export type RenderBlock = { readonly type: string; readonly id?: string };
 

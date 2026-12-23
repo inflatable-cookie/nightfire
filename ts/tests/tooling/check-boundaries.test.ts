@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   forbiddenPackageImport,
+  htmlSink,
   importedRefs,
   runtimePackageClosure,
   stripComments
@@ -35,6 +36,13 @@ describe("tooling/check-boundaries", () => {
     expect(forbiddenPackageImport("source.ts", `import "zod";`)).toBe("zod");
     expect(forbiddenPackageImport("source.ts", `import x from "zod/core";`)).toBe("zod/core");
     expect(forbiddenPackageImport("source.ts", `import x from "safe-package";`)).toBeUndefined();
+  });
+
+  it("finds every way of writing HTML into the page", () => {
+    expect(htmlSink("<p>{@html body}</p>")).toBe("{@html");
+    expect(htmlSink("node.innerHTML = body;")).toBe("innerHTML");
+    expect(htmlSink("node.insertAdjacentHTML(at, body);")).toBe("insertAdjacentHTML");
+    expect(htmlSink("node.textContent = body;")).toBeUndefined();
   });
 
   it("follows nested non-hoisted Bun lock package keys", () => {

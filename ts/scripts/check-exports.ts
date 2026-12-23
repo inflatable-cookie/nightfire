@@ -5,42 +5,18 @@ import { existsSync } from "node:fs";
 // equal to `package.json` `exports`, and runtime-import every subpath that is
 // plain TypeScript so a broken target fails here rather than at install time.
 const expected = [
-  ".",
-  "./block-versions",
-  "./core",
   "./editor",
-  "./editor-registrations",
-  "./editor-registry",
   "./format",
   "./markdown",
-  "./media-source",
   "./package.json",
   "./renderer",
-  "./strategies",
   "./styles.css",
-  "./types",
-  "./utils",
-  "./validation",
-  "./validator-registry",
   "./wasm"
 ];
 
 // Subpaths whose target is TypeScript with no `.svelte` import, so plain `bun`
 // can load them without the Svelte plugin.
-const pureTypeScript = [
-  ".",
-  "./block-versions",
-  "./core",
-  "./editor-registry",
-  "./format",
-  "./media-source",
-  "./strategies",
-  "./types",
-  "./utils",
-  "./validation",
-  "./validator-registry",
-  "./wasm"
-];
+const pureTypeScript = ["./format", "./wasm"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);

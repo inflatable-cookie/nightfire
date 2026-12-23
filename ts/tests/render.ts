@@ -1,9 +1,4 @@
-import {
-  fireEvent as domFireEvent,
-  getQueriesForElement,
-  waitFor,
-  within
-} from "@testing-library/dom";
+import { fireEvent as domFireEvent, getQueriesForElement, within } from "@testing-library/dom";
 import { flushSync, mount, tick, unmount } from "svelte";
 
 const mounted: Array<{ component: Record<string, unknown>; container: HTMLElement }> = [];
@@ -22,8 +17,6 @@ export function render(
     container
   };
 }
-
-export const screen = getQueriesForElement(document.body);
 
 type AsyncFireEvent = {
   [K in keyof typeof domFireEvent]: (typeof domFireEvent)[K] extends (
@@ -59,4 +52,4 @@ export async function cleanup(): Promise<void> {
   }
 }
 
-export { waitFor, within };
+export { within };

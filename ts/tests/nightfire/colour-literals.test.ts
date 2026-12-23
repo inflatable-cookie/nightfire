@@ -28,29 +28,17 @@ const publicTokens = [
   "space-1",
   "space-2",
   "space-3",
+  "bar-top",
   "radius-sm",
-  "radius-md",
   "radius-control",
-  "radius-pill",
   "font-size-sm",
-  "font-scale-xxs",
-  "font-scale-xs",
-  "font-scale-sm",
-  "font-mono",
-  "density-gap",
-  "button-chip-padding-block",
-  "button-chip-padding-inline"
+  "font-mono"
 ];
 const shadowToken = "palette-shadow-color";
 const editorTokens = [...publicTokens, shadowToken];
 
-// The token defaults are the stylesheet's first rule; later rules (the ghost
-// select focus ring) only read tokens and declare none.
-const defaultsRule = stylesheet
-  .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-  .trim()
-  .split(/^\}/m)[0]!
-  .concat("}");
+// The whole stylesheet is one rule: the token defaults.
+const defaultsRule = stylesheet.replaceAll(/\/\*[\s\S]*?\*\//g, "").trim();
 const declaration = /--_nf-([\w-]+)\s*:\s*([^;{}]+);/g;
 const declarations = defaultsRule.matchAll(declaration);
 const tokenValues = Array.from(
@@ -133,8 +121,8 @@ describe("nightfire/colour literals", () => {
   });
 
   it("keeps renderers free of editor tokens and scoped styles", () => {
-    const renderers = sources.filter(({ path }) => /Renderer\.svelte$/.test(path));
-    expect(renderers.length).toBeGreaterThan(0);
+    const renderers = sources.filter(({ path }) => /Renderer\.svelte$|^render\//.test(path));
+    expect(renderers.length).toBeGreaterThan(1);
     for (const { path, source } of renderers) {
       expect(source, path).not.toMatch(/--(?:nightfire-|_nf-)|<style/);
     }
@@ -153,10 +141,10 @@ describe("nightfire/colour literals", () => {
     }
   });
 
-  it("keeps the slash palette shadow independent of themed borders", () => {
+  it("keeps the menu shadow independent of themed borders", () => {
     expect(new Map(tokenValues).get(shadowToken)).toBe("rgba(15, 23, 42, 0.25)");
-    const palette = readFileSync(join(SOURCE, "SlashCommandPalette.svelte"), "utf8");
-    expect(styleBlocks(palette).join("\n")).toMatch(
+    const menu = readFileSync(join(SOURCE, "editor/InsertMenu.svelte"), "utf8");
+    expect(styleBlocks(menu).join("\n")).toMatch(
       /box-shadow:[^;]+var\(--_nf-palette-shadow-color\);/
     );
   });
@@ -164,21 +152,19 @@ describe("nightfire/colour literals", () => {
   it("loads the shared defaults wherever editor styles consume them", () => {
     const used = new Set<string>();
     for (const { path, source } of sources) {
-      // The table column count is layout state set inline by TableEditor.
-      const scopedSource =
-        path === "layout/TableEditor.svelte"
-          ? source.replaceAll("--nightfire-table-columns", "")
-          : source;
-      expect(scopedSource, path).not.toMatch(/--nightfire-[\w-]+/);
+      expect(source, path).not.toMatch(/--nightfire-[\w-]+/);
       const reference = /var\(--_nf-([\w-]+)\)/g;
-      const styles = styleBlocks(scopedSource).join("\n");
-      expect(scopedSource.replaceAll(reference, ""), path).not.toContain("--_nf-");
+      const styles = styleBlocks(source).join("\n");
+      expect(source.replaceAll(reference, ""), path).not.toContain("--_nf-");
       const names = [...styles.matchAll(reference)].map((match) => match[1]!);
       if (names.length === 0) {
         continue;
       }
-      expect(scopedSource, path).toMatch(/import "[./]+styles\.css"/);
-      expect(scopedSource, path).toContain("data-nightfire-editor-tokens");
+      // The parts of the editor only ever appear inside it.
+      if (!path.startsWith("editor/")) {
+        expect(source, path).toMatch(/import "[./]+styles\.css"/);
+        expect(source, path).toContain("data-nightfire-editor-tokens");
+      }
       for (const name of names) {
         used.add(name);
       }

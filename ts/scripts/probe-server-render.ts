@@ -2,9 +2,9 @@
 // It runs in its own process because it needs `--conditions=development`, which
 // turns on the server runtime's dev checks; the shared loader compiles with
 // Svelte's dev option on. Takes the installed consumer's directory.
-import { join } from "node:path";
 import type { Component } from "svelte";
 import type { render as renderSvelte } from "svelte/server";
+import type { loadNightfireWasm } from "../src/wasm";
 import { registerSveltePlugin } from "../tests/setup/svelte-plugin";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -13,6 +13,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isServerRuntime(value: unknown): value is { render: typeof renderSvelte } {
   return isRecord(value) && typeof value.render === "function";
+}
+
+function isLoader(value: unknown): value is { loadNightfireWasm: typeof loadNightfireWasm } {
+  return isRecord(value) && typeof value.loadNightfireWasm === "function";
 }
 
 function isEditorComponent(value: unknown): value is Component<Record<string, unknown>> {
@@ -29,6 +33,12 @@ const runtime: unknown = await import(Bun.resolveSync("svelte/server", consumer)
 if (!isServerRuntime(runtime)) {
   throw new Error("consumer svelte/server did not export render");
 }
+const loader: unknown = await import(
+  Bun.resolveSync("@inflatable-cookie/nightfire/wasm", consumer)
+);
+if (!isLoader(loader)) {
+  throw new Error("the package's ./wasm did not export loadNightfireWasm");
+}
 const editorMod: unknown = await import(
   Bun.resolveSync("@inflatable-cookie/nightfire/editor", consumer)
 );
@@ -37,30 +47,29 @@ if (!isEditorComponent(NightfireEditor)) {
   throw new Error("NightfireEditor export is not a Svelte component");
 }
 
-const fixture: unknown = await Bun.file(
-  join(consumer, "node_modules/@inflatable-cookie/nightfire/fixtures/wire/v1/nightfire-values.json")
-).json();
-const values: Array<unknown> =
-  isRecord(fixture) && Array.isArray(fixture.values) ? fixture.values : [];
-const value = values.filter(isRecord).find((entry) => entry.name === "core-payloads")?.value;
-if (!isRecord(value) || !Array.isArray(value.blocks)) {
-  throw new Error("core-payloads fixture missing from packed package");
-}
-
+const { starter } = await loader.loadNightfireWasm();
+const value = [
+  { type: "heading@1", text: "Harbour walk", level: 2 },
+  { type: "list@1", items: ["Boots", { body: [{ type: "quote@1", body: ["Bring a coat."] }] }] },
+  { type: "table@1", rows: [{ cells: ["Tide", "Low"] }] },
+  { type: "image@1", media: "harbour", alt: "The harbour" },
+  { type: "video@1", provider: "vimeo", video_id: "123" },
+  { type: "markdown@1", text: "**Mind** the gulls." },
+  { type: "acme.unknown@1", kept: true }
+];
 const { body } = runtime.render(NightfireEditor, {
-  props: { name: "body", schema: value.schema, value, modeOverride: "multi" }
+  props: {
+    catalogue: starter,
+    field: { kind: { kind: "children", accepts: ["flow"], min: 1, max: 100 } },
+    value
+  }
 });
 
-// A card for every block proves the snippets Nightfire passes into Poodle's
-// BlockEditor rendered, which is where Poodle before 0.6.6 threw. Item lists
-// nest cards of their own, so this looks for each index rather than a total.
-const missing = value.blocks.findIndex(
-  (_block, index) => !body.includes(`data-block-index="${index}"`)
+const depths = [...body.matchAll(/aria-label="[^"]*, level (\d)"/g)].map(([, depth]) => depth);
+const missing = ["Quote, 1 of 1, level 2", "Unknown, 7 of 7, level 1", "Mind"].filter(
+  (words) => !body.includes(words)
 );
-if (missing !== -1) {
-  throw new Error(`server render produced no editor for block ${missing}`);
+if (missing.length > 0) {
+  throw new Error(`server render left out ${missing.join("; ")}: ${body}`);
 }
-if (!body.includes("Hello")) {
-  throw new Error("server render omitted the markdown fixture value");
-}
-console.log(`dev server render passed: ${value.blocks.length} block editors`);
+console.log(`dev server render passed: ${depths.length} block editors`);

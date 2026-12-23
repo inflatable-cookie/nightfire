@@ -104,7 +104,7 @@ async function checkFloor(repoRoot: string, copy: string): Promise<void> {
   console.log(`checking against Poodle ${floor}`);
   run(["bun", "x", "svelte-check", "--tsconfig", "ts/tsconfig.json", "--fail-on-warnings"], copy);
   run(["bun", "x", "tsc", "--project", "ts/tsconfig.json", "--noEmit"], copy);
-  run(["bun", "ts/scripts/run-test-files.ts", "ts/tests/components", "ts/tests/patterns"], copy, {
+  run(["bun", "ts/scripts/run-test-files.ts", "ts/tests/components"], copy, {
     NIGHTFIRE_COMPONENT_TESTS: "1"
   });
   console.log(`Poodle floor check passed: ${floor}`);

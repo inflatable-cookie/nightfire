@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-import { CORE_BLOCK_TYPE_NAMES } from "../src/core-blocks";
 import starterCatalogue from "../src/generated/catalogue.json";
 import { buildWasm } from "./build-wasm";
 
@@ -86,7 +85,10 @@ try {
     "package/LICENSE",
     "package/PROVENANCE.md",
     "package/dist/nightfire.wasm",
-    "package/ts/src/core.ts",
+    "package/ts/src/editor.ts",
+    "package/ts/src/NightfireEditor.svelte",
+    "package/ts/src/editor/BlockList.svelte",
+    "package/ts/src/markdown.ts",
     "package/ts/src/format.ts",
     "package/ts/src/wasm.ts",
     "package/ts/src/generated/types.ts",
@@ -100,15 +102,7 @@ try {
     "package/ts/src/renderer.ts",
     "package/ts/src/render/Blocks.svelte",
     "package/ts/src/render/Inline.svelte",
-    "package/fixtures/wire/v1/nightfire-values.json",
-    "package/fixtures/wire/v2/accepted.json",
-    "package/schemas/value.schema.json",
-    "package/schemas/block.schema.json",
-    "package/schemas/registry.schema.json",
-    "package/schemas/strategy.schema.json",
-    // One payload schema per declared core block, so a new core block that ships
-    // without its schema is caught here rather than at a consumer's migration.
-    ...CORE_BLOCK_TYPE_NAMES.map((type) => `package/schemas/blocks/${type}.schema.json`)
+    "package/fixtures/wire/v2/accepted.json"
   ]) {
     if (!entries.includes(required)) {
       throw new Error(`packed artifact missing ${required}`);
@@ -118,6 +112,8 @@ try {
     "package/ts/tests/",
     "package/ts/scripts/",
     "package/docs/",
+    "package/schemas/",
+    "package/fixtures/wire/v1/",
     "package/effigy.toml"
   ]) {
     if (entries.some((entry) => entry.startsWith(forbidden))) {
