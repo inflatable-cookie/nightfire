@@ -170,9 +170,9 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
   blocks. See [nightfire](rust/nightfire/README.md).
 
 Test-only packages provide Bun types, TypeScript/Svelte checking, jsdom, DOM
-component assertions, and Playwright for the browser proof. The completed repository must contain no Underlay,
-SvelteKit, Vite, bits-ui, lucide-svelte, zod, or smol-toml dependency in either
-language tranche.
+component assertions, and Playwright for the browser proof. The completed
+repository must contain no Underlay, SvelteKit, Vite, bits-ui, lucide-svelte, zod,
+or smol-toml dependency in either language tranche.
 
 ## License
 

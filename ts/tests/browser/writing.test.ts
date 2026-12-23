@@ -31,6 +31,21 @@ for (const { place, open, holds } of places(page)) {
         await holds("One日本x", "y", "Two");
       });
 
+      it("stops only the key that ended the word", async () => {
+        await open("One", "Two");
+        await page.at("One|");
+        await page.listen();
+        await page.compose(["n"], "二");
+        await page.press("Enter");
+        await page.compose(["n"], "三");
+        await page.press("Enter");
+        await holds("One二", "三", EMPTY, "Two");
+        // Only the Mac's input method sends keys here: the first of each word, and the
+        // Enter that chooses it, which the text must not get.
+        const keys = engine === "webview" ? [229, 13, 229, 13] : [13, 13];
+        expect(await page.heard()).toEqual(keys);
+      });
+
       it("works in an empty paragraph, and undoes", async () => {
         await open("One", rule);
         await page.at("One|");

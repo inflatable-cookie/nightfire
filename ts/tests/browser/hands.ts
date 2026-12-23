@@ -17,6 +17,8 @@ export type Hands = {
   drag(from: Point, to: Point): Promise<void>;
   /** Shows each state of the marked text, then puts in what was chosen. */
   compose(states: ReadonlyArray<string>, chosen: string): Promise<void>;
+  /** A key of an on-screen keyboard, which has code 229 whatever it does. */
+  tap(key: string): Promise<void>;
   /**
    * The role and name the engine's own accessibility tree gives each visible element
    * that matches. Missing where the engine won't say: Playwright can't ask Firefox, or
@@ -28,9 +30,24 @@ export type Hands = {
 
 const PLAYWRIGHT = { webkit, firefox, chromium } as const;
 
-export async function playwright(name: keyof typeof PLAYWRIGHT, url: string): Promise<Hands> {
+/** What the phone's own build of each engine calls itself. WebKit has none on Android. */
+const ANDROID: Readonly<Partial<Record<keyof typeof PLAYWRIGHT, string>>> = {
+  chromium:
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Mobile Safari/537.36",
+  firefox: "Mozilla/5.0 (Android 15; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0"
+};
+
+export async function playwright(
+  name: keyof typeof PLAYWRIGHT,
+  url: string,
+  phone = false
+): Promise<Hands> {
   const browser = await PLAYWRIGHT[name].launch();
-  const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  const agent = phone ? ANDROID[name] : undefined;
+  const page = await browser.newPage({
+    viewport: { width: 1000, height: 900 },
+    ...(agent ? { userAgent: agent } : {})
+  });
   const cdp = name === "chromium" ? await page.context().newCDPSession(page) : null;
   page.setDefaultTimeout(5000);
   await page.goto(url);
@@ -40,6 +57,7 @@ export async function playwright(name: keyof typeof PLAYWRIGHT, url: string): Pr
     type: (words) => page.keyboard.type(words),
     drag: (from, to) => dragMouse(page, from, to),
     compose: (states, chosen) => compose(page, cdp, states, chosen),
+    tap: (key) => (cdp ? tap(cdp, key) : page.evaluate(tapInPage, key)),
     ...(name === "firefox" ? {} : { named: (selector) => named(page, cdp, selector) }),
     close: () => browser.close()
   };
@@ -69,6 +87,43 @@ async function compose(
   // Firefox runs a whole composition for this, Chromium ends the open one, and
   // Playwright's WebKit has no input method, so there it is only an insertion.
   await page.keyboard.insertText(chosen);
+}
+
+const NAMELESS = { windowsVirtualKeyCode: 229, key: "Unidentified" };
+const COMMANDS: Readonly<Record<string, string>> = {
+  Enter: "insertNewline",
+  Backspace: "deleteBackward"
+};
+
+async function tap(cdp: CDPSession, key: string): Promise<void> {
+  const command = COMMANDS[key];
+  await cdp.send("Input.dispatchKeyEvent", {
+    type: "rawKeyDown",
+    ...NAMELESS,
+    ...(command ? { commands: [command] } : {})
+  });
+  if (!command) {
+    await cdp.send("Input.insertText", { text: key });
+  }
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...NAMELESS });
+}
+
+/** The same events and the same edit, where Playwright has no key without a name. */
+function tapInPage(key: string): void {
+  const target = document.activeElement;
+  const send = (event: Event): boolean => target?.dispatchEvent(event) ?? false;
+  const nameless = { key: "Unidentified", keyCode: 229, bubbles: true, cancelable: true };
+  send(new KeyboardEvent("keydown", nameless));
+  const [inputType, command] =
+    key === "Enter"
+      ? ["insertParagraph", "insertParagraph"]
+      : key === "Backspace"
+        ? ["deleteContentBackward", "delete"]
+        : ["insertText", "insertText"];
+  if (send(new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true }))) {
+    document.execCommand(command, false, key);
+  }
+  send(new KeyboardEvent("keyup", nameless));
 }
 
 const KEYS: Readonly<Record<string, readonly [code: number, characters: string]>> = {
@@ -163,6 +218,11 @@ export async function webview(url: string): Promise<Hands> {
       }
       // Enter chooses, and WebKit still tells the page about that key.
       await press({ key: 36, characters: "\r", insert: chosen });
+      await caughtUp();
+    },
+    tap: async (key) => {
+      const command = { Enter: "insertNewline:", Backspace: "deleteBackward:" }[key];
+      await press({ key: 0, characters: "a", ...(command ? { command } : { insert: key }) });
       await caughtUp();
     },
     close: async () => {

@@ -30,6 +30,8 @@ const proof = {
   catalogue,
   /** How many keys have been let go. */
   keys: 0,
+  /** The codes of the keys the text got, once a test listens. */
+  heard: [] as Array<number>,
   /** What the page threw. */
   errors: [] as Array<string>,
   /** Stops the timing of keys. */

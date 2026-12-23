@@ -232,6 +232,16 @@ for (const { place, depth, open, holds } of places(page)) {
         await holds("Intro", "xA-B");
       });
 
+      it("Backspace leaves an item whose words were deleted", async () => {
+        await open(list("A", "B"), rule);
+        await page.at("B|");
+        await page.press("Enter");
+        await page.type("x");
+        await page.press("Backspace", "Backspace");
+        await page.type("y");
+        await holds(list("A", "By"), rule);
+      });
+
       it("Down and Up go from item to item", async () => {
         await open(list("A", "B"), rule);
         await page.at("A|");
