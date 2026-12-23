@@ -812,5 +812,54 @@
         "detail": "Line 3, column 3. Use inline maths in a table cell and escape each pipe, as in \\(a\\|b\\)."
       }
     ]
+  },
+  {
+    "name": "bare address straight after a quote stays text",
+    "content": "\"https://example.com\" and 'www.example.com'.",
+    "blocks": [
+      "\"https://example.com\" and 'www.example.com'."
+    ]
+  },
+  {
+    "name": "TeX warnings locate characters in Markdown and keep them",
+    "content": "Intro\n\nArea \\(é$\tx\\), cost \\(\\$4\\).\n\n\\[y\\\\$z\\]",
+    "blocks": [
+      "Intro",
+      {
+        "type": "paragraph@1",
+        "text": [
+          "Area ",
+          {
+            "math": "é$\tx"
+          },
+          ", cost ",
+          {
+            "math": "\\$4"
+          },
+          "."
+        ]
+      },
+      {
+        "type": "math@1",
+        "tex": "y\\\\$z"
+      }
+    ],
+    "warnings": [
+      {
+        "code": "nightfire.tex_dollar",
+        "pointer": "",
+        "detail": "Line 3, column 9. Write \\$ for a dollar sign inside TeX."
+      },
+      {
+        "code": "nightfire.tex_tab",
+        "pointer": "",
+        "detail": "Line 3, column 10. This text holds the control character JSON reads \"\\t\" as. For TeX such as \\times, double the backslash: \"\\\\times\"."
+      },
+      {
+        "code": "nightfire.tex_dollar",
+        "pointer": "",
+        "detail": "Line 5, column 6. Write \\$ for a dollar sign inside TeX."
+      }
+    ]
   }
 ]

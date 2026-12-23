@@ -99,6 +99,19 @@ and never rebuilds on publish.
 - The npm trusted publisher names `.github/workflows/release.yml`. That is
   configured outside the repository; no local check sees it.
 
+## 1.0 candidate
+
+The candidate is `1.0.0-rc.1`. The packaged `publishConfig.tag` is `next`.
+The pinned npm CLI reads that setting from the certified tarball. Admission
+and verification require it for a prerelease. The stable release removes the
+setting and uses `latest`.
+
+The planner certifies and publishes the candidate after operator approval.
+Consumers must convert and validate their content against a candidate before
+the planner releases `1.0.0`. Remove `nightfire-convert`, its fixtures, its
+dependencies and the 0.x mapping when preparing stable. Until the candidate
+stage lands, cut 0.7.x fixes from `v0.7.8`.
+
 ## Sequence
 
 1. Set the version in `package.json` and the root `Cargo.toml`, both for the

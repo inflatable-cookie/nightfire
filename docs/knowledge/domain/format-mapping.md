@@ -2,7 +2,7 @@
 
 How each 0.x block and field becomes [content format 1.0](content-format.md).
 `nightfire-convert` implements the Nightfire tables once, in the release
-candidate only. Each product maps its own blocks. This file goes with the
+candidate only. Each host maps its own blocks. This file goes with the
 converter when `1.0.0` ships.
 
 ## Exact, or a person
@@ -68,8 +68,8 @@ converter when `1.0.0` ships.
 
 Markdown is checked against the new dialect, after the [maths rules](#maths-in-markdown).
 Raw HTML, indented code, tables without a heading row, link and footnote definitions, and link
-titles go to a person. A markdown image needs its media ID from the host. The host rewrites image and file
-addresses from `media://ID` to `media:ID` before checking.
+titles go to a person. A markdown image needs its media ID from the host. The converter rewrites image and file destinations from `media://ID` to
+`media:ID` before checking. The host can map other image addresses to IDs.
 
 ### Maths in markdown
 
@@ -85,8 +85,7 @@ span or code block.
 | `\(…\)`, or `\[…\]` starting and ending its lines | Unchanged: it is maths in both | A person. 0.x shows plain brackets, and 1.0 would show maths |
 | Any other `\(` or `\[` whose backslash isn't itself escaped | A person | A person |
 
-A single `$` is never changed. All 75 `$$` pairs in the current notes match the
-first row.
+A single `$` is never changed. TeX warnings and positions go into the report.
 
 Every converted markdown value is then read by both parsers and compared, leaving
 out only the maths this table recognises. Any other difference goes to a person.
@@ -101,7 +100,8 @@ renders for the same block. Equal is exact. Anything else goes to a person.
 | `https://www.youtube.com/embed/ID?start=42` | `start: 42` |
 | `https://www.youtube-nocookie.com/embed/ID` | `no_cookie: true` |
 | `https://player.vimeo.com/video/ID?h=abc#t=42s` | `hash: "abc"`, `start: 42` |
-| Any other host or parameter, such as `rel=0`, `si=…` or `theme=light` | A person |
+| YouTube's `si` tracking parameter | Drop and count each occurrence on a recognized address. Compare the untracked frame address |
+| Any other frame host or parameter, such as `rel=0` or `theme=light` | A person |
 | An address today's rules reject, so the plain frame shows | Exact, with no extra fields |
 
 ### Rich-text nodes
@@ -122,57 +122,3 @@ renders for the same block. Equal is exact. Anything else goes to a person.
 | Any other custom node | The product's own inline block, or a person if it declares none |
 | Any other mark, or a heading level outside 1–6 | A person |
 | Empty paragraphs and headings | A person, who will usually accept them all. The suggestion drops them |
-
-## British Aikido Board
-
-Page, news, course and lesson bodies use `bab:public/body`, which becomes
-`bab.page-body@1`. Its editors offer only `rich_text`, `markdown` and `table`,
-and the course importer writes one `markdown` block, so the tables above cover
-what its tools write. Its database requires these columns to hold an object, and
-a 1.0 document is one. `body` is optional there, so an empty page is only its
-`schema`.
-
-**Images.** The Board has no media library yet, so `bab.page-body@1` doesn't
-accept `image`, `video` or `download` anywhere, including from markdown. An image
-in rich text or markdown therefore goes to a person even when its address could be
-matched to a file. They remove it, or the Board adds a media library and accepts
-`image` first.
-
-Its website also reads these looser shapes. The converter handles them in case
-hand-written content uses them:
-
-| Read today | 1.0 |
-| --- | --- |
-| `heading`: `text`, `title` or `content`, `level` | `heading@1`, level kept to 2–4 as displayed today |
-| `paragraph`, `text`, `lead` | A string |
-| `list`: `items`, `ordered` or `style` | `list@1` |
-| `quote`, `blockquote`: `text`, `attribution`, `author` or `cite` | `quote@1` with `cite` |
-| `divider`, `separator`, `hr` | `rule@1` |
-| `callout`, `notice` | `bab.callout@1` `{ title, body, link?, link_label? }` |
-| `link`, `action`, `cta` | `bab.action@1` `{ link, label, description? }` |
-| `facts`, `key_values` | `bab.facts@1` `{ facts: [{ term, value, link? }] }` |
-| Any other type | A person. Today its text becomes a paragraph, or it vanishes |
-| A field not listed here, an unsafe link, or a block or entry today's site skips | A person |
-
-The last three custom blocks are declared only if converted content uses them.
-
-## Underlay and its reference app
-
-| 0.x | 1.0 |
-| --- | --- |
-| `acme:task/notes@1`, `acme:project/description@1` | `acme.task-notes@1` (one block), `acme.project-description@1` |
-| `notes.markdown.content` | `markdown@1.text` |
-| `notes.checklist.items[]` `{ text, checked }` | `acme.checklist@1` `{ items: [{ text, checked? }] }` |
-| `notes.gallery.pages[]` `{ title, imageId, caption }` | `acme.gallery@1` `{ pages: [{ title?, media?, caption? }] }` |
-| `image_id` in its API tests | `media`. The editor writes `imageId`, so the two disagree today |
-| Underlay's `media` block, holding an image | `image@1`. `display` goes to `size` by a rule the host supplies |
-| Underlay's `media` block, holding any other file | `download@1` |
-
-Underlay's list of likely media field names goes. Its usage rows come from the
-[walker](../contracts/format-interfaces.md#the-one-walker).
-
-## Everything else
-
-Acowtancy's `acow.*`, `content.*` and widget blocks, and Praxis's question
-blocks, are theirs to map. The envelope table applies to them, and the approved
-trial shows the result for questions.

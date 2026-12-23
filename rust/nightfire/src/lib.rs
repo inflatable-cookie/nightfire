@@ -16,6 +16,7 @@ mod starter;
 mod syntax;
 #[cfg(test)]
 mod tests;
+mod tex;
 mod tidy;
 mod upgrade;
 mod walk;

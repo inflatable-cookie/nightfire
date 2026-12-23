@@ -454,7 +454,7 @@ pull request, and updates the knowledge files it makes untrue.
 | 2. TypeScript core | WASM crate and loader, generator, generated types and schemas | The npm Git-install proof |
 | 3. Renderer | `NightfireRenderer`, `Blocks`, `Inline`, starter renderers | All 0.x renderers, `rich-text/` rendering and its inline-node registry, `render-embed`, the render registry |
 | 4. Editor | Store, `BlockList`, writing surface, field components, starter editors | All 0.x editors, `safe-markdown`, `html.ts`, `marked` and `isomorphic-dompurify` (their table and markdown previews use them until now), `strategies`, the editor and validator registries, `block-versions`, `media-locator`, `utils`, `types` and the other 0.x core modules; hand-written `schemas/` and `check-schemas`; fixtures v1 |
-| 5. Release candidate | `nightfire-convert` ([mapping](../domain/format-mapping.md)), prerelease publishing under a `next` tag, consumer guide | On `1.0.0`: `nightfire-convert` |
+| 5. Release candidate | `nightfire-convert` ([mapping](../domain/format-mapping.md)), prerelease publishing under a `next` tag, [consumer guide](../../consumer-guide.md) | On `1.0.0`: `nightfire-convert` |
 
 **Tests and gates that move with each stage**
 
@@ -466,6 +466,7 @@ pull request, and updates the knowledge files it makes untrue.
 | 2 | `check-exports`, `check-pack` and the boundary check learn the new entry points and WASM file. A new conformance test runs fixtures v2 through WASM |
 | 3 | Tests of only the old renderers go. The item list, rich text, image, video, download and self-registration tests keep their editor half and lose their renderer half and its imports. The boundary check stops opening `render-registry.ts` and the old render entry points, and starts refusing `{@html}` in the new ones. The export, pack and renderer-consumer checks follow. The sanitizer tests keep the markdown preview cases |
 | 4 | The remaining 0.x tests, the sanitizer gate, the schema checks and the payload proof that uses them go. Every check still reading fixtures v1 moves to v2 |
+| 5 | Converter mapping fixtures join the unit suite. Rust and WASM run the TeX and quoted-address fixtures. npm admission and archive verification enforce the prerelease distribution tag |
 
 **What each stage must prove**
 

@@ -1,8 +1,8 @@
 # Architecture
 
 Every layer uses format 1.0: Rust checks it, WASM brings the same checker to
-editors, and Svelte renders and edits it. The converter from 0.x and the release
-are still to come. The approved design is in
+editors, and Svelte renders and edits it. The 1.0 release candidate includes
+repository tooling to convert 0.x content. The approved design is in
 [content format](domain/content-format.md) and
 [format interfaces](contracts/format-interfaces.md); each build stage updates
 this file.
@@ -17,6 +17,7 @@ Cargo.toml          Cargo workspace and shared Rust release metadata
 ts/                 TypeScript/Svelte source, generated 1.0 types/schemas, tests, and config
 rust/               Rust crates (nightfire, nightfire-json, nightfire-wasm) and tests
 fixtures/wire/      shared versioned cross-language contract
+ts/scripts/convert/ one-time migration tooling for the candidate
 ```
 
 The root npm manifest exports into `ts/src` and ships the built `dist/nightfire.wasm`

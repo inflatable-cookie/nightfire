@@ -1,0 +1,436 @@
+import { isDeepStrictEqual } from "node:util";
+import { decodeHTML, decodeHTMLAttribute } from "entities";
+import { marked } from "marked";
+import type { MarkedToken, Token } from "marked";
+import type { NightfireCatalogue } from "../../src/wasm";
+import { record } from "./report";
+import type { Report } from "./report";
+
+type Mode = "typeset" | "literal";
+type Marker = { marker: string; text: string; at: number };
+type Formula = { at: number; end: number; stored: string; tex: string };
+
+function probe(source: string, pattern: RegExp): { markedSource: string; markers: Array<Marker> } {
+  let prefix = "nightfiremigrationprobe";
+  while (source.includes(prefix)) {
+    prefix += "x";
+  }
+  const markers: Array<Marker> = [];
+  const markedSource = source.replace(pattern, (text: string, at: number) => {
+    const marker = prefix + markers.length + "end";
+    markers.push({ marker, text, at });
+    return marker;
+  });
+  return { markedSource, markers };
+}
+
+function restore(source: string, markers: ReadonlyArray<Marker>): string {
+  if (markers.length === 0) {
+    return source;
+  }
+  const first = markers[0]?.marker.replace(/0end$/, "") ?? "";
+  return source.replaceAll(
+    new RegExp(first + String.raw`(\d+)end`, "g"),
+    (match, index: string) => markers[Number(index)]?.text ?? match
+  );
+}
+
+function codeTokens(tokens: Array<Token>, markers: ReadonlyArray<Marker> = []): Array<string> {
+  const codes: Array<string> = [];
+  void marked.walkTokens(tokens, (token) => {
+    if (token.type === "code" || token.type === "codespan") {
+      codes.push(restore(token.raw, markers));
+    }
+  });
+  return codes;
+}
+
+function codeMarkers(tokens: Array<Token>, markers: Array<Marker>): Set<number> {
+  const prefix = markers[0]?.marker.replace(/0end$/, "");
+  const offsets = new Set<number>();
+  if (prefix) {
+    const expression = new RegExp(prefix + String.raw`(\d+)end`, "g");
+    for (const raw of codeTokens(tokens)) {
+      for (const match of raw.matchAll(expression)) {
+        const entry = markers[Number(match[1])];
+        if (entry) {
+          offsets.add(entry.at);
+        }
+      }
+    }
+  }
+  return offsets;
+}
+
+function position(source: string, at: number): string {
+  const prefix = source.slice(0, at).split("\n");
+  return (
+    "Line " + prefix.length + ", column " + (Array.from(prefix.at(-1) ?? "").length + 1) + ". "
+  );
+}
+
+function escaped(source: string, at: number): boolean {
+  let start = at;
+  while (source[start - 1] === "\\") {
+    start -= 1;
+  }
+  return (at - start) % 2 === 1;
+}
+
+function mathSource(source: string, mode: Mode, cell: boolean, pointer: string, report: Report) {
+  const { markedSource, markers } = probe(source, /\$\$|\\[()[\]]/g);
+  const tokens = marked.lexer(markedSource);
+  const code = codeMarkers(tokens, markers);
+  if (
+    JSON.stringify(codeTokens(marked.lexer(source))) !== JSON.stringify(codeTokens(tokens, markers))
+  ) {
+    report.issue(
+      "markdown_code",
+      pointer,
+      "The 0.x code spans cannot be mapped safely.",
+      "Review the Markdown around the code."
+    );
+    return { stored: source, comparison: source, formulas: [] };
+  }
+
+  const formulas: Array<Formula> = [];
+  const issue = (at: number, detail: string) =>
+    report.issue(
+      "markdown_math",
+      pointer,
+      position(source, at) + detail,
+      "Choose whether these characters are TeX or literal text."
+    );
+  const outside = markers.filter(({ at }) => !code.has(at) && !escaped(source, at));
+  const closeAt: Array<number | undefined> = [];
+  const next = new Map<string, number>();
+  const closes: Readonly<Record<string, string>> = {
+    "\\(": String.raw`\)`,
+    "\\[": String.raw`\]`,
+    $$: "$$"
+  };
+  for (let index = outside.length - 1; index >= 0; index -= 1) {
+    const delimiter = outside[index]?.text ?? "";
+    closeAt[index] = next.get(closes[delimiter] ?? "");
+    next.set(delimiter, index);
+  }
+  let placeholder = "nightfireformula";
+  while (source.includes(placeholder)) {
+    placeholder += "x";
+  }
+  for (let index = 0; index < outside.length; index += 1) {
+    const open = outside[index];
+    if (!open) {
+      break;
+    }
+    if (open.text === "$$" && mode === "literal") {
+      continue;
+    }
+    if (!Object.hasOwn(closes, open.text)) {
+      continue; // The dialect reports stray closers.
+    }
+    const closeIndex = closeAt[index];
+    const close = closeIndex === undefined ? undefined : outside[closeIndex];
+    if (!close) {
+      issue(open.at, "The maths delimiter is unpaired.");
+      continue;
+    }
+    const tex = source.slice(open.at + 2, close.at);
+    const end = close.at + 2;
+    index = closeIndex ?? index;
+    const startsLine =
+      source.slice(source.lastIndexOf("\n", open.at - 1) + 1, open.at).trim() === "";
+    const nextLine = source.indexOf("\n", end);
+    const endsLine = source.slice(end, nextLine < 0 ? source.length : nextLine).trim() === "";
+    const fullLine = startsLine && endsLine;
+    const valid =
+      tex.trim() &&
+      (open.text !== "$$" ||
+        (!cell &&
+          fullLine &&
+          !tex.includes("\n") &&
+          !tex.includes("$$") &&
+          !tex.includes(String.raw`\]`))) &&
+      (open.text !== String.raw`\[` || fullLine) &&
+      (open.text !== String.raw`\(` || !tex.includes("\n"));
+    if (!valid || mode === "literal") {
+      issue(
+        open.at,
+        valid
+          ? "This source displayed the maths delimiters literally."
+          : "These maths delimiters are outside the automatic mapping."
+      );
+      continue;
+    }
+    formulas.push({
+      at: open.at,
+      end,
+      stored:
+        open.text === "$$" ? String.raw`\[` + tex + String.raw`\]` : source.slice(open.at, end),
+      tex
+    });
+  }
+
+  function apply(comparison: boolean): string {
+    let cursor = 0;
+    let output = "";
+    for (const entry of formulas) {
+      output += source.slice(cursor, entry.at) + (comparison ? placeholder : entry.stored);
+      cursor = entry.end;
+    }
+    return output + source.slice(cursor);
+  }
+  return { stored: apply(false), comparison: apply(true), formulas };
+}
+
+function rewriteMedia(source: string, media: (address: string) => string | undefined): string {
+  // Probe complete destination text. Only substitutions Marked sees as a
+  // destination apply; literal occurrences, including those in code, survive.
+  const tokens = marked.lexer(source);
+  const addresses = new Map<string, string>();
+  void marked.walkTokens(tokens, (token) => {
+    if (
+      token.type === "image" ||
+      (token.type === "link" && String(token.href).startsWith("media://"))
+    ) {
+      const id = media(String(token.href));
+      if (id && /^[a-zA-Z0-9._-]{1,128}$/.test(id)) {
+        addresses.set(String(token.href), "media:" + id);
+      }
+    }
+  });
+  if (addresses.size === 0) {
+    return source;
+  }
+  const pattern = [...addresses.keys()]
+    .sort((a, b) => b.length - a.length)
+    .filter(Boolean)
+    .map((address) => address.replaceAll(/[.*+?^${}()|[\]\\]/g, (match) => "\\" + match))
+    .join("|");
+  if (!pattern) {
+    return source;
+  }
+  const { markedSource, markers } = probe(source, new RegExp(pattern, "g"));
+  const eligible = new Set<string>();
+  void marked.walkTokens(marked.lexer(markedSource), (token) => {
+    if (token.type === "image" || token.type === "link") {
+      eligible.add(String(token.href));
+    }
+  });
+  for (const entry of markers) {
+    if (eligible.has(entry.marker)) {
+      entry.text = addresses.get(entry.text) ?? entry.text;
+    }
+  }
+  return restore(markedSource, markers);
+}
+
+// No extensions are installed. Narrow Marked's extension token index
+// signature away before reading the fields of a built-in token.
+function isBuiltIn(token: Token): token is MarkedToken {
+  return [
+    "strong",
+    "em",
+    "del",
+    "codespan",
+    "br",
+    "link",
+    "image",
+    "escape",
+    "text",
+    "space",
+    "paragraph",
+    "heading",
+    "hr",
+    "blockquote",
+    "code",
+    "list",
+    "table"
+  ].includes(token.type);
+}
+
+function inline(tokens: ReadonlyArray<Token>, styles: ReadonlyArray<string> = []): Array<unknown> {
+  const text = (words: string, added = styles) =>
+    added.length
+      ? {
+          text: words,
+          styles: ["strong", "emphasis", "strike", "code"].filter((style) => added.includes(style))
+        }
+      : words;
+  return tokens.flatMap((token): Array<unknown> => {
+    if (!isBuiltIn(token)) {
+      throw new Error("Unsupported 0.x token " + token.type);
+    }
+    switch (token.type) {
+      case "strong":
+        return inline(token.tokens ?? [], [...styles, "strong"]);
+      case "em":
+        return inline(token.tokens ?? [], [...styles, "emphasis"]);
+      case "del":
+        return inline(token.tokens ?? [], [...styles, "strike"]);
+      case "codespan":
+        return [text(token.text, [...styles, "code"])];
+      case "br":
+        return [{ break: true }];
+      case "link":
+        return [
+          {
+            link: decodeHTMLAttribute(String(token.href)),
+            text: inline(token.tokens ?? [], styles)
+          }
+        ];
+      case "image":
+        return [
+          {
+            type: "image@1",
+            media: token.href.replace(/^media:/, ""),
+            alt: decodeHTML(String(token.text)),
+            title: token.title ? decodeHTMLAttribute(String(token.title)) : undefined
+          }
+        ];
+      case "escape":
+        return [text(token.text)];
+      case "text":
+        return token.tokens
+          ? inline(token.tokens ?? [], styles)
+          : [text(decodeHTML(String(token.text)).replaceAll("\n", " "))];
+      default:
+        throw new Error("Unsupported 0.x inline token " + token.type);
+    }
+  });
+}
+
+function legacyBlocks(tokens: ReadonlyArray<Token>): Array<unknown> {
+  return tokens.flatMap((token): Array<unknown> => {
+    if (!isBuiltIn(token)) {
+      throw new Error("Unsupported 0.x token " + token.type);
+    }
+    switch (token.type) {
+      case "space":
+        return [];
+      case "text":
+      case "paragraph": {
+        // Marked lifts an image's HTML into a paragraph; 1.0 renders the image
+        // as its own block. The mapping waives the wrapper for a lone image.
+        const pieces = inline(token.tokens ?? [token]);
+        if (pieces.length === 1 && record(pieces[0])?.type === "image@1") {
+          return pieces;
+        }
+        return [{ type: "paragraph@1", text: pieces }];
+      }
+      case "heading":
+        return [{ type: "heading@1", level: token.depth, text: inline(token.tokens ?? []) }];
+      case "hr":
+        return [{ type: "rule@1" }];
+      case "blockquote":
+        return [{ type: "quote@1", body: legacyBlocks(token.tokens ?? []) }];
+      case "code":
+        return [
+          {
+            type: "code@1",
+            text: token.text.replace(/\n$/, "") + "\n",
+            language: (token.lang ?? "").trim().split(/\s+/)[0]
+          }
+        ];
+      case "list":
+        return [
+          {
+            type: "list@1",
+            ordered: token.ordered,
+            start: token.ordered ? token.start : undefined,
+            loose: token.loose,
+            items: token.items.map((item) => {
+              if (item.task) {
+                throw new Error("A task checkbox has no equivalent starter list item.");
+              }
+              return { body: legacyBlocks(item.tokens) };
+            })
+          }
+        ];
+      case "table":
+        return [
+          {
+            type: "table@1",
+            rows: [token.header, ...token.rows].map((row, index) => ({
+              cells: row.map((cell, column) => ({
+                header: index === 0 ? "column" : undefined,
+                align: token.align[column] ?? undefined,
+                body: [{ type: "paragraph@1", text: inline(cell.tokens) }]
+              }))
+            }))
+          }
+        ];
+      default:
+        throw new Error("Unsupported 0.x block token " + token.type);
+    }
+  });
+}
+
+export function convertMarkdown(
+  catalogue: NightfireCatalogue,
+  source: string,
+  mode: Mode,
+  cell: boolean,
+  pointer: string,
+  report: Report,
+  media: (address: string) => string | undefined
+): { stored: string; blocks: ReadonlyArray<unknown> } {
+  const prepared = rewriteMedia(source, media);
+  const { stored, comparison, formulas } = mathSource(prepared, mode, cell, pointer, report);
+  const parsed = catalogue.parseMarkdown(stored);
+  if (!parsed.ok) {
+    for (const cause of parsed.refusal.causes) {
+      report.issue(
+        cause.code,
+        pointer,
+        cause.detail ?? "The 1.0 dialect refused this value.",
+        "Write this content in the 1.0 dialect."
+      );
+    }
+    // The dialect may stop before it sees a later, independently mapped formula.
+    for (const formula of formulas) {
+      const checked = catalogue.checkField(
+        { kind: { kind: "tex", min: 0, max: 262_144 } },
+        formula.tex
+      );
+      if (!checked.ok) {
+        continue;
+      }
+      const start = prepared.slice(0, formula.at + 2).split("\n");
+      for (const warning of checked.warnings) {
+        const detail = warning.detail?.replace(
+          /^Line (\d+), column (\d+)\./,
+          (_, line, column) =>
+            "Line " +
+            (start.length - 1 + Number(line)) +
+            ", column " +
+            (Number(column) + (line === "1" ? Array.from(start.at(-1) ?? "").length : 0)) +
+            "."
+        );
+        report.warnings.push({ ...warning, pointer, detail });
+      }
+    }
+    return { stored, blocks: [] };
+  }
+  for (const warning of parsed.warnings) {
+    report.warnings.push({ ...warning, pointer });
+  }
+
+  try {
+    const old = legacyBlocks(marked.lexer(comparison));
+    const next = comparison === stored ? parsed : catalogue.parseMarkdown(comparison);
+    const declaration = { kind: { kind: "children", accepts: ["flow"], min: 0, max: 1000 } };
+    const a = catalogue.tidyField(declaration, old);
+    if (!next.ok || !isDeepStrictEqual(a, next.blocks)) {
+      report.issue(
+        "markdown_reading",
+        pointer,
+        "Marked and Nightfire give different reading forms.",
+        parsed.blocks
+      );
+    }
+  } catch (error) {
+    report.issue("markdown_reading", pointer, String(error), parsed.blocks);
+  }
+  return { stored, blocks: parsed.blocks };
+}
