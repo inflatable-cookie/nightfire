@@ -8,23 +8,22 @@ application integrations stay in consumers.
 The repository keeps the TypeScript/Svelte implementation under `ts/`, the
 Rust crates `nightfire` and `nightfire-json` under `rust/`, and shared wire
 fixtures at the root.
-`0.1.0` is published on npm and tagged `v0.1.0`.
 
 ## Install
 
 See the [1.0 candidate guide](docs/consumer-guide.md) for conversion and
 integration.
 
-After the first dual-language release, TypeScript consumers use:
+TypeScript consumers install from npm:
 
 ```sh
-bun add github:inflatable-cookie/nightfire#<commit>
+bun add --exact @inflatable-cookie/nightfire@1.0.0-rc.1
 ```
 
-Rust consumers use the same immutable repository tag:
+Rust consumers use the matching repository tag:
 
 ```toml
-nightfire = { git = "ssh://git@github.com/inflatable-cookie/nightfire.git", tag = "v0.7.8" }
+nightfire = { git = "ssh://git@github.com/inflatable-cookie/nightfire.git", tag = "v1.0.0-rc.1" }
 ```
 
 Svelte 5 is a peer dependency. `@inflatable-cookie/poodle-svelte` is an
@@ -85,10 +84,9 @@ Each job has one entry point:
 
 Importing `renderer` loads no editor, Poodle or WASM.
 
-`main` is being rebuilt as [format 1.0](docs/knowledge/domain/content-format.md), and
-can't be released until its last stage. It no longer reads 0.x content. The
-[Rust crate](rust/nightfire/README.md) declares and checks blocks. Versioned wire
-fixtures are under `fixtures/wire/`.
+1.0 stores [format 1.0](docs/knowledge/domain/content-format.md) and doesn't read 0.x
+content. The [Rust crate](rust/nightfire/README.md) declares and checks blocks.
+Versioned wire fixtures are under `fixtures/wire/`.
 
 ## Editing
 
