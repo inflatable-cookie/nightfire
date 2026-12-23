@@ -45,7 +45,7 @@ The server's answer is final. The editor's check gives early messages.
 use nightfire::{block, children, choice, plain, required, BlockType, FLOW};
 
 pub fn tip() -> BlockType {
-    block("acow.tip")
+    block("demo.tip")
         .group(FLOW)
         .version(1, [required("text", plain().max(2_000))])
         .version(2, [
@@ -68,7 +68,7 @@ pub fn tip() -> BlockType {
 | `integer`, `flag`, `choice`, `set` | Values |
 | `media(role)` | A media ID, with a role the host understands |
 | `link` | An address |
-| `reference(to)` | An ID in this document: `to_block("acow.tip")` or `to_part("table", "rows.cells")` |
+| `reference(to)` | An ID in this document: `to_block("demo.tip")` or `to_part("table", "rows.cells")` |
 | `children(accepts)` | Blocks, with a minimum (1 by default) and maximum |
 | `parts(fields)` | Parts, with their own fields, an ID rule and the same minimum. `.short("body")` offers the [short form](../domain/content-format.md#grammar) |
 | `variants` | One of several objects, by `kind` |
@@ -78,13 +78,13 @@ pub fn tip() -> BlockType {
 declared. Nightfire defines two: `FLOW`, ordinary content, and `INLINE`, allowed
 in a sentence. Starter `body` fields accept `FLOW` and starter `text` fields
 accept `INLINE`, so a product's block works inside a Nightfire list or paragraph
-without changing either. A type may be in both. `children(FLOW).or("acow.tip")` takes
+without changing either. A type may be in both. `children(FLOW).or("demo.tip")` takes
 more than one. A product's own group needs its prefix.
 
 **What a document allows.** A document may narrow the whole tree with a list of
-names or groups and a lower depth limit. The Aikido Board's page body leaves out
-`image`, `video` and `download` this way, because the Board has no media library
-yet. Learner answers allow `paragraph`, `heading`, `list` and `table`
+names or groups and a lower depth limit. A product's page body can leave out
+`image`, `video` and `download` this way when it has no media library yet. A
+product's answer documents can allow `paragraph`, `heading`, `list` and `table`
 at depth 2, which also makes lists flat.
 
 **Rules a declaration cannot say** are functions on a block type or document,
@@ -99,11 +99,11 @@ let catalogue = Catalogue::starter()
     .add(tip())
     .add(columns())
     .add(steps())
-    .document(document("acow.lesson").version(1, [required("body", children(FLOW))]))
+    .document(document("demo.lesson").version(1, [required("body", children(FLOW))]))
     .build()?;
 
 let checked = catalogue.check_bytes(stored)?;     // strict JSON, every block, every upgrade
-let digest = checked.digest("acow.lesson")?;      // stored form
+let digest = checked.digest("demo.lesson")?;      // stored form
 let reading = checked.read();                     // for renderers
 let editing = checked.current();                  // current versions, markdown as text
 let key = checked.cache_key(BUILD_ID)?;            // for caching `reading`
@@ -214,7 +214,7 @@ product's `catalogue.json`, so a product builds no WASM of its own.
 ```svelte
 <script lang="ts">
   import { Blocks, type BlockProps } from "@inflatable-cookie/nightfire/renderer";
-  let { block, attributes }: BlockProps<"acow.tip@2"> = $props();
+  let { block, attributes }: BlockProps<"demo.tip@2"> = $props();
 </script>
 <aside {...attributes} data-tone={block.tone}><Blocks of={block.body} /></aside>
 ```
@@ -225,7 +225,7 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   renderer uses the same two components at every depth. The root passes the
   renderer set, media source and maths component down through Svelte context, so
   nothing is global and server requests cannot affect each other.
-- Pass custom components by their full `type`, such as `"acow.tip@2"`. Starter
+- Pass custom components by their full `type`, such as `"demo.tip@2"`. Starter
   components are built in. `assertRenderers(catalogue, renderers)` checks the
   current version of each block in the generated catalogue JSON. Augment
   `CustomReadBlocks` on `./renderer` with custom types to use `BlockProps<Type>`.
@@ -241,10 +241,10 @@ product's `catalogue.json`, so a product builds no WASM of its own.
   ```json
   { "read": "nightfire.read@1",
     "fields": {
-      "acow.lesson@1": [["body", "blocks"]],
-      "acow.columns@1": [["stem", "blocks"], ["columns", [["title", "inline"], ["body", "blocks"]]]] },
-    "content": { "schema": "acow.lesson@1", "body": [
-      { "type": "acow.columns@1", "stem": ["Pick one."], "columns": [{ "title": "Left", "body": ["Plain"] }] }] } }
+      "demo.lesson@1": [["body", "blocks"]],
+      "demo.columns@1": [["stem", "blocks"], ["columns", [["title", "inline"], ["body", "blocks"]]]] },
+    "content": { "schema": "demo.lesson@1", "body": [
+      { "type": "demo.columns@1", "stem": ["Pick one."], "columns": [{ "title": "Left", "body": ["Plain"] }] }] } }
   ```
 
   For a single field read with `check_field`, `content` is that field's value and

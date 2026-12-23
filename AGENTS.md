@@ -1,9 +1,9 @@
 # Nightfire
 
 Nightfire is the standalone generic Rust and TypeScript/Svelte block-content
-system: one versioned repository, one wire contract, consumed by Acowtancy's
-Underlay, Froyo and desktop applications. It must never become an application
-framework or a home for product schemas, blocks or UI.
+system: one versioned repository, one wire contract, consumed by shared tools,
+desktop applications and private product repositories. It must never become an
+application framework or a home for product schemas, blocks or UI.
 
 ## Where things live
 
@@ -13,8 +13,8 @@ framework or a home for product schemas, blocks or UI.
 
 The plan (lanes, their documents and their order), leads, briefs, papercuts,
 tasks and status live in Nucleus, never in this repository. Read what's next with
-`plan.get` (see the Nucleus skill). The Acowtancy Market roadmap owns
-cross-repository release and adoption order; don't copy its cards here.
+`plan.get` (see the Nucleus skill). Consumer release roadmaps own
+cross-repository release and adoption order; don't copy their cards here.
 
 Commands go through Effigy: `effigy tasks` for the task list, `effigy doctor`
 when health or routing is unclear, and `effigy test --plan` before choosing test
@@ -47,6 +47,10 @@ ideas or observations with `lead.add` (see the Nucleus skill). There is no
   `docs/knowledge/contracts/working-rules.md`.
 - Only the planner tags, publishes or notifies consumers, and only once the
   release gates pass. See `docs/knowledge/contracts/release.md`.
+- Name no consumer product, domain, block, file, task or planner in the
+  repository. Keep the rule or generic mapping and drop the name; use invented
+  examples and keep consumer-specific mapping with that product. Name a shared
+  tool only where Nightfire depends on it.
 - Keep `format` and `wasm` free of framework runtime imports; keep renderer
   imports free of editor modules, Poodle and WASM.
 - Blocks upgrade only through their type's registered steps, one version at a

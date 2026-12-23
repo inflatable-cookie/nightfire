@@ -135,8 +135,8 @@ stage lands, cut 0.7.x fixes from `v0.7.8`.
    published tarball's sha256 against the candidate manifest.
 6. Verify by consuming: install from the registry into a throwaway project and
    confirm the schemas and any release-specific change are in the artifact.
-7. Update `README.md`'s consumer example to the new tag and tell the Acowtancy
-   consumer, which repins from the tag.
+7. Update `README.md`'s consumer example to the new tag and tell each consumer
+   to repin from the tag.
 
 ## Stop before publishing if
 

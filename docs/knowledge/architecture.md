@@ -33,20 +33,20 @@ packages use the same release version and tag.
 | Strict JSON admission, canonical bytes, digests and generic refusals | Nightfire | Owns crate `nightfire-json` and its vector and package proof |
 | Generic TypeScript/Svelte rendering and editing, WASM loader, generated types and schemas | Nightfire | Owns the npm package and its release proof |
 | Generic UI primitives | Poodle | Editors only; never in a renderer graph (Tom, 2026-09-27) |
-| Product schemas, blocks, registrations, persistence | Froyo and applications | Exposes extension points; absorbs no product policy |
+| Product schemas, blocks, registrations, persistence | Private product repositories and applications | Exposes extension points; absorbs no product policy |
 | Underlay media traversal and HTTP adapters | Underlay | Consumes Nightfire; stays outside this repository |
-| Cross-repository release and adoption order | Acowtancy Market roadmap | Nightfire does not copy Market cards |
+| Cross-repository release and adoption order | Consumer release roadmaps | Nightfire does not copy roadmap cards |
 
-A change belongs here only when it stays useful without an Acowtancy product
-schema, service, or application runtime. Otherwise it belongs in the consumer.
+A change belongs here only when it stays useful without a product schema,
+service, or application runtime. Otherwise it belongs in the consumer.
 
 ## Consumers
 
-Acowtancy consumes Nightfire through the chain Nightfire tag → Underlay swap →
-Silo/Farmyard pin. Consumers repin from a tag rather than following `main`, so
+Consumers take Nightfire through the chain Nightfire tag → Underlay swap →
+product pin. Consumers repin from a tag rather than following `main`, so
 nothing reaches them until a release carries it. Any change to the core
-vocabulary or schema identity needs Silo to follow, because Silo's pin and
-consumer mirrors carry the result. Underlay still hosts a copy of the historical
+vocabulary or schema identity needs consumer mirrors to follow, because their
+pins and mirrors carry the result. Underlay still hosts a copy of the historical
 `underlay-nightfire` crate; its retirement is Underlay's to schedule.
 
 ## Rust tranche

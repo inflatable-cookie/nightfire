@@ -98,10 +98,10 @@ A missing engine fails the run. What each can't show:
 
 ## Cross-repository rule
 
-Nightfire owns package-local implementation. Market owns the release and
-consumer-adoption sequence. A Nightfire change does not mutate Underlay, Poodle,
-Froyo, Nucleus, or an application unless the operator explicitly expands
-scope. File friction with those tools as a Nucleus papercut instead.
+Nightfire owns package-local implementation. Consumer release planning owns the
+release and consumer-adoption sequence. A Nightfire change does not mutate
+Underlay, Poodle, Nucleus, or an application unless the operator explicitly
+expands scope. File friction with those tools as a Nucleus papercut instead.
 
 ## Compatibility rule
 

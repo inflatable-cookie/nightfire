@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn types() {
-        assert_eq!(parse_type("praxis.pick@2"), Some(("praxis.pick", 2)));
+        assert_eq!(parse_type("demo.pick@2"), Some(("demo.pick", 2)));
         assert_eq!(parse_type("a@99999999999"), Some(("a", PAST_VERSIONS)));
         for bad in [
             "", "a", "a@", "@1", "a@0", "a@01", "a@1x", "a@+1", "A@1", ".a@1", "a.@1", "a.1b@1",

@@ -5,8 +5,8 @@ replaces it. The code for this format is gone from `main` and ends at `v0.7.8`. 
 file stays because the [format mapping](format-mapping.md) converts from it.
 
 The core package is the **authority** for the generic block vocabulary: its schemas, block
-implementations, renderers, editors, validators, and the seams consumers hook into. It is not an
-Acowtancy package. Profile blocks interleave with this vocabulary and are owned elsewhere.
+implementations, renderers, editors, validators, and the seams consumers hook into. It is not a
+product package. Profile blocks interleave with this vocabulary and are owned elsewhere.
 
 ## Ownership boundary
 
@@ -18,8 +18,8 @@ Acowtancy package. Profile blocks interleave with this vocabulary and are owned 
 | The media library, and any picker or resolver implementation | the library owner |
 | Profile block types and profile strategies | the profile owner |
 
-Naming convention: generic types carry no prefix. Acowtancy profile types carry one —
-`acow.*`, `content.*`, `widget*`. Note that `content.*` is the **selector** family (references into a
+Naming convention: generic types carry no prefix. Product profile types carry one —
+`demo.*`, `content.*`, `widget*`. Note that `content.*` is the **selector** family (references into a
 content library) and is not generic, which makes any generic type beginning `content` a naming hazard.
 
 ## The vocabulary

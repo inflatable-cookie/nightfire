@@ -15,7 +15,7 @@ Tom, 2026-12-22:
 - Custom blocks, and blocks that nest other blocks, are the core of Nightfire.
   Text, lists and tables are only its starter set.
 - Every block carries its version as a suffix on `type`, such as
-  `praxis.pick@2`, at every depth.
+  `demo.pick@2`, at every depth.
 - There is no `data` wrapper. A block's fields sit directly on it. `id` and
   `type` are reserved in every block.
 - Block types declare named child fields: which blocks each accepts and how
@@ -27,7 +27,7 @@ Tom, 2026-12-22:
   adoption steps belong with the planner.
 - Improving Nightfire in any way is allowed. Nothing in the 0.x code is
   protected.
-- All consumers adopt 1.0 before Acowtancy's full launch, about two months on.
+- All consumers adopt 1.0 before the next full product launch, about two months on.
   There is no live data, and no compatibility reader is kept once content is
   converted.
 
@@ -40,11 +40,11 @@ is a block. Nothing else in the format uses `type`.
 starting with a letter. The version is a whole number from 1 with no leading
 zero. The whole string is at most 128 characters, so a name
 has to leave room for its versions. Names without a dot belong to Nightfire. A
-product must use a prefix: `acow.tip`, `praxis.pick`.
+product must use a prefix: `demo.tip`, `demo.pick`.
 
 **Child field.** A named array of blocks. Its declaration says which blocks it
 accepts and how many. It is always an array, even for one block. Nightfire never
-says "slot"; Praxis keeps that word for a learner's answer place.
+says "slot"; a product may keep that word for a learner's answer place.
 
 **Part.** An object that belongs to its block, such as a row, cell, list item,
 option or token. A part has no `type` and no version. It may hold child fields,
@@ -68,7 +68,7 @@ where a part belongs is refused.
 | Link | `{ "link": "https://example.com", "text": "the rules" }` |
 | Line break | `{ "break": true }` |
 | Maths, as TeX | `{ "math": "a+bx" }` |
-| A block in a sentence | `{ "type": "praxis.enter@1", "id": "gap-1", … }` |
+| A block in a sentence | `{ "type": "demo.enter@1", "id": "gap-1", … }` |
 
 Styles are `strong`, `emphasis`, `strike`, `code`, `superscript` and
 `subscript`, in that order. Two links side by side stay two links. A link's `text` is an inline field without links or
@@ -354,11 +354,11 @@ can use six containers, as a table does.
 
 ## Examples
 
-**1. A page.** The Aikido Board's page body doesn't accept images yet; a product
-whose document does could put one in a cell.
+**1. A page.** A product's page body may leave out images; a product whose
+document accepts them could put one in a cell.
 
 ```json
-{ "schema": "bab.page-body@1", "body": [
+{ "schema": "demo.page@1", "body": [
   { "type": "heading@1", "level": 2, "text": "Join a club" },
   { "type": "paragraph@1", "text": ["Read ", { "link": "/safeguarding", "text": "our policy" }, " first."] },
   { "type": "list@1", "ordered": true, "start": 3, "items": ["Find a dojo", "Book a visit"] },
@@ -371,10 +371,10 @@ whose document does could put one in a cell.
 **2. A quiz question**, with a product's own root and block
 
 ```json
-{ "schema": "praxis.question.document@2", "id": "fr-b2d-goodwill-not-amortised",
+{ "schema": "demo.question@2", "id": "q-1", "marks": 1,
   "parts": [{ "id": "part-1", "body": [
     "Should goodwill be amortised?",
-    { "type": "praxis.pick@1", "id": "choice", "label": "Answer choice",
+    { "type": "demo.pick@1", "id": "choice", "label": "Answer choice",
       "presentation": "radio", "min": 1, "max": 1,
       "options": [{ "id": "opt-1", "label": "Yes" }, { "id": "opt-2", "label": "No" }] }] }] }
 ```
@@ -383,17 +383,17 @@ whose document does could put one in a cell.
 token is correct lives only in the private key.
 
 ```json
-{ "type": "acow.comparison@1", "id": "c1", "primary": ["Lorem ipsum…"],
+{ "type": "demo.compare@1", "id": "c1", "primary": ["Lorem ipsum…"],
   "tokens": [{ "id": "7ddc", "label": "Left correct answer" }, { "id": "19e9", "label": "Right correct answer" }] }
 ```
 
 **4. Three custom blocks nested in each other**
 
 ```json
-{ "schema": "acow.lesson@1", "body": [
-  { "type": "acow.steps@1", "steps": [{ "title": "Compare", "body": [
-    { "type": "acow.columns@1", "id": "c1", "stem": ["Lorem ipsum."], "columns": [
-      { "id": "left", "title": "Left", "body": [{ "type": "acow.tip@1", "text": "Nested three deep" }] },
+{ "schema": "demo.lesson@1", "body": [
+  { "type": "demo.steps@1", "steps": [{ "title": "Compare", "body": [
+    { "type": "demo.columns@1", "id": "c1", "stem": ["Lorem ipsum."], "columns": [
+      { "id": "left", "title": "Left", "body": [{ "type": "demo.tip@1", "text": "Nested three deep" }] },
       { "id": "right", "title": "Right", "body": ["Plain"] }] }] }] }] }
 ```
 
@@ -401,20 +401,20 @@ token is correct lives only in the private key.
 The reading form of its tip is:
 
 ```json
-{ "type": "acow.tip@2", "tone": "note", "body": ["Nested three deep"] }
+{ "type": "demo.tip@2", "tone": "note", "body": ["Nested three deep"] }
 ```
 
 **6. A block nobody declared**
 
 ```json
-{ "schema": "acow.lesson@1", "body": [
+{ "schema": "demo.lesson@1", "body": [
   "Before",
-  { "type": "quote@1", "body": [{ "type": "acow.hologram@4", "beam": 7 }] }] }
+  { "type": "quote@1", "body": [{ "type": "demo.hologram@4", "beam": 7 }] }] }
 ```
 
 ```json
 { "causes": [{ "code": "nightfire.type_unknown", "pointer": "/body/1/body/0",
-  "detail": "No block type is called acow.hologram." }], "truncated": false }
+  "detail": "No block type is called demo.hologram." }], "truncated": false }
 ```
 
 The server refuses to save, publish or render the document. An editor opens it
