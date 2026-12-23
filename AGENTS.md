@@ -47,15 +47,12 @@ ideas or observations with `lead.add` (see the Nucleus skill). There is no
   `docs/knowledge/contracts/working-rules.md`.
 - Only the planner tags, publishes or notifies consumers, and only once the
   release gates pass. See `docs/knowledge/contracts/release.md`.
-- Keep `core` and `validation` free of framework runtime imports; keep Svelte
-  imports in registry modules type-only; keep renderer imports free of editor
-  modules and registration effects.
+- Keep `format` and `wasm` free of framework runtime imports; keep renderer
+  imports free of editor modules, Poodle and WASM.
 - Blocks upgrade only through their type's registered steps, one version at a
   time. Refuse unknown and newer versions and the 0.x envelope. Never guess,
   drop or retype content. See `docs/knowledge/domain/content-format.md`.
-- Until 1.0 is built, published 0.7.x has no upgrades: it refuses every version
-  it doesn't know.
-- Sanitize every markdown or HTML path before Svelte `{@html}`.
+- Build content from elements. No `{@html}`, no HTML strings.
 - Add dependencies only with direct retained-source evidence, recorded in
   `PROVENANCE.md` and the package documentation.
 - Keep the Rust crate framework- and Underlay-independent, at edition 2021 and
@@ -79,7 +76,7 @@ ideas or observations with `lead.add` (see the Nucleus skill). There is no
   shared contracts), 1-10 per `hill-climb` anchors: 8 = solid, no bugs or
   structural debt, minor edge cases only; 7 = good with clear gaps.
 - Floor (verified at `7297392`): 7.5/10 overall - 8/10 on Rust
-  (`rust/nightfire`), TS core/registries/schemas, TS renderers/rich-text,
+  (`rust/nightfire`), TS core/schemas, TS renderers,
   tooling/QA/tests, cross-part integration; 7.5/10 on TS editors & shell.
 - Workers: rate the parts touched (plus integration if seams or shared
   contracts moved).

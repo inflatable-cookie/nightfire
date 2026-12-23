@@ -54,7 +54,7 @@ verify and unsafe to coordinate.
   validation. `check:lint` is `oxlint --type-aware` over the Cloudflare shared
   config. `oxlint.config.ts` enables it and names each override and its reason.
 - `check:fmt` is oxfmt over `ts/**` code and the root JSON/TS configs. Docs are
-  hand-wrapped prose and the wire fixtures and schemas are the conformance
+  hand-wrapped prose and the wire fixtures are the conformance
   boundary, so formatting leaves them alone.
 - `check:dead-code` is knip. Its entries are the Effigy-driven proof scripts and
   the tests; `oxfmt` and `svelte-check` are ignored dependencies because Effigy
@@ -63,8 +63,8 @@ verify and unsafe to coordinate.
   the lowest Poodle the peer range allows
   ([package boundary](package-boundary.md#public-surface)). It needs the
   registry or a warm Bun cache.
-- `health` runs the export, boundary, schema, colour-literal, and version-sync
-  proofs; `qa` adds sanitization, pack, the Poodle-free renderer consumer,
+- `health` runs the export, boundary, colour-literal, and version-sync
+  proofs; `qa` adds pack, the Poodle-free renderer consumer,
   Git-consumer proofs, docs, and the release-automation guard.
 - The component suite sets Bun's per-test timeout to 30 s because parallel Nucleus
   workers can saturate the machine; the unit suite keeps Bun's default.

@@ -2,25 +2,20 @@
 
 ## Extraction source
 
-The retained TypeScript/Svelte implementation comes from `inflatable-cookie/underlay` commit
+The 0.x TypeScript/Svelte implementation came from `inflatable-cookie/underlay` commit
 [`7ef7f8e30c3e36fda3a277681405bd5aa5e8703d`](https://github.com/inflatable-cookie/underlay/tree/7ef7f8e30c3e36fda3a277681405bd5aa5e8703d/ts/src/nightfire),
-primarily `ts/src/nightfire/`. Adjacent generic helpers came from:
+primarily `ts/src/nightfire/`. It ends at `v0.7.8`: stages 3 and 4 of
+[format 1.0](docs/knowledge/contracts/format-interfaces.md#build-stages) replaced it
+with locally authored code and tests. Two things are retained:
 
-- `ts/src/utils/html.ts` for sanitizer behavior;
-- `ts/src/patterns/dom.ts` for stable DOM IDs;
-- `ts/src/patterns/media-types/enums.ts` for the retained media-kind type;
+- `ts/src/dom.ts` for stable DOM IDs, from `ts/src/patterns/dom.ts`;
 - Underlay's Nightfire design-token values for the built-in fallbacks in `ts/src/styles.css`.
 
 Two tokens are **not** upstream. `--nightfire-color-focus` was added on 2026-09-18: the table editor
 referenced it while no declaration existed, so the token audit declared it. `--nightfire-color-selection`
-was added on 2026-09-18, when g01.018 replaced the slash palette's two literal selection alphas with one
-named token at the same alphas. Both values are locally authored rather than derived from Underlay, and
+was added on 2026-09-18 in place of two literal selection alphas. Both values are locally authored rather than derived from Underlay, and
 they are the only built-in fallback values in `ts/src/styles.css` with no upstream source.
 Nightfire maps its colour tokens to Poodle CSS properties ahead of these fallbacks.
-
-Tests were extracted from the corresponding Nightfire unit and component tests
-at the same source commit. The v1 wire fixtures mirror the Rust assertions named in
-[fixtures/wire/v1/README.md](fixtures/wire/v1/README.md).
 
 The 0.x Rust implementation came from the same commit and source tree
 `rust/crates/underlay-nightfire` (Git tree
@@ -53,22 +48,13 @@ Keep that source stable through the consumer switch.
 Changes are limited to the repository boundary:
 
 - internal imports now resolve inside this root package;
-- tests run directly on `bun:test` in place of the source repository's Vitest
-  harness, without adding Vite or Vitest;
+- tests run directly on `bun:test`, without Vite or Vitest;
 - product-only summary transforms, Acowtancy schema registrations, and inferred
   product question groups were excluded;
-- generic markdown and media editors register as wildcard block types instead
-  of naming a product schema;
-- requested schema IDs are preserved when no schema definition is registered;
-- design-token names use the `--nightfire-*` namespace; retained
-  `underlay-*` DOM class selectors preserve extracted markup/style behavior and
-  are not an import, dependency, or integration hook;
-- block ID generation emits the `nf_` plus simple UUIDv7 form used by the Rust
-  wire contract;
+- design-token names use the `--nightfire-*` namespace;
 - package entrypoints expose only the retained generic surface.
 - TypeScript source, tests, scripts, and config moved under `ts/`; the root npm
-  manifest retains every existing export name and points each target into
-  `ts/src`.
+  manifest points each export into `ts/src`.
 - the Rust package changed from `underlay-nightfire` to `nightfire` and inherits
   version, MIT licence, Rust 1.95 MSRV, edition 2021, and lint posture from the
   root workspace; the crate package carries the same MIT licence text;
@@ -87,7 +73,9 @@ Runtime dependencies are recorded in [README.md](README.md). `nightfire` uses
 The 1.0 Svelte renderer builds elements from the Rust reading form. Its video
 addresses follow the provider paths recorded in the
 [format mapping](docs/knowledge/domain/format-mapping.md#video-addresses).
-Poodle still owns provider detection for the 0.7 editor.
+The editor reads pasted addresses by the same table.
+Its writing surface is Poodle's rich-text editor. Nightfire's npm package has no
+runtime dependency: `marked` and `isomorphic-dompurify` ended with 0.x.
 
 Underlay, SvelteKit, Vite, bits-ui, lucide-svelte, zod, and smol-toml are not
 dependencies or transitive framework assumptions of the retained source.

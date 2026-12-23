@@ -1,8 +1,8 @@
 # Architecture
 
-Through stage 2, Rust reads format 1.0 and makes the reading form, and TypeScript
-carries the 1.0 WASM loader, generator, and generated starter types, `catalogue.json`
-and JSON Schemas. Rendering and editing still use 0.x. The approved 1.0 design is in
+Every layer uses format 1.0: Rust checks it, WASM brings the same checker to
+editors, and Svelte renders and edits it. The converter from 0.x and the release
+are still to come. The approved design is in
 [content format](domain/content-format.md) and
 [format interfaces](contracts/format-interfaces.md); each build stage updates
 this file.
@@ -17,7 +17,6 @@ Cargo.toml          Cargo workspace and shared Rust release metadata
 ts/                 TypeScript/Svelte source, generated 1.0 types/schemas, tests, and config
 rust/               Rust crates (nightfire, nightfire-json, nightfire-wasm) and tests
 fixtures/wire/      shared versioned cross-language contract
-schemas/            published 0.x JSON Schema documents (removed in stage 4)
 ```
 
 The root npm manifest exports into `ts/src` and ships the built `dist/nightfire.wasm`
@@ -31,7 +30,7 @@ packages use the same release version and tag.
 | --- | --- | --- |
 | Rust declarations, checking, upgrades, tidying and walking of content format 1.0 | Nightfire | Owns crate `nightfire` and its release proof |
 | Strict JSON admission, canonical bytes, digests and generic refusals | Nightfire | Owns crate `nightfire-json` and its vector and package proof |
-| Generic TypeScript value, validation, registries, rendering, editing | Nightfire | Owns the npm package and its release proof |
+| Generic TypeScript/Svelte rendering and editing, WASM loader, generated types and schemas | Nightfire | Owns the npm package and its release proof |
 | Generic UI primitives | Poodle | Editors only; never in a renderer graph (Tom, 2026-09-27) |
 | Product schemas, blocks, registrations, persistence | Froyo and applications | Exposes extension points; absorbs no product policy |
 | Underlay media traversal and HTTP adapters | Underlay | Consumes Nightfire; stays outside this repository |
@@ -59,19 +58,22 @@ refusals. Both are independent of application frameworks.
 
 ## TypeScript/Svelte tranche
 
-The TypeScript core and normalization layer stay free of Svelte runtime imports.
-The 0.7 editor and validator registries keep their explicit registration and
-type-only Svelte references. The 1.0 renderer takes versioned custom components
-and media, maths and link rules per root. Svelte context carries them to every
-depth.
+`format` and `wasm` stay free of Svelte runtime imports. The renderer and the
+editor each take versioned custom components and media, maths and link rules per
+root. Svelte context carries them to every depth, and nothing is global.
+
+The editor (`ts/src/editor/`) loads the editing form into a tree of nodes. One
+store holds that tree, its undo history and the focus. A node is its own identity
+and its state is replaced whole, so a change is a list of nodes with the state
+before and after. `BlockList` draws any child field from the tree. Neighbouring
+paragraphs that survive the trip share one Poodle rich-text surface.
 
 ## Shared data flow
 
 In Rust, a consumer passes stored bytes to its catalogue and gets checked content
 or a refusal. In TypeScript, editors load `nightfire.wasm` via `./wasm` with a
-product's `catalogue.json` to check, tidy, read and parse markdown in the browser,
-while the 0.7 editor still uses `NightfireValue` until stage 4. Svelte renders
-the reading form as elements. The renderer needs Svelte alone.
+product's `catalogue.json` to open, check, tidy and parse markdown in the browser.
+Svelte renders the reading form as elements. The renderer needs Svelte alone.
 
 Nightfire does not persist content, define a product schema, traverse
 Underlay-specific media usage, or convert validation errors into HTTP
@@ -80,17 +82,16 @@ responses. Those decisions stay with consumers.
 ## Invariants
 
 - One immutable tag versions both language tranches.
-- Rust and TypeScript (through WASM) consume root wire fixtures v2; TypeScript
-  keeps v1 until stage 4 removes 0.x.
-- Unknown block types, versions, and legacy envelopes fail closed.
-- TypeScript `core`, `validation`, `format` and `wasm` have no framework runtime edge.
-- Registry imports from Svelte are type-only.
-- Renderer graphs contain no editor modules, no registration effects, no runtime
+- Rust and TypeScript (through WASM) consume the same root wire fixtures, v2.
+- Unknown block types, versions, and legacy envelopes fail closed. An editor may
+  open them, and keeps them exactly.
+- TypeScript `format` and `wasm` have no framework runtime edge.
+- Renderer graphs contain no editor modules, no runtime
   Poodle import (type-only imports are allowed), and no `./wasm` or `nightfire.wasm`
   reference. Poodle and WASM are for editors only: learner-facing apps must stay
   free of both.
-- Legacy Markdown previews sanitize the parsed result. The 1.0 renderer
-  builds elements and checks addresses before rendering links.
+- Content reaches the page as elements, never as an HTML string. The renderer
+  checks addresses before rendering links.
 - Fixtures are synthetic and contain no production data.
 
 ## Proof

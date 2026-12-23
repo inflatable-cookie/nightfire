@@ -1,8 +1,8 @@
 # Core vocabulary and seams
 
 This describes the format published 0.7.x stores. [Content format 1.0](content-format.md)
-replaces it. The rendering descriptions here apply to the published 0.7.x
-renderer. The editor still uses this vocabulary until stage 4.
+replaces it. The code for this format is gone from `main` and ends at `v0.7.8`. This
+file stays because the [format mapping](format-mapping.md) converts from it.
 
 The core package is the **authority** for the generic block vocabulary: its schemas, block
 implementations, renderers, editors, validators, and the seams consumers hook into. It is not an
@@ -36,9 +36,6 @@ categories in the registry are profile-owned.
 | `image` | Media | one image held as a media-library reference, with alt text and opt-in sizing |
 | `video` | Media | an embed reference, authored through Poodle's embed input |
 | `download_card` | Media | a card of downloadable files held in a media library |
-
-Every type has an editor and an empty checker. `ts/src/core-blocks.ts` and the
-self-registration test keep the 0.7 editor catalogue complete.
 
 ### `item_list`
 
@@ -108,12 +105,6 @@ file moved or renamed in the library updates every block that shows it, and a bl
 cannot be resolved renders inert instead of breaking. The file name, size and URL of a download are
 resolved the same way.
 
-## Appearance
-
-[Styling](../contracts/styling.md) owns the appearance rules: renderers carry no appearance, and the
-editor stylesheet is an overridable default layer whose token names are public API. A block renderer
-adds no token and takes no dependency on one.
-
 ## The rich-text vocabulary
 
 The admitted vocabulary is not ours to invent: the Poodle rich-text engine assembles a **closed,
@@ -181,87 +172,3 @@ The block-scoped registration family (`registerBlockEditor`,
 `registerBlockValidator`, `registerBlockEmptyChecker`, `registerBlockVersions`) is unchanged. This
 registry sits beside it because its scope is a resource rather than a block, and a name in the
 `registerBlock*` form would describe the wrong scope.
-
-## Published schemas
-
-This package publishes the JSON Schema documents for its own mechanics and for the block payloads it
-owns. The requirement is the consumer's, measured on the Acowtancy tree and delivered by the
-Market/Silo Chatterbox consultation of 2026-09-18.
-
-**Published:** the value envelope mechanics, the block wrapper, registry mechanics, strategy mechanics,
-and a payload document for every core block type. JSON Schema 2020-12, stable file names, and relative
-`$ref`s only — a consumer copies the bytes into an offline-resolvable tree and will not resolve a
-network `$ref`.
-
-**Consumption:** the consumer copies the bytes from the tagged release at build time into an
-offline-resolvable tree, proves digest equality with the tagged files, and `$ref`s ours by relative
-path. No runtime import and no live `$id` fetch. Mirrors key files and relative `$ref`s, not `$id`s, so
-file names and tree layout are stable API. The schemas must be in the tagged release before the consumer
-repins. Documents are hand-authored and verified, not generated: generating them would need a new
-dependency, and the verification is what the consumer asked for.
-
-**Not published:** product strategy schemas, question or answer payloads, widget vocabulary,
-spreadsheet core, field profiles, document kinds, or publishing enums. Those stay with the consumer,
-whose strategy documents `allOf` our envelope and then pin their own `schema` const.
-
-**Identifiers:** `nightfire.value@1`, `nightfire.block@1`, `nightfire.registry@1`,
-`nightfire.strategy@1`. No `acow:` or `silo.` string appears in one, and the consumer's own enum must
-not appear anywhere in the published tree. The wire `schema` field on a value **stays the consumer's**,
-because it names their strategy: the envelope types it as a string or an open pattern rather than an
-enum. Strategy mechanics describe shape and must not list consumer strategy ids.
-
-**Proof:** the documents are verified rather than asserted. Every declared core block has a payload
-document, the shared `core-payloads` fixture case carries one representative stored payload per type,
-positive fixtures validate and negative fixtures are rejected, and the pack proof requires the files. Publishing shapes that nothing
-verifies is the specific failure the consumer said it will not consume.
-
-**The published set is coupled to the declaration, deliberately.** `ts/scripts/check-schemas.ts` asserts
-exact set equality between the payload documents under `schemas/blocks/` and `CORE_BLOCK_TYPE_NAMES`, and
-it runs in `health`. So:
-
-- declaring a new core block type requires its payload document, its `core-payloads` fixture case,
-**and** an editor authoring test **in the same change**, or `qa` fails;
-- changing a block's payload shape requires the matching document and representative payload in the same
-commit, because the published document is what the consumer byte-pins;
-- removing the document for a type without removing the type fails the same way.
-
-Each `core-payloads` entry is the data the editor stores when its optional fields are filled
-(download-card file titles, image sizing, table cell spans and borders, round-tripped `item_list`
-`intro`/`variant`, a table `section` the editor does not author). The check validates that payload,
-rejects an unknown-property counterexample, and requires the representative to carry every property the
-document declares, including nested objects that are not a recursive `$defs` node. A document property
-the representative omits, or a representative field the document lacks, fails `health`. Do not weaken
-the set-equality check to ease a change; update the document in the same change instead. Documents stay
-hand-authored.
-
-**Editor output:** a component test authors each core block through its editor, filling the optional
-fields the UI exposes, then validates the stored payload with the same JSON Schema machinery
-`check:schemas` uses and checks that every stored key is present on that type's `core-payloads`
-representative, nested included. An editor that starts writing a field the document or representative
-lacks fails `qa`.
-
-`rich_text` does not compare ProseMirror node keys against the representative. The tree's keys depend
-on which nodes the author used, so the test validates the stored document against the published
-recursive node schema (`additionalProperties: false`) and checks only the payload's own keys
-(`document`) against the representative.
-
-Fields the editor does not author (`table` row `section`, `item_list` `intro` and `variant`) stay on
-the representative and the document. Round-trip tests and the document-coverage check prove them; the
-authoring path does not.
-
-## Named row sections
-
-Deferred, with a trigger. `table` rows may carry a `section` string and the renderer emits it as
-`data-section` on the `<thead>` or `<tbody>` group, but nothing authors one: new rows omit it, the
-editor only round-trips a value it does not manage, and no consumer is known to target the attribute. Add
-an authoring control when a consumer needs to target a row group, as its own change. It is not a per-row
-text box: sections define groups, and the renderer groups **consecutive** rows, so the design must
-answer how a row joins a group, what happens to a group when a row is reordered out of it, and whether a
-header row can sit inside a named group. The renderer's group key (`section + rows.length`) collides for
-two same-named groups of equal length, which would need fixing before sections became authorable.
-
-## Consequences
-
-Profile blocks interleave with this vocabulary rather than wrapping it. The consumer-facing
-artefact is one manifest published from the profile side, carrying both the core vocabulary and the
-profile's own blocks.

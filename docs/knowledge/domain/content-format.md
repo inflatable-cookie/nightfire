@@ -2,7 +2,7 @@
 
 The stored format approved for Nightfire 1.0. The Rust crates implement it,
 including markdown fields and the reading form. The Svelte renderer consumes
-that form. `0.7.8` uses the
+that form, and the Svelte editor writes the format. `0.7.8` uses the
 format in [vocabulary](vocabulary.md).
 [Format interfaces](../contracts/format-interfaces.md) explains how code
 declares, checks, renders and edits the new format. [Format mapping](format-mapping.md)
