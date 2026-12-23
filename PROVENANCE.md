@@ -49,7 +49,7 @@ Changes are limited to the repository boundary:
 
 - internal imports now resolve inside this root package;
 - tests run directly on `bun:test`, without Vite or Vitest;
-- product-only summary transforms, Acowtancy schema registrations, and inferred
+- product-only summary transforms, product schema registrations, and inferred
   product question groups were excluded;
 - design-token names use the `--nightfire-*` namespace;
 - package entrypoints expose only the retained generic surface.

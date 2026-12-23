@@ -27,7 +27,7 @@ tables are its starter set (Tom, 2026-12-22).
 - Immutable releases with reproducible package proof.
 - Cross-language wire and behavioral compatibility without an Underlay
   dependency.
-- Froyo and desktop consumers adopt Nightfire directly.
+- Product and desktop consumers adopt Nightfire directly.
 - Generic block capabilities grow only when multiple consumers need the same
   stable contract.
 

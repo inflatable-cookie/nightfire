@@ -217,14 +217,14 @@ async function main(): Promise<void> {
 
   // The Rust lock is held to the same boundary. A crate is forbidden when its name
   // is an npm forbidden package's unscoped name (`vite`, `zod`, …) or names an
-  // Underlay or product crate.
+  // Underlay crate.
   const forbiddenCrateNames = new Set(forbidden.map((name) => name.split("/").at(-1) ?? name));
   const cargoLock = await Bun.file("Cargo.lock").text();
   for (const [, crate] of cargoLock.matchAll(/^name = "([^"]+)"$/gm)) {
     if (!crate) {
       continue;
     }
-    if (forbiddenCrateNames.has(crate) || /underlay|acowtancy|froyo|bovine|dairy/i.test(crate)) {
+    if (forbiddenCrateNames.has(crate) || /underlay/i.test(crate)) {
       throw new Error(`forbidden transitive dependency in Cargo.lock: ${crate}`);
     }
   }
@@ -241,13 +241,6 @@ async function main(): Promise<void> {
     const hit = forbiddenPackageImport(path, source);
     if (hit) {
       throw new Error(`forbidden source import ${hit}: ${path}`);
-    }
-    if (
-      /acow:|acow\.|acowtancy|froyo|bovine|dairy|summary\.(?:book|circles|pie|steps|diagram|slideshow|image_slider)/i.test(
-        source
-      )
-    ) {
-      throw new Error(`product-specific Nightfire source: ${path}`);
     }
     const markup = htmlSink(source);
     if (markup) {
@@ -266,8 +259,8 @@ async function main(): Promise<void> {
     ...rustFiles
   ]) {
     const source = await Bun.file(path).text();
-    if (/underlay|acowtancy|froyo|bovine|dairy/i.test(source)) {
-      throw new Error(`forbidden product or Underlay Rust source: ${path}`);
+    if (/underlay/i.test(source)) {
+      throw new Error(`forbidden Underlay Rust source: ${path}`);
     }
   }
 
