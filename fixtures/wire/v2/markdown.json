@@ -836,6 +836,131 @@
     ]
   },
   {
+    "name": "bare www links at a quote start and in a table cell",
+    "content": ">www.example.com\n\n> www.example.com\n\n| Header |\n| --- |\n|www.example.com|",
+    "blocks": [
+      {
+        "type": "quote@1",
+        "body": [
+          {
+            "type": "paragraph@1",
+            "text": [
+              {
+                "link": "http://www.example.com",
+                "text": "www.example.com"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "quote@1",
+        "body": [
+          {
+            "type": "paragraph@1",
+            "text": [
+              {
+                "link": "http://www.example.com",
+                "text": "www.example.com"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "table@1",
+        "rows": [
+          {
+            "cells": [
+              {
+                "header": "column",
+                "body": [
+                  "Header"
+                ]
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "body": [
+                  {
+                    "type": "paragraph@1",
+                    "text": [
+                      {
+                        "link": "http://www.example.com",
+                        "text": "www.example.com"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "bare links after punctuation, digits and underscores",
+    "content": "1https://example.com -https://example.com .https://example.com +https://example.com a_www.example.com xhttps://example.com",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          "1",
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          },
+          " -",
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          },
+          " .",
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          },
+          " +",
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          },
+          " a_",
+          {
+            "link": "http://www.example.com",
+            "text": "www.example.com"
+          },
+          " xhttps://example.com"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "bare www link after inline maths stays text",
+    "content": "\\(x\\)www.example.com and \\(x\\)https://example.com",
+    "blocks": [
+      {
+        "type": "paragraph@1",
+        "text": [
+          {
+            "math": "x"
+          },
+          "www.example.com and ",
+          {
+            "math": "x"
+          },
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "TeX warnings locate characters in Markdown and keep them",
     "content": "Intro\n\nArea \\(é$\tx\\), cost \\(\\$4\\).\n\n\\[y\\\\$z\\]",
     "blocks": [

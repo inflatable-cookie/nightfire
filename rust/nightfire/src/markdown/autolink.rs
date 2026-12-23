@@ -92,14 +92,11 @@ pub(super) fn split(
     while offset < text.len() {
         let tail = &text[offset..];
         let first = tail.chars().next().unwrap_or_default();
-        let address = url(tail, before);
-        let mut step = first.len_utf8();
-        let address = address.or_else(|| {
+        let address = url(tail, before).or_else(|| {
             if !email_char(first) || before.is_some_and(email_char) {
                 return None;
             }
             let local = tail.find(|c| !email_char(c)).unwrap_or(tail.len());
-            step = local;
             let host = tail[local..].strip_prefix('@')?;
             let end = host.find(|c| !domain_char(c)).unwrap_or(host.len());
             let domain = host[..end].trim_end_matches('.');
@@ -116,7 +113,7 @@ pub(super) fn split(
             offset = 0;
             before = address.chars().next_back();
         } else {
-            offset += step;
+            offset += first.len_utf8();
             before = text[..offset].chars().next_back();
         }
     }

@@ -53,9 +53,9 @@ export function readNpmPublicationAuthority(root: string): NpmPublicationAuthori
 
 /** The one archive directory the certificate writes and candidate verification reads. */
 export function npmArchiveDir(root: string, override?: string): string {
-  return resolve(
-    override ?? process.env.NIGHTFIRE_NPM_ARCHIVE_OUT ?? join(root, "release-artifacts")
-  );
+  const environment = process.env.NIGHTFIRE_NPM_ARCHIVE_OUT;
+  const chosen = override ?? (environment && environment.length > 0 ? environment : undefined);
+  return resolve(chosen ?? join(root, "release-artifacts"));
 }
 
 export const CANDIDATE_SCHEMA = "nightfire.npm-candidate.v1";

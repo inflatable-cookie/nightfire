@@ -109,3 +109,18 @@ it("Enter in a paragraph with maths splits from its text boxes", async () => {
   await page.tap("Enter", "y");
   await page.holds(["On", { type: "paragraph@1", text: ["ye ", { math: "x" }, " two"] }]);
 });
+
+it("composition in a paragraph with maths text boxes stays one paragraph", async () => {
+  await page.open([MATHS]);
+  await page.run(() => {
+    const box = document.querySelector<HTMLTextAreaElement>("textarea[data-start='0']");
+    if (!box) {
+      throw new Error("no text box");
+    }
+    box.focus();
+    box.setSelectionRange(4, 4);
+  });
+  await page.settle();
+  await page.compose(["n", "に"], "二");
+  await page.holds([{ type: "paragraph@1", text: ["One 二", { math: "x" }, " two"] }]);
+});
