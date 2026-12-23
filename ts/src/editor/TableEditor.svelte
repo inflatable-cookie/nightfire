@@ -124,7 +124,7 @@
 <Field of={block} name="caption" />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="nf-table" onfocusin={follow}>
-  <table bind:this={table} onkeydown={keydown}>
+  <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
     <tbody>
       {#each rows as row, top (row.key)}
         <tr>

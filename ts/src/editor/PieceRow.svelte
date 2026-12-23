@@ -209,6 +209,13 @@
     }
   }
 
+  function nameChip(piece: Piece): string {
+    if (typeof piece === "string" || piece instanceof EditorNode || "styles" in piece) {
+      return "Piece";
+    }
+    return "math" in piece ? "Maths" : "link" in piece ? "Link" : "Line break";
+  }
+
   function chipKeys(event: KeyboardEvent, slot: Slot): void {
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
@@ -274,9 +281,12 @@
         <BlockFrame node={slot.piece} inline />
       {:else if typeof slot.piece !== "string"}
         {@const piece = slot.piece}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        {@const chip = nameChip(piece)}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <span
           class="nf-pieces__chip"
+          role="group"
+          aria-label={chip}
           data-chip={slot.at}
           onmousedown={keepFocus}
           onkeydown={(event) => { chipKeys(event, slot); }}
@@ -314,13 +324,13 @@
               }}
             />
           {:else}
-            <span aria-label="Line break">↵</span>
+            <span aria-hidden="true">↵</span>
           {/if}
-          <IconButton icon="arrow-left" ariaLabel="Move left" size="xs" variant="ghost"
+          <IconButton icon="arrow-left" ariaLabel={`Move ${chip.toLowerCase()} left`} size="xs" variant="ghost"
             onClick={() => { shift(slot, -1); }} />
-          <IconButton icon="arrow-right" ariaLabel="Move right" size="xs" variant="ghost"
+          <IconButton icon="arrow-right" ariaLabel={`Move ${chip.toLowerCase()} right`} size="xs" variant="ghost"
             onClick={() => { shift(slot, 1); }} />
-          <IconButton icon="x" ariaLabel="Remove" size="xs" variant="ghost"
+          <IconButton icon="x" ariaLabel={`Remove ${chip.toLowerCase()}`} size="xs" variant="ghost"
             onClick={() => { dropChip(slot); }} />
         </span>
       {/if}

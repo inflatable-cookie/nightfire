@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright-core";
 import type { CDPSession, Page } from "playwright-core";
+import { named } from "./accessibility";
+import type { Named } from "./accessibility";
 
 export type Point = { x: number; y: number };
 
@@ -15,10 +17,16 @@ export type Hands = {
   drag(from: Point, to: Point): Promise<void>;
   /** Shows each state of the marked text, then puts in what was chosen. */
   compose(states: ReadonlyArray<string>, chosen: string): Promise<void>;
+  /**
+   * The role and name the engine's own accessibility tree gives each visible element
+   * that matches. Missing where the engine won't say: Playwright can't ask Firefox, or
+   * `webview.swift` its page.
+   */
+  named?(selector: string): Promise<Array<Named>>;
   close(): Promise<void>;
 };
 
-export const PLAYWRIGHT = { webkit, firefox, chromium } as const;
+const PLAYWRIGHT = { webkit, firefox, chromium } as const;
 
 export async function playwright(name: keyof typeof PLAYWRIGHT, url: string): Promise<Hands> {
   const browser = await PLAYWRIGHT[name].launch();
@@ -32,6 +40,7 @@ export async function playwright(name: keyof typeof PLAYWRIGHT, url: string): Pr
     type: (words) => page.keyboard.type(words),
     drag: (from, to) => dragMouse(page, from, to),
     compose: (states, chosen) => compose(page, cdp, states, chosen),
+    ...(name === "firefox" ? {} : { named: (selector) => named(page, cdp, selector) }),
     close: () => browser.close()
   };
 }
@@ -96,7 +105,7 @@ export async function webview(url: string): Promise<Hands> {
   const child = Bun.spawn([program], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   const answers = lines(child.stdout);
   const send = async (command: Record<string, unknown>): Promise<unknown> => {
-    child.stdin.write(`${JSON.stringify(command)}\n`);
+    void child.stdin.write(`${JSON.stringify(command)}\n`);
     await child.stdin.flush();
     const { value, done } = await answers.next();
     if (done) {

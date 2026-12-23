@@ -14,7 +14,7 @@
 </script>
 
 {#if found}
-  <ul class="nf-problems" aria-label={`Problems in ${store.label(node)}`}>
+  <ul role="list" class="nf-problems" aria-label={`Problems in ${store.label(node)}`}>
     {#each found as { cause, warning }}
       <li class:nf-problems__warning={warning}>
         {#if named}

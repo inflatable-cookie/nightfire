@@ -100,6 +100,17 @@ reaches `ts/src`, and the packed package contains none of them. `knip` parses
 TOML with `smol-toml` for its own config handling; that package stays outside
 the published runtime closure the boundary proof follows.
 
+## Browser proof
+
+`playwright-core` 1.65.2 is a devDependency that drives WebKit, Firefox and Chromium for
+`effigy test:browser`. The proof uses its public
+[keyboard, mouse and evaluation API](https://playwright.dev/docs/api/class-page), plus two
+engine protocols: Chromium's `Accessibility` and `Input.imeSetComposition`, and WebKit's
+`DOM.getAccessibilityPropertiesForNode`, reached through a private Playwright field. It
+downloads no browser on install, never reaches `ts/src`, and is not in the package.
+
+## TypeScript programs
+
 `ts/tsconfig.json` is the published-source program and holds no Bun types, so
 `ts/src` cannot reference a Bun global. `ts/tsconfig.tooling.json` adds
 `types: ["bun"]` for the scripts and tests, which are the only programs that

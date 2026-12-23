@@ -5,6 +5,15 @@ import { list, places, quote, rule, styled, tip } from "./places";
 const page = new Driver();
 
 const strong = (text: string) => ({ text, styles: ["strong"] });
+const captioned = (caption: unknown) => ({
+  type: "table@1",
+  caption,
+  rows: [{ cells: ["A", "B"] }]
+});
+const table = (...rows: ReadonlyArray<ReadonlyArray<unknown>>) => ({
+  type: "table@1",
+  rows: rows.map((cells) => ({ cells }))
+});
 const EMPTY = { type: "paragraph@1", text: "" };
 const heading = (level: number, text: string) => ({ type: "heading@1", level, text });
 
@@ -114,7 +123,7 @@ for (const { place, open, holds } of places(page)) {
           "Apple\nPear\nGreen\nA\tB\nC\tD"
         );
         await page.press("Enter", "Mod+v");
-        await holds("One", "Apple", "Pear", "Green", styled("A ", strong("B")), "C D", rule);
+        await holds("One", "Apple", "Pear", "Green", "A B", "C D", rule);
         await page.press("Mod+z");
         await holds("One", EMPTY, rule);
       });
@@ -174,39 +183,29 @@ for (const { place, open, holds } of places(page)) {
         await page.click("Maths");
         await page.type("x^2");
         await holds(styled("One", { math: "x^2" }), rule);
-        await page.click("Move left");
+        await page.click("Move maths left");
         await holds(styled({ math: "x^2" }, "One"), rule);
-        await page.click("Remove");
+        await page.click("Remove maths");
         await holds("One", rule);
         await page.type("y");
         await holds("yOne", rule);
       });
 
       it("the buttons work in a caption, which goes back to one line after", async () => {
-        const table = (caption: unknown) => ({
-          type: "table@1",
-          caption,
-          rows: [{ cells: ["A", "B"] }]
-        });
-        await open(table(["Fig ", { math: "a" }, " b"]), "End");
+        await open(captioned(["Fig ", { math: "a" }, " b"]), "End");
         await page.click("Maths, as TeX");
-        await page.click("Move left");
-        await holds(table([{ math: "a" }, "Fig  b"]), "End");
-        await page.click("Remove");
-        await holds(table("Fig  b"), "End");
+        await page.click("Move maths left");
+        await holds(captioned([{ math: "a" }, "Fig  b"]), "End");
+        await page.click("Remove maths");
+        await holds(captioned("Fig  b"), "End");
         await page.type("x");
-        await holds(table("xFig  b"), "End");
+        await holds(captioned("xFig  b"), "End");
         await page.at("End|");
         expect(await page.run(() => document.querySelector(".nf-pieces"))).toBeNull();
       });
     });
 
     describe("in a table", () => {
-      const table = (...rows: ReadonlyArray<ReadonlyArray<unknown>>) => ({
-        type: "table@1",
-        rows: rows.map((cells) => ({ cells }))
-      });
-
       it("Tab goes from cell to cell and adds a row, and Escape leaves", async () => {
         await open(table(["A1", "B1"]), "End");
         await page.at("A1|");

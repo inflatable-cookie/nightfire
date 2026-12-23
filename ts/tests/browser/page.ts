@@ -31,7 +31,9 @@ const proof = {
   /** How many keys have been let go. */
   keys: 0,
   /** What the page threw. */
-  errors: [] as Array<string>
+  errors: [] as Array<string>,
+  /** Stops the timing of keys. */
+  timing: null as AbortController | null
 };
 
 export type Proof = typeof proof;
@@ -44,6 +46,10 @@ declare global {
 
 window.proof = proof;
 addEventListener("keyup", () => (proof.keys += 1), true);
-addEventListener("error", ({ message }) => proof.errors.push(message));
-addEventListener("unhandledrejection", ({ reason }) => proof.errors.push(String(reason)));
+addEventListener("error", (event) => {
+  proof.errors.push(event instanceof ErrorEvent ? event.message : "error");
+});
+addEventListener("unhandledrejection", (event) => {
+  proof.errors.push(event instanceof PromiseRejectionEvent ? String(event.reason) : "rejection");
+});
 document.body.dataset.ready = "true";

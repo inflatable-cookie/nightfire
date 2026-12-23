@@ -238,12 +238,15 @@
     </div>
     <Problems node={store.root} />
     <div class="nf-editor__status">
-      {#if count > 0}
-        <button type="button" onclick={nextProblem}>
-          {count} {count === 1 ? "thing" : "things"} to fix before this can be saved
-        </button>
-      {/if}
-      <span role="status" aria-live="polite">{store.message}</span>
+      <span role="status" data-nightfire-message>{store.message}</span>
+      <!-- Always here, because a screen reader says only what changes inside it. -->
+      <span class="nf-editor__count" role="status">
+        {#if count > 0}
+          <button type="button" onclick={nextProblem}>
+            {count} {count === 1 ? "thing" : "things"} to fix before this can be saved
+          </button>
+        {/if}
+      </span>
     </div>
   {:else}
     <div role="alert" class="nf-editor__refused">
@@ -282,6 +285,12 @@
     gap: var(--_nf-space-3);
     min-height: 2rem;
     padding-inline: var(--_nf-space-3);
+  }
+  .nf-editor__count {
+    order: -1;
+  }
+  .nf-editor__count:empty {
+    margin-inline-end: calc(-1 * var(--_nf-space-3));
   }
   .nf-editor__status button {
     background: none;

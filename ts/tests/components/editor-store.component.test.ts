@@ -195,21 +195,13 @@ describe("any run of changes", () => {
       while (store.redo()) {
         forward.push(JSON.stringify(store.content()));
       }
-      expect(forward).toEqual(back.toReversed());
+      expect(forward).toEqual([...back].reverse());
       expect(forward.at(-1)).toBe(last);
       store.close();
     }
   );
 
   it("made every kind of change", () => {
-    expect([...made].toSorted()).toEqual([
-      "id",
-      "join",
-      "merge",
-      "nothing",
-      "part",
-      "split",
-      "type"
-    ]);
+    expect([...made].sort()).toEqual(["id", "join", "merge", "nothing", "part", "split", "type"]);
   });
 });

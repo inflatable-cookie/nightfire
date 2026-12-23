@@ -1,106 +1,109 @@
-import { it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { Driver, engine } from "./driver";
+import type { Body } from "./driver";
+import { quote } from "./places";
+
 const page = new Driver();
-const para = (n: number) =>
-  `Paragraph ${n} has a sentence of ordinary length in it, as most of them do.`;
-function doc(blocks: number) {
-  if (blocks <= 1000) return Array.from({ length: blocks }, (_, i) => para(i));
-  const out: unknown[] = ["Typed here"];
-  let left = blocks - 1;
-  while (left > 0) {
-    const n = Math.min(left - 1, 1000);
-    out.push({ type: "quote@1", body: Array.from({ length: n }, (_, i) => para(i)) });
-    left -= n + 1;
+/** The most blocks a document may hold, and more than one child field may. */
+const LIMIT = 20_000;
+const FIELD = 1000;
+/**
+ * Slower than this and typing is felt to lag. `work` is the editor's share, up to the next
+ * frame. `drawn` adds the browser's, which lays out and paints however long the page is.
+ */
+const FELT = { work: 50, drawn: 100 };
+
+const paragraphs = (count: number): Body =>
+  Array.from({ length: count }, (_, at) => `Paragraph ${at} is a line of ordinary length.`);
+
+function blocks(count: number): Body {
+  if (count <= FIELD) {
+    return paragraphs(count);
   }
-  return out;
+  const body: Array<unknown> = ["Paragraph 0 is where the typing goes."];
+  for (let left = count - 1; left > 0;) {
+    const inside = Math.min(left - 1, FIELD);
+    body.push(quote(...paragraphs(inside)));
+    left -= inside + 1;
+  }
+  return body;
 }
-for (const n of [300, 1000, 20000])
-  it(`${n}`, async () => {
-    const t = Date.now();
-    await page.open(doc(n));
-    const opened = Date.now() - t;
-    const checks = await page.run(() => {
-      const e = window.proof.editor!;
-      const c: number[] = [];
-      for (let i = 0; i < 5; i++) {
-        const a = performance.now();
-        e.check();
-        c.push(performance.now() - a);
-      }
-      const a = performance.now();
-      e.content();
-      return [c.sort((x, y) => x - y)[2]!, performance.now() - a];
-    });
-    await page.run(() => {
-      const p = document.querySelector<HTMLElement>(".ProseMirror")!;
-      p.focus();
-      getSelection()!.collapse(p.firstChild!.firstChild!, 3);
-    });
-    await page.settle();
-    await page.run(() => {
-      const w = window as any;
-      w.k = [];
-      w.frames = [];
-      let last = performance.now();
-      const f = () => {
-        const now = performance.now();
-        w.frames.push(now - last);
-        last = now;
-        w.raf = requestAnimationFrame(f);
-      };
-      f();
-      document.addEventListener(
-        "keydown",
-        (e) => {
-          const a = e.timeStamp;
-          const s = performance.now();
-          requestAnimationFrame(() => {
-            w.k.push([performance.now() - s, s - a]);
-          });
-        },
-        true
-      );
-    });
-    const end = Date.now() + 5000;
-    let i = 0;
-    while (Date.now() < end && i < 30) {
-      await page.hands.press("x");
-      i++;
-      await Bun.sleep(i % 5 === 0 ? 320 : 60);
-    }
-    const r = await page.run(() => {
-      const w = window as any;
-      cancelAnimationFrame(w.raf);
-      return { k: w.k, frames: w.frames };
-    });
-    await page.run(() => {
-      const w = window as any;
-      w.e = [];
-      document.addEventListener(
-        "keydown",
-        () => {
-          const s = performance.now();
-          requestAnimationFrame(() => setTimeout(() => w.e.push(performance.now() - s)));
-        },
-        { capture: true }
-      );
-    });
-    await page.frame("Paragraph, 1 of");
-    if (n > 1000) {
-      await page.press("ArrowDown", "ArrowRight");
-    }
-    await page.press("Enter");
-    await page.run(() => {
-      (window as any).e = [];
-    });
-    for (let j = 0; j < 7; j++) await page.press("Enter");
-    const es = (await page.run(() => (window as any).e)).sort((a: number, b: number) => a - b);
-    const ks = r.k.map((x: number[]) => x[0]!).sort((a: number, b: number) => a - b);
-    const fs = r.frames.sort((a: number, b: number) => b - a);
-    console.log(
-      "TIME",
-      engine,
-      n,
-      `open ${opened} check ${checks[0]!.toFixed(1)} tidy ${checks[1]!.toFixed(1)} key med ${ks[ks.length >> 1]?.toFixed(1)} max ${ks.at(-1)?.toFixed(1)} n${ks.length} delay ${Math.max(...r.k.map((x: number[]) => x[1])).toFixed(0)} enter med ${es[3]?.toFixed(0)} worst frames ${fs.slice(0, 4).map((x: number) => x.toFixed(0))}`
+
+const median = (times: ReadonlyArray<number>) =>
+  [...times].sort((a, b) => a - b)[times.length >> 1] ?? Number.NaN;
+const shown = (time: number) => `${time.toFixed(1)} ms`;
+
+type Times = { work: Array<number>; drawn: Array<number> };
+
+async function timed(keys: () => Promise<void>): Promise<Times> {
+  await page.run(() => {
+    performance.clearMeasures();
+    window.proof.timing = new AbortController();
+    window.addEventListener(
+      "keydown",
+      () => {
+        const start = performance.now();
+        requestAnimationFrame(() => {
+          performance.measure("work", { start });
+          setTimeout(() => performance.measure("drawn", { start }));
+        });
+      },
+      { capture: true, signal: window.proof.timing.signal }
     );
-  }, 60000);
+  });
+  await keys();
+  return page.run(() => {
+    window.proof.timing?.abort();
+    const [work = [], drawn = []] = ["work", "drawn"].map((name) =>
+      performance.getEntriesByName(name).map(({ duration }) => duration)
+    );
+    return { work, drawn };
+  });
+}
+
+describe(`${engine}, typing in a long document`, () => {
+  it.each([300, 1000, LIMIT])(
+    "keeps up at %d blocks",
+    async (count) => {
+      await page.open(blocks(count));
+      const checks = await page.run(() =>
+        [1, 2, 3, 4, 5].map(() => {
+          const start = performance.now();
+          window.proof.editor?.check();
+          return performance.now() - start;
+        })
+      );
+      await page.run(() => {
+        const first = document.querySelector<HTMLElement>(".ProseMirror");
+        first?.focus();
+        const text = first?.firstElementChild?.firstChild;
+        if (text) {
+          getSelection()?.collapse(text, 3);
+        }
+      });
+      await page.settle();
+      const typing = await timed(async () => {
+        // Pauses long enough for the check to run, so that it is in the count.
+        for (let at = 1; at <= 30; at += 1) {
+          await page.hands.press("x");
+          await Bun.sleep(at % 5 === 0 ? 320 : 60);
+        }
+        await page.settle();
+      });
+      const splitting = await timed(async () => {
+        await page.press(...Array.from({ length: 7 }, () => "Enter"));
+      });
+      process.stdout.write(
+        `${engine}, ${count} blocks: check ${shown(median(checks))}, ` +
+          `key ${shown(median(typing.work))} (worst ${shown(Math.max(...typing.work))}), ` +
+          `drawn ${shown(median(typing.drawn))} (worst ${shown(Math.max(...typing.drawn))}), ` +
+          `Enter ${shown(median(splitting.work))}, drawn ${shown(median(splitting.drawn))}\n`
+      );
+      expect(typing.drawn).toHaveLength(30);
+      expect(splitting.drawn).toHaveLength(7);
+      expect(median(typing.work)).toBeLessThan(FELT.work);
+      expect(median(typing.drawn)).toBeLessThan(FELT.drawn);
+    },
+    60_000
+  );
+});

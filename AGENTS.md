@@ -30,7 +30,7 @@ list. Human-facing selectors stay public:
 - QA: `qa`, `qa:docs`
 - Release: `check:release-candidate`, `release:npm-admission`,
   `release:npm-certificate`
-- Tests: `test:components`, `test:rust`, `test:unit`
+- Tests: `test:browser`, `test:components`, `test:rust`, `test:unit`
 
 ## Papercuts and leads
 

@@ -6,8 +6,8 @@ import type { FieldData, KindOf, RootData } from "./declarations";
 import { blankBlock, blankPart, newId, singular } from "./blank";
 import { blocksFrom, clipOf, renameIds } from "./clipboard";
 import type { Clip } from "./clipboard";
-import { EditorNode, joined, Loader, toJson, withValues } from "./nodes.svelte";
-import type { FieldValue, NodeState, Piece, Place } from "./nodes.svelte";
+import { joined, Loader, toJson, withValues } from "./nodes.svelte";
+import type { EditorNode, FieldValue, NodeState, Piece, Place } from "./nodes.svelte";
 import { Places } from "./places";
 import {
   blockOf,

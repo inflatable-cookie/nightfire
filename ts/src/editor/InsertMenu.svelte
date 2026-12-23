@@ -119,10 +119,11 @@
       >
         {store.typeLabel(type)}
       </li>
-    {:else}
-      <li class="nf-menu__none">Nothing by that name fits here.</li>
     {/each}
   </ul>
+  <p class="nf-menu__none" role="status">
+    {found.length === 0 ? "Nothing by that name fits here." : ""}
+  </p>
 </div>
 
 <style>
@@ -166,6 +167,11 @@
   }
   .nf-menu__none {
     color: var(--_nf-color-text-muted);
-    cursor: default;
+    margin: 0;
+    padding: 0 var(--_nf-space-3) var(--_nf-space-2);
+  }
+  /* Not hidden: a screen reader says only what changes in something it can see. */
+  .nf-menu__none:empty {
+    padding: 0;
   }
 </style>

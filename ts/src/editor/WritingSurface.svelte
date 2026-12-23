@@ -122,29 +122,21 @@
       event.stopPropagation();
     }
   }
-  /** The surface has no tables, and would run their words together. Each row is a line. */
+
+  /**
+   * The surface has no tables, and would run the words of one together. The same
+   * clipboard's plain words keep a line for each row, so it gets only those.
+   */
   function paste(event: ClipboardEvent): void {
     const board = event.clipboardData;
-    const html = board?.getData("text/html") ?? "";
-    if (!board || !/<t[dh]\b/i.test(html)) {
+    if (!board?.getData("text/plain") || !/<t[dh]\b/i.test(board.getData("text/html"))) {
       return;
     }
-    const page = new DOMParser().parseFromString(html, "text/html");
-    // A table inside another comes after it, so go backwards.
-    for (const table of [...page.querySelectorAll("table")].reverse()) {
-      const lines = [...table.rows].map((row) => {
-        const line = page.createElement("div");
-        line.append(...[...row.cells].flatMap((cell) => [...cell.childNodes, " "]));
-        return line;
-      });
-      table.replaceWith(...lines);
-    }
-    const lined = page.documentElement.outerHTML;
     // A new event can't carry this in Firefox, so the real one answers with it.
     Object.defineProperty(event, "clipboardData", {
       value: {
         files: board.files,
-        getData: (type: string) => (type === "text/html" ? lined : board.getData(type))
+        getData: (type: string) => (type === "text/html" ? "" : board.getData(type))
       }
     });
   }

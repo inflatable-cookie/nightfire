@@ -1,10 +1,10 @@
 import { afterAll, afterEach, beforeAll, expect } from "bun:test";
-import { PLAYWRIGHT, playwright, webview } from "./hands";
+import { playwright, webview } from "./hands";
 import type { Hands, Point } from "./hands";
 import type {} from "./page";
 import { servePage } from "./serve";
 
-export const ENGINES = ["webview", "webkit", "firefox", "chromium"] as const;
+const ENGINES = ["webview", "webkit", "firefox", "chromium"] as const;
 type Engine = (typeof ENGINES)[number];
 
 const chosen = ENGINES.find((name) => name === process.env.NIGHTFIRE_ENGINE);
@@ -16,7 +16,7 @@ if (!chosen) {
 export const engine: Engine = chosen;
 
 export type Body = ReadonlyArray<unknown>;
-export const lesson = (body: Body) => ({ schema: "demo.lesson@1", body });
+const lesson = (body: Body) => ({ schema: "demo.lesson@1", body });
 
 /** The editor in a real page, driven by real keys and clicks. */
 export class Driver {
@@ -33,7 +33,9 @@ export class Driver {
         engine === "webview" ? await webview(served.url) : await playwright(engine, served.url);
       await this.run(async () => {
         while (!document.body.dataset.ready) {
-          await new Promise((next) => setTimeout(next, 20));
+          await new Promise((next) => {
+            setTimeout(next, 20);
+          });
         }
       });
     }, 60_000);
@@ -70,9 +72,13 @@ export class Driver {
   async settle(): Promise<void> {
     await this.run(async () => {
       for (let turn = 0; turn < 2; turn += 1) {
-        await new Promise((next) => requestAnimationFrame(next));
+        await new Promise((next) => {
+          requestAnimationFrame(next);
+        });
       }
-      await new Promise((next) => setTimeout(next));
+      await new Promise((next) => {
+        setTimeout(next);
+      });
     });
   }
 
@@ -107,20 +113,15 @@ export class Driver {
     return (await this.run(() => window.proof.editor?.content())) as { body: Body };
   }
 
-  /** Every line of text on the page. */
-  words(): Promise<Array<string>> {
-    return this.run(() =>
-      [...document.querySelectorAll(".ProseMirror > *")].map((line) => line.textContent)
-    );
-  }
-
   /** What a screen reader calls the focused element. */
   focused(): Promise<string | null> {
     return this.run(() => document.activeElement?.getAttribute("aria-label") ?? null);
   }
 
   said(): Promise<string> {
-    return this.run(() => document.querySelector("[role=status]")?.textContent?.trim() ?? "");
+    return this.run(
+      () => document.querySelector("[data-nightfire-message]")?.textContent?.trim() ?? ""
+    );
   }
 
   /** What the insert menu offers, or null while it is shut. */
@@ -244,8 +245,4 @@ export class Driver {
       [words, at] as const
     );
   }
-}
-
-export function isPlaywright(name: Engine): name is keyof typeof PLAYWRIGHT {
-  return name in PLAYWRIGHT;
 }
