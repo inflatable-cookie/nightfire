@@ -6,13 +6,71 @@ immutable.
 
 ## [Unreleased]
 
-- **Breaking:** render 1.0 reading forms with `NightfireRenderer`, `Blocks` and
-  `Inline`. The 0.7 renderer, render registry and rich-text rendering exports
-  are removed.
+## [1.0.0-rc.1] - 2026-12-23
 
-- Add `nightfire-json` with strict JSON admission, RFC 8785 canonical bytes,
-  SHA-256 digests, and bounded refusals.
-- **Breaking:** remove the Rust `compute_block_hash` API and its BLAKE3 dependency.
+A test release of Nightfire 1.0, on npm under the `next` tag. It replaces the 0.x
+content format, editor, renderer and Rust API. Nothing in 1.0 reads 0.x content, so
+convert stored content and switch every reader and writer together. The
+[consumer guide](https://github.com/inflatable-cookie/nightfire/blob/v1.0.0-rc.1/docs/consumer-guide.md)
+has the steps.
+
+### Convert from 0.7
+
+1. Declare your documents and blocks in Rust and export `catalogue.json`.
+2. Check out this tag and run `effigy nightfire-convert` over your stored content. It
+   leaves the input files alone, checks each result against your catalogue and lists
+   what a person must decide.
+3. Validate the converted content on your server, then switch the editor, renderer and
+   stored content at once.
+
+The converter ships in the repository, not the npm package, and goes when `1.0.0` ships.
+
+### Breaking
+
+- **Content format.** Blocks nest at any depth and carry their version in `type`, such as
+  `heading@1`. Unknown types, newer versions and the 0.x envelope are refused.
+- **Rust.** `nightfire` is rewritten around a `Catalogue`, which checks, upgrades, tidies
+  and walks content. `NightfireValue`, `BlockData`, the registries, strategies,
+  `NightfireMediaLocator` and `compute_block_hash` are gone.
+- **npm imports.** Removed `.`, `./core`, `./types`, `./utils`, `./block-versions`,
+  `./validation`, `./validator-registry`, `./editor-registry`, `./editor-registrations`,
+  `./render-registry`, `./render-registrations`, `./rich-text`, `./strategies`,
+  `./media-source` and the hand-written `schemas/`. What remains is `./editor`,
+  `./renderer`, `./markdown`, `./format`, `./wasm` and `./styles.css`.
+- **Editor.** `NightfireEditor` takes a `catalogue` and a 1.0 `value`.
+  `MarkdownEditorSurface` takes a `catalogue` for its preview, and
+  `renderSafeMarkdownPreview` is gone.
+- **Renderer.** `NightfireRenderer`, `Blocks` and `Inline` render the reading form that
+  Rust's `Checked::read` returns.
+- **Markdown.** Raw HTML, indented code, tables without a heading row, link and footnote
+  definitions, and link titles are refused.
+- **Editor tokens.** Removed eight unused ones: `--nightfire-radius-md`, `-radius-pill`,
+  `-density-gap`, `-font-scale-xxs`, `-font-scale-xs`, `-font-scale-sm`,
+  `-button-chip-padding-block` and `-button-chip-padding-inline`.
+- **Installing.** Install the npm package from npm. Installing it from Git no longer
+  works, because the WASM file is built when the package is packed. The Rust crates still
+  come from the Git tag.
+
+### Added
+
+- The editor edits nested blocks in place with one undo history, and keeps content it
+  can't read exactly as stored. `ChildField`, `InlineField`, `Field`, `Fields` and
+  `getEditor` build your own block editors.
+- Rust and the browser run the same checks. `./wasm` loads the checker for editors, and
+  `./format` has the generated starter types and `catalogue.json`.
+- `nightfire-generate` writes TypeScript types and JSON Schemas from your catalogue.
+- `nightfire-json` reads JSON strictly and gives canonical bytes and SHA-256 digests.
+- Maths in text and Markdown, with warnings for unescaped dollar signs.
+- `--nightfire-bar-top` sets where the editor toolbar sticks.
+- The npm package has no runtime dependencies.
+
+### Known limits
+
+- Typing from on-screen keyboards was tested with imitated keys in desktop browser
+  engines. It has not been tried on a real phone.
+- No screen reader has been tried. The tests check names and roles only.
+- No real input method, such as one for Japanese or Chinese, has been tried. The tests
+  script composed typing.
 
 ## [0.7.8] - 2026-12-21
 
@@ -500,8 +558,8 @@ and published.
   subpaths. Reach block ids and media locators through `./core`,
   `./validation` or `.` instead.
 - **Breaking:** `renderSafeMarkdownPreview` moved from `.` to
-  `./markdown` (root `.` is now Svelte-free; a one-line `praxis`
-  import update).
+  `./markdown` (root `.` is now Svelte-free; a one-line import
+  update).
 - **Breaking:** `writeNightfireToFormData` (use
   `writePreparedNightfireToFormData`), `coerceBlockVersion` (use
   `resolveBlockVersion`), the `NightfireDraftValue` alias (use

@@ -73,6 +73,8 @@ and never rebuilds on publish.
   focus rings. No API or Rust code changes, so Underlay apps keep their Rust tag.
   Published at `05889387f07b1388bcf223946554daaa762fc20e` on 2026-12-21
   (candidate run `50823613145`, publish run `50824186414`).
+- **`1.0.0-rc.1` is a breaking prerelease** under the `next` tag. The owner approved
+  publishing it on 2026-12-23, provided every check passes at the commit to be tagged.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
