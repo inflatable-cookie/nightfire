@@ -193,6 +193,15 @@ export class Driver {
     await this.#clickOn(name, "button, input, textarea, label, [contenteditable='true']");
   }
 
+  /** Clicks a control inside a named container by its name. */
+  async clickIn(container: string, name: string): Promise<void> {
+    await this.#clickOn(
+      name,
+      "button, input, textarea, label, [contenteditable='true']",
+      container
+    );
+  }
+
   /** Picks an option from a `<select>` by its label and the option's label or value. */
   async select(label: string, option: string): Promise<void> {
     await this.run(
@@ -227,23 +236,36 @@ export class Driver {
     await this.#clickOn(name, "[role=option]");
   }
 
-  async #clickOn(name: string, kind: string): Promise<void> {
+  async #clickOn(name: string, kind: string, container?: string): Promise<void> {
     const point = await this.run(
-      ([wanted, selector]): Point => {
-        const all = [...document.querySelectorAll<HTMLElement>(selector)];
+      ([wanted, selector, scope]): Point => {
+        const root = scope
+          ? [...document.querySelectorAll<HTMLElement>("[aria-label]")].find(
+              (each) =>
+                each.ariaLabel === scope && each.checkVisibility({ visibilityProperty: true })
+            )
+          : document;
+        if (!root) {
+          throw new Error(`no container called ${scope}`);
+        }
+        const all = [...root.querySelectorAll<HTMLElement>(selector)];
         const found = all.find(
           (each) =>
             (each.ariaLabel ?? each.textContent.trim()) === wanted &&
             each.checkVisibility({ visibilityProperty: true })
         );
         if (!found) {
-          throw new Error(`nothing to click called ${wanted}`);
+          throw new Error(
+            scope
+              ? `nothing to click called ${wanted} in ${scope}`
+              : `nothing to click called ${wanted}`
+          );
         }
         found.scrollIntoView({ block: "nearest" });
         const box = found.getBoundingClientRect();
         return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       },
-      [name, kind] as const
+      [name, kind, container ?? null] as const
     );
     await this.#click(point);
   }

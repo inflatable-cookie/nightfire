@@ -326,19 +326,9 @@ describe(`${engine}, insert menu and round-trip`, () => {
       await page.click("Max");
       await page.press("Mod+a");
       await page.type("2");
-      await page.run(() => {
-        const inputs = [
-          ...document.querySelectorAll<HTMLInputElement>("input[aria-label='Label']")
-        ];
-        inputs[1]?.focus();
-      });
+      await page.clickIn("Option 1 of 2", "Label");
       await page.type("Option A");
-      await page.run(() => {
-        const inputs = [
-          ...document.querySelectorAll<HTMLInputElement>("input[aria-label='Label']")
-        ];
-        inputs[2]?.focus();
-      });
+      await page.clickIn("Option 2 of 2", "Label");
       await page.type("Option B");
       const saved = await saveAndReload(true);
       expect(saved.body).toEqual([
@@ -436,14 +426,66 @@ describe(`${engine}, insert menu and round-trip`, () => {
       ]);
     });
 
-    it("opaque: Sheet explains it is edited elsewhere and keeps its shape on reload", async () => {
+    it("opaque: Sheet is read-only without a host editor and editable with one", async () => {
+      // Without a host editor, opaque fields cannot be filled in by Nightfire's built-in form.
       await openEmpty();
       await insertFromMenu("Sheet");
-      const notice = await page.run(
-        () => document.querySelector(".nf-field__opaque")?.textContent?.trim() ?? ""
+      const emptyNotice = await page.run(
+        () =>
+          document
+            .querySelector(".nf-field__opaque")
+            ?.textContent?.replaceAll(/\s+/g, " ")
+            .trim() ?? ""
       );
-      expect(notice).toContain("This is edited somewhere else.");
+      expect(emptyNotice).toBe("Nothing here yet. This is edited somewhere else.");
       await saveAndReload(false);
+
+      // With a host-supplied editor, inserting, filling, saving and reloading produces valid content.
+      await page.run(async () => {
+        await window.proof.openWithSheetEditor({ schema: "demo.lesson@1", body: [] });
+      });
+      await page.settle();
+      await insertFromMenu("Sheet");
+      await page.click("Workbook sheet name");
+      await page.type("Tides");
+      const saved = (await page.run(() => window.proof.editor?.content())) as Record<
+        string,
+        unknown
+      >;
+      expect(await page.run(() => window.proof.editor?.check())).toBe(true);
+      expect(saved.body).toEqual([
+        { type: "demo.sheet@1", workbook: { sheets: [{ name: "Tides" }] } }
+      ]);
+
+      // Reload with the host editor: identical content and still editable.
+      await page.run(async (doc) => {
+        await window.proof.openWithSheetEditor(doc);
+      }, saved);
+      await page.settle();
+      expect(await page.run(() => window.proof.editor?.content())).toEqual(saved);
+      expect(
+        await page.run(
+          () =>
+            document.querySelector<HTMLInputElement>("input[aria-label='Workbook sheet name']")
+              ?.value
+        )
+      ).toBe("Tides");
+
+      // Reload without the host editor: read-only summary, value kept intact.
+      await page.run(async (doc) => {
+        await window.proof.open(doc);
+      }, saved);
+      await page.settle();
+      expect(await page.run(() => window.proof.editor?.content())).toEqual(saved);
+      expect(
+        await page.run(
+          () =>
+            document
+              .querySelector(".nf-field__opaque")
+              ?.textContent?.replaceAll(/\s+/g, " ")
+              .trim() ?? ""
+        )
+      ).toBe("Kept as it is. This is edited somewhere else.");
     });
   });
 });

@@ -3,6 +3,7 @@ import { mount, unmount } from "svelte";
 import { NightfireEditor } from "../../src/editor";
 import { loadNightfireWasm } from "../../src/wasm";
 import demoCatalogue from "../fixtures/demo-catalogue.json";
+import SheetEditor from "../fixtures/SheetEditor.svelte";
 
 type Editor = {
   content(): unknown;
@@ -26,6 +27,10 @@ const proof = {
     }
     mounted = mount(NightfireEditor, { target, props: { catalogue, value, ...props } });
     proof.editor = mounted as unknown as Editor;
+  },
+  /** Mounts a fresh editor with the host-supplied `demo.sheet@1` editor. */
+  async openWithSheetEditor(value: unknown): Promise<void> {
+    await proof.open(value, { editors: { "demo.sheet@1": SheetEditor } });
   },
   catalogue,
   /** How many keys have been let go. */
