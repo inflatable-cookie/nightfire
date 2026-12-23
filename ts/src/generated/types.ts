@@ -17,6 +17,8 @@ export type InlineBreak = {
   readonly break: true;
 };
 
+export type TexWarningCode = "nightfire.tex_tab" | "nightfire.tex_dollar";
+
 export type InlineMath = {
   readonly math: string;
 };

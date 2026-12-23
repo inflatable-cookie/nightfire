@@ -11,9 +11,12 @@ const forbidden = [
   "smol-toml",
   // Content is built from elements, so nothing parses or cleans HTML.
   "marked",
+  "entities",
   "dompurify",
   "isomorphic-dompurify"
 ];
+
+const converterDependencies = new Set(["marked", "entities"]);
 
 type ImportRef = { specifier: string; typeOnly: boolean };
 
@@ -186,7 +189,9 @@ async function main(): Promise<void> {
   for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
     const deps = manifest[section];
     for (const name of Object.keys(isRecord(deps) ? deps : {})) {
-      if (forbidden.includes(name)) {
+      const converterDevDependency =
+        section === "devDependencies" && converterDependencies.has(name);
+      if (forbidden.includes(name) && !converterDevDependency) {
         throw new Error(`forbidden ${section} dependency: ${name}`);
       }
     }
@@ -195,8 +200,8 @@ async function main(): Promise<void> {
   // The lock is held to the published runtime graph, not to every dev tool's own
   // dependencies: a consumer installs `dependencies`, so that closure is the
   // boundary a forbidden package must never enter. The manifest scan above
-  // already refuses a forbidden package declared directly in any section,
-  // devDependencies included.
+  // gives the one-time converter's dependencies a dev-only exception. The
+  // published import and lock graphs still refuse both packages.
   const lockRaw: unknown = Bun.JSONC.parse(await Bun.file("bun.lock").text());
   const lock = isRecord(lockRaw) ? lockRaw : {};
   const lockedPackages = isRecord(lock.packages) ? lock.packages : {};

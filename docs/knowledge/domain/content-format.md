@@ -23,6 +23,8 @@ Tom, 2026-12-22:
   at every depth.
 - The format reads like a JSON version of the old XML: clean and flexible.
 - Nightfire stays free of education.
+- Public Nightfire work uses invented examples. Consumer-specific mappings and
+  adoption steps belong with the planner.
 - Improving Nightfire in any way is allowed. Nothing in the 0.x code is
   protected.
 - All consumers adopt 1.0 before Acowtancy's full launch, about two months on.
@@ -166,7 +168,9 @@ links, quotes, rules, and line breaks from two spaces or a backslash.
 
 - **Links.** `[text](address)`, `<https://…>`, and bare `http://`, `https://`,
   `www.` and email addresses, as GitHub markdown links them. Closing punctuation,
-  `;` and quotes included, stays outside a bare link.
+  `;` and quotes included, stays outside a bare link. A bare address immediately
+  after a quote, as in `"https://example.com"`, stays text. Write an inline link
+  to make that address clickable.
 - **Square brackets** are text unless they make an inline link. `[a][b]`, `[a][]`
   and `[a]` show as typed, so a formula can use them, and so does a `[^1]` that no
   footnote defines. None of these warns.
@@ -321,9 +325,13 @@ content carries up to 64.
 | --- | --- |
 | `markdown_marker` | Paired `**`, `__` or backticks, `](`, `\(`, or a line starting `# `, `- ` or `1. `, in plain text |
 | `newline` | A newline in plain text |
-| `tex_tab` | A tab in TeX |
+| `tex_tab` | A tab in TeX, with its position |
+| `tex_dollar` | An unescaped `$` in TeX, with its position. Write `\$` |
 | `image_undescribed` | An image with neither `alt` nor `decorative` |
 | `markdown_dollars` | `$$` displays literally outside code and maths |
+
+TeX warnings apply to inline maths, `math@1` and formulas inside Markdown fields.
+They keep the text as written.
 
 ## Limits
 

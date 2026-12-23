@@ -12,6 +12,9 @@ fixtures at the root.
 
 ## Install
 
+See the [1.0 candidate guide](docs/consumer-guide.md) for conversion and
+integration.
+
 After the first dual-language release, TypeScript consumers use:
 
 ```sh

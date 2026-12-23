@@ -75,6 +75,15 @@ export function sha256File(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+export function requirePublicationTag(version: string, config: unknown): void {
+  const expected = version.split("+", 1)[0]?.includes("-") ? "next" : "latest";
+  const tag = isRecord(config) ? config.tag : undefined;
+  if (tag === expected || (tag === undefined && expected === "latest")) {
+    return;
+  }
+  throw new Error("npm " + version + " requires publishConfig.tag " + expected);
+}
+
 export function parseTarballManifest(tarballPath: string): { name: string; version: string } {
   let raw: string;
   try {
@@ -98,6 +107,7 @@ export function parseTarballManifest(tarballPath: string): { name: string; versi
   if (typeof parsed.name !== "string" || typeof parsed.version !== "string") {
     throw new Error(`candidate tarball ${basename(tarballPath)} has no name/version`);
   }
+  requirePublicationTag(parsed.version, parsed.publishConfig);
   return { name: parsed.name, version: parsed.version };
 }
 

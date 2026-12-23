@@ -109,7 +109,7 @@
       {"code": "nightfire.markdown_marker", "pointer": "/body/2", "detail": "This is plain text, so \\( displays as written. For formatting, use styles, a link, maths or a list block."},
       {"code": "nightfire.markdown_marker", "pointer": "/body/3", "detail": "This is plain text, so # displays as written. For formatting, use styles, a link, maths or a list block."},
       {"code": "nightfire.newline", "pointer": "/body/4", "detail": "A newline here displays as a space. Write { \"break\": true } for a line break, or start another block."},
-      {"code": "nightfire.tex_tab", "pointer": "/body/5/tex", "detail": "This text holds the control character JSON reads \"\\t\" as. For TeX such as \\times, double the backslash: \"\\\\times\"."},
+      {"code": "nightfire.tex_tab", "pointer": "/body/5/tex", "detail": "Line 1, column 2. This text holds the control character JSON reads \"\\t\" as. For TeX such as \\times, double the backslash: \"\\\\times\"."},
       {"code": "nightfire.image_undescribed", "pointer": "/body/6", "detail": "Describe this image in \"alt\", or write \"decorative\": true."},
       {"code": "nightfire.markdown_marker", "pointer": "/body/7/items/0", "detail": "This is plain text, so 1. displays as written. For formatting, use styles, a link, maths or a list block."}
     ]
@@ -131,5 +131,6 @@
     "as": "demo.pair",
     "content": ["A", {"break": true}],
     "digest": "sha256:750e92d0b9484ea2dca38f371b86651eaf524e0497185662573d6478afd24332"
-  }
+  },
+  {"name":"TeX warnings in inline and display maths","as":"document","content":{"schema":"demo.lesson@1","body":[{"type":"paragraph@1","text":["Amount ",{"math":"x$4"}]},{"type":"math@1","tex":"cost \\\\$4 + $5"}]},"digest":"sha256:72a591f0352422681c6ec88d134ba6c2aaab4212dde2156f42401de2984b2c95","warnings":[{"code":"nightfire.tex_dollar","pointer":"/body/0/text/1/math","detail":"Line 1, column 2. Write \\$ for a dollar sign inside TeX."},{"code":"nightfire.tex_dollar","pointer":"/body/1/tex","detail":"Line 1, column 8. Write \\$ for a dollar sign inside TeX."},{"code":"nightfire.tex_dollar","pointer":"/body/1/tex","detail":"Line 1, column 13. Write \\$ for a dollar sign inside TeX."}]}
 ]

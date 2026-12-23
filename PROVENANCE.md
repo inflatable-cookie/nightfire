@@ -90,6 +90,18 @@ in `src/lib.rs`. Nightfire converts those events directly into typed content.
 Dialect checks, TeX delimiters and bare links are local. The bare link rules
 follow the [GFM specification](https://github.github.com/gfm/#autolinks-extension-).
 
+## Candidate converter
+
+The converter uses the exact Marked 18.3.0 lexer shipped by 0.7.8, from
+`src/Lexer.ts` and `src/Tokenizer.ts` in
+[Marked](https://github.com/markedjs/marked/tree/v18.3.0).
+It compares tokens with the 1.0 reading form. `entities` 9.0.0
+([decode.ts](https://github.com/fb55/entities/blob/v9.0.0/src/decode.ts))
+decodes the references that were resolved by HTML parsing in 0.x.
+Both are development dependencies for conversion only. The converter uses
+the frame address calculation from `ts/src/video/render-embed.ts` at
+`v0.7.8`. It compares strings and emits no markup.
+
 ## Static tooling
 
 Five devDependencies carry the TypeScript and Svelte static gates:

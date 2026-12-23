@@ -33,6 +33,10 @@ describe("tooling/check-boundaries", () => {
   });
 
   it("detects forbidden packages and their subpaths", () => {
+    expect(forbiddenPackageImport("source.ts", `import "marked";`)).toBe("marked");
+    expect(forbiddenPackageImport("source.ts", `import "entities/decode";`)).toBe(
+      "entities/decode"
+    );
     expect(forbiddenPackageImport("source.ts", `import "zod";`)).toBe("zod");
     expect(forbiddenPackageImport("source.ts", `import x from "zod/core";`)).toBe("zod/core");
     expect(forbiddenPackageImport("source.ts", `import x from "safe-package";`)).toBeUndefined();

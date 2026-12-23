@@ -7,12 +7,13 @@ use std::{
     path::Path,
 };
 
+use nightfire_json::refusal::RefusalCode;
 use serde_json::{json, Map, Value};
 
 use crate::{
     catalogue::{accepted, Catalogue, ReadyField},
     declare::{Field, Id, Kind, Parts, TextStyle, FLOW, INLINE},
-    limits,
+    limits, Code,
 };
 
 const JSON_SCHEMA_DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
@@ -167,6 +168,13 @@ fn generate_types(catalogue: &Catalogue) -> String {
         "export type StyledText = {\n  readonly text: string;\n  readonly styles: ReadonlyArray<TextStyle>;\n};\n\n",
     );
     out.push_str("export type InlineBreak = {\n  readonly break: true;\n};\n\n");
+    writeln!(
+        out,
+        "export type TexWarningCode = \"{}\" | \"{}\";\n",
+        Code::TexTab.as_str(),
+        Code::TexDollar.as_str()
+    )
+    .unwrap();
     out.push_str("export type InlineMath = {\n  readonly math: string;\n};\n\n");
     out.push_str(
         "export type LinkInlinePiece = string | StyledText | InlineBreak | InlineMath;\n\n",

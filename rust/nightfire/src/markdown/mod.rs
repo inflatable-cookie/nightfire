@@ -51,6 +51,7 @@ pub(crate) struct Parsed {
     pub(crate) blocks: Vec<Value>,
     pub(crate) positions: Vec<Position>,
     pub(crate) dollars: Option<Position>,
+    pub(crate) tex_warnings: Vec<(Code, Position, String)>,
 }
 
 /// GitHub's footnotes leave a marker nothing defines as text. The older form
@@ -103,6 +104,7 @@ pub(crate) fn parse(catalogue: &Catalogue, text: &str) -> Result<Parsed, Issue> 
             .unwrap_or_default(),
         positions,
         dollars: source.dollars,
+        tex_warnings: source.tex_warnings(),
     })
 }
 

@@ -117,6 +117,8 @@ codes! {
     Newline = "newline",
     /// Warning: a tab in TeX, usually an undoubled backslash.
     TexTab = "tex_tab",
+    /// Warning: an unescaped dollar sign in TeX.
+    TexDollar = "tex_dollar",
     /// Warning: an image with neither `alt` nor `decorative`.
     ImageUndescribed = "image_undescribed",
 }

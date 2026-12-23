@@ -7,6 +7,7 @@ import {
   CANDIDATE_SCHEMA,
   parseCandidateManifest,
   readNpmPublicationAuthority,
+  requirePublicationTag,
   sha256File
 } from "../../scripts/npm-publication";
 import { parseCliFlags } from "../../scripts/verify-npm-candidate";
@@ -58,6 +59,20 @@ describe("tooling/npm-publication", () => {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  });
+
+  it("requires next for a candidate and latest for a stable release", () => {
+    expect(() => requirePublicationTag("1.0.0-rc.1", { tag: "next" })).not.toThrow();
+    expect(() => requirePublicationTag("1.0.0-rc.1", undefined)).toThrow(
+      /requires publishConfig.tag next/
+    );
+    expect(() => requirePublicationTag("1.0.0-rc.1", { tag: "latest" })).toThrow(
+      /requires publishConfig.tag next/
+    );
+    expect(() => requirePublicationTag("1.0.0", { tag: "next" })).toThrow(
+      /requires publishConfig.tag latest/
+    );
+    expect(() => requirePublicationTag("1.0.0", undefined)).not.toThrow();
   });
 
   it("reads a well-formed candidate manifest", () => {

@@ -170,6 +170,22 @@ impl<'a> Source<'a> {
         )
     }
 
+    pub(super) fn tex_warnings(&self) -> Vec<(Code, Position, String)> {
+        self.formulas
+            .iter()
+            .flat_map(|formula| {
+                crate::tex::warnings(formula.tex).map(move |(offset, code, detail)| {
+                    (
+                        code,
+                        self.position(formula.original.start + 2 + offset),
+                        detail,
+                    )
+                })
+            })
+            .take(nightfire_json::refusal::MAX_CAUSES)
+            .collect()
+    }
+
     pub(super) fn position(&self, offset: usize) -> Position {
         let line = self.lines.partition_point(|&start| start <= offset) - 1;
         let start = self.lines[line];

@@ -20,7 +20,7 @@ use crate::{
     markdown::{self, Expansions, Position},
     shape::{self, Problem, Shape},
     syntax::{self, Address, STYLES},
-    tidy,
+    tex, tidy,
     upgrade::Sealed,
 };
 
@@ -838,6 +838,9 @@ impl<'a> Checker<'a> {
                 r"Double dollar signs display as written. Use \(a+b\) for inline maths or \[a+b\] on its own line.",
             ));
         }
+        for (code, position, detail) in parsed.tex_warnings {
+            self.warn(code, position.detail(&detail));
+        }
         let flow = &self.catalogue.markdown_accepts;
         let length = self.pointer.len();
         for (index, (block, position)) in parsed.blocks.iter().zip(parsed.positions).enumerate() {
@@ -879,8 +882,10 @@ impl<'a> Checker<'a> {
                     self.warn(Code::Newline, detail);
                 }
             }
-            TextStyle::Tex if words.contains('\t') => {
-                self.warn(Code::TexTab, shape::undoubled("t", "times"));
+            TextStyle::Tex if self.markdown_site.is_none() => {
+                for (offset, code, detail) in tex::warnings(words).take(MAX_CAUSES) {
+                    self.warn(code, tex::position(&words[..offset]).detail(&detail));
+                }
             }
             TextStyle::Plain | TextStyle::Code | TextStyle::Tex | TextStyle::Markdown => {}
         }

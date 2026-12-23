@@ -4,10 +4,20 @@
 // and the git-consumer proofs install from the pushed commit, so a dirty head
 // is either unprovable or lies about what was packed.
 
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
-import { readNpmPublicationAuthority } from "./npm-publication";
+import { readNpmPublicationAuthority, requirePublicationTag } from "./npm-publication";
+
+function isManifest(value: unknown): value is { version: string; publishConfig?: unknown } {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "version" in value &&
+    typeof value.version === "string"
+  );
+}
 
 if (import.meta.main) {
   const root = resolve(process.env.NIGHTFIRE_NPM_ROOT ?? process.cwd());
@@ -22,6 +32,16 @@ if (import.meta.main) {
       `admission requires a clean exact head; ${dirty.length} path(s) are modified or untracked:\n` +
         dirty.map((line) => `  ${line}`).join("\n")
     );
+  }
+
+  for (const entry of authority.packages) {
+    const manifest: unknown = JSON.parse(
+      readFileSync(join(root, entry.path, "package.json"), "utf8")
+    );
+    if (!isManifest(manifest)) {
+      throw new Error("Package " + entry.name + " must declare a version.");
+    }
+    requirePublicationTag(manifest.version, manifest.publishConfig);
   }
 
   const head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
