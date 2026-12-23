@@ -114,9 +114,13 @@
     };
   });
 
+  // When the last composition ended, on the clock events carry.
+  let composed = Number.NEGATIVE_INFINITY;
+
   function keydown(event: KeyboardEvent): void {
     // ProseMirror would take the Enter that ends a composition in WebKit for a new line.
-    const spent = isComposing(event) && !event.isComposing;
+    // It comes after the end but was pressed before it. Every other key is ProseMirror's.
+    const spent = isComposing(event) && !event.isComposing && event.timeStamp <= composed;
     if (spent || (single && event.key === "Enter" && !event.isComposing)) {
       event.preventDefault();
       event.stopPropagation();
@@ -148,6 +152,7 @@
   style:--nf-tools-top={`${toolsTop}px`}
   bind:this={host}
   onkeydowncapture={keydown}
+  oncompositionendcapture={({ timeStamp }) => { composed = timeStamp; }}
   onpastecapture={paste}
   role="presentation"
 >

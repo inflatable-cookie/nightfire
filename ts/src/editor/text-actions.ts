@@ -229,6 +229,22 @@ function join(
   });
 }
 
+type Key = Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
+
+const MEANT: Readonly<Record<string, string>> = {
+  insertParagraph: "Enter",
+  deleteContentBackward: "Backspace"
+};
+
+/**
+ * The key behind an edit the browser is about to make. An on-screen keyboard sends its
+ * keys without names, so only the edit says which one it was.
+ */
+export function keyBehind(event: InputEvent): Key | null {
+  const key = event.isComposing ? undefined : MEANT[event.inputType];
+  return key ? { key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false } : null;
+}
+
 /**
  * The keys a writing surface adds to ordinary typing. `node` is the paragraph with the
  * caret, or null in an empty field.
@@ -240,7 +256,7 @@ export function textKey(
   caret: Caret,
   /** How many lines the surface has. */
   lines: number,
-  event: KeyboardEvent
+  event: Key
 ): boolean {
   if (event.metaKey || event.ctrlKey || event.altKey) {
     return false;

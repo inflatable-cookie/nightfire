@@ -8,7 +8,7 @@
   import { isComposing } from "./keys";
   import Problems from "./Problems.svelte";
   import type { FocusTarget } from "./store.svelte";
-  import { textKey } from "./text-actions";
+  import { keyBehind, textKey } from "./text-actions";
   import { lineOf, pair } from "./writing";
   import type { Line } from "./writing";
   import WritingSurface from "./WritingSurface.svelte";
@@ -164,12 +164,31 @@
     }
   }
 
+  function beforeinput(event: InputEvent): void {
+    const caret = surface?.caret();
+    const key = keyBehind(event);
+    if (!caret || !key) {
+      return;
+    }
+    const node = blocks[caret.line] ?? null;
+    if (textKey(store, list, node, caret, Math.max(1, blocks.length), key)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
   function frame(node: EditorNode) {
     return (element: HTMLElement) => store.places.registerFrame(node, element);
   }
 </script>
 
-<div class="nf-run" bind:this={wrapper} role="presentation" onkeydowncapture={keydown}>
+<div
+  class="nf-run"
+  bind:this={wrapper}
+  role="presentation"
+  onkeydowncapture={keydown}
+  onbeforeinputcapture={beforeinput}
+>
   <WritingSurface
     bind:this={surface}
     {lines}

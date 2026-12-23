@@ -36,7 +36,10 @@ export type ReadResult = ReadSuccess | CheckFailure;
 
 export type OpenSuccess = {
   readonly ok: true;
-  /** The editing form. Blocks the catalogue can't read are exactly as stored. */
+  /**
+   * The editing form. Blocks the catalogue can't read keep their content and digest,
+   * with their keys in the checker's order.
+   */
   readonly current: unknown;
   /** Why this can't be saved yet. Pointers are into `current`. */
   readonly causes: ReadonlyArray<Cause>;

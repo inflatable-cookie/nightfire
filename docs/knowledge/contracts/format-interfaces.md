@@ -366,7 +366,10 @@ its name, position and depth.
 - At the top level, Escape on a block is left to the host.
 - While an input method is composing, every key belongs to it, including the Enter that
   chooses a word. WebKit sends that Enter after the composition has ended, with key code
-  229, so the editor looks for both.
+  229 and the time it was pressed, which is before the end. Only that key is stopped.
+- Every other key with code 229 reaches the text. An Android on-screen keyboard sends all
+  its keys that way, with no name, so there Enter and Backspace are known by the edit
+  they ask for (`beforeinput`).
 - After a delete, focus goes to the next block, then the previous, then the
   parent. A move keeps focus on the moved block and is announced.
 - Every action also has a button. There is no dragging. It would be an extra, never

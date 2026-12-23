@@ -4,12 +4,16 @@ export type Caret = { line: number; from: number; to: number };
 const isBreak = (node: Node): boolean =>
   node instanceof HTMLBRElement && !node.classList.contains("ProseMirror-trailingBreak");
 
+/** What the surface shows but nobody wrote, such as the words in an empty field. */
+const isShown = (node: Node): boolean =>
+  node instanceof HTMLElement && node.getAttribute("contenteditable") === "false";
+
 /** How many characters lie before a point. A line break counts as one. */
 function measure(line: Node, container: Node, offset: number): number {
   let total = 0;
   let done = false;
   const visit = (node: Node): void => {
-    if (done) {
+    if (done || isShown(node)) {
       return;
     }
     if (node === container && node.nodeType === Node.TEXT_NODE) {
@@ -70,6 +74,9 @@ export function writeCaret(root: HTMLElement, line: number, at: number): void {
   let left = at;
   const find = (node: Node): [Node, number] | null => {
     for (const [index, child] of [...node.childNodes].entries()) {
+      if (isShown(child)) {
+        continue;
+      }
       if (child.nodeType === Node.TEXT_NODE) {
         const size = child.textContent?.length ?? 0;
         if (left <= size) {

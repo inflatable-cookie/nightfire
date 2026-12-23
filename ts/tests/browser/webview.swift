@@ -5,8 +5,8 @@ import AppKit
 import WebKit
 
 final class InputMethod: NSTextInputContext {
-  /// What the next keys do: marked text to show, or text to put in.
-  var script: [(mark: String?, insert: String?)] = []
+  /// What the next keys do: marked text to show, text to put in, or a command to run.
+  var script: [(mark: String?, insert: String?, command: String?)] = []
 
   // WebKit asks this before it handles a key itself.
   @objc(handleEventByInputMethod:completionHandler:)
@@ -19,6 +19,8 @@ final class InputMethod: NSTextInputContext {
       client.setMarkedText(mark, selectedRange: end, replacementRange: nowhere)
     } else if let insert = step.insert {
       client.insertText(insert, replacementRange: nowhere)
+    } else if let command = step.command {
+      client.doCommand(by: NSSelectorFromString(command))
     }
     done(true)
   }
@@ -74,9 +76,10 @@ struct Command: Decodable {
   var key: UInt16?
   var characters: String?
   var modifiers: [String]?
-  /// What the input method does with the key: text to mark, or to put in.
+  /// What the input method does with the key: text to mark or put in, or a command.
   var mark: String?
   var insert: String?
+  var command: String?
   /// A click at x and y from the top left.
   var x: Double?
   var y: Double?
@@ -132,8 +135,8 @@ final class Host: NSObject, WKNavigationDelegate {
         }
       }
     } else if let key = command.key {
-      if command.mark != nil || command.insert != nil {
-        page.method?.script = [(command.mark, command.insert)]
+      if command.mark != nil || command.insert != nil || command.command != nil {
+        page.method?.script = [(command.mark, command.insert, command.command)]
       }
       press(key, command)
       answer(true)

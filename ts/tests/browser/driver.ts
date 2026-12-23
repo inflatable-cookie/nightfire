@@ -25,12 +25,14 @@ export class Driver {
   #stop: (() => Promise<void>) | null = null;
 
   /** Starts the engine for a test file, and fails any test in which the page threw. */
-  constructor() {
+  constructor({ phone = false } = {}) {
     beforeAll(async () => {
       const served = await servePage();
       this.#stop = served.stop;
       this.#hands =
-        engine === "webview" ? await webview(served.url) : await playwright(engine, served.url);
+        engine === "webview"
+          ? await webview(served.url)
+          : await playwright(engine, served.url, phone);
       await this.run(async () => {
         while (!document.body.dataset.ready) {
           await new Promise((next) => {
@@ -92,6 +94,28 @@ export class Driver {
   async type(words: string): Promise<void> {
     await this.hands.type(words);
     await this.settle();
+  }
+
+  /** Taps the keys of an on-screen keyboard. */
+  async tap(...keys: ReadonlyArray<string>): Promise<void> {
+    for (const key of keys) {
+      await this.hands.tap(key);
+      await this.settle();
+    }
+  }
+
+  /** Notes the code of each key that gets as far as the focused text. */
+  async listen(): Promise<void> {
+    await this.run(() => {
+      window.proof.heard = [];
+      document.activeElement?.addEventListener("keydown", (event) => {
+        window.proof.heard.push((event as KeyboardEvent).keyCode);
+      });
+    });
+  }
+
+  heard(): Promise<Array<number>> {
+    return this.run(() => window.proof.heard);
   }
 
   async compose(states: ReadonlyArray<string>, text: string): Promise<void> {

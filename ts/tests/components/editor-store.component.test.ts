@@ -113,95 +113,106 @@ function edit(
 }
 
 describe("any run of changes", () => {
-  const made = new Set<string>();
+  const seeds = Array.from({ length: 12 }, (_, at) => at + 1);
+  const done = new Map<number, ReadonlySet<string>>();
 
-  it.each(Array.from({ length: 12 }, (_, at) => at + 1))(
-    "undoes and redoes exactly (seed %d)",
-    (seed) => {
-      const next = seeded(seed * 7919);
-      const store = new EditorStore({ catalogue });
-      store.open(START);
-      const first = JSON.stringify(store.content());
-      expect(holograms(first)).toHaveLength(1);
-      // Every step on the way, by how much history it has.
-      const states = [first];
-      let clip: Clip | null = null;
-      for (let turn = 0; turn < 100; turn += 1) {
-        const blocks = store.root ? everyBlock(store.root) : [];
-        const block = blocks[next(Math.max(1, blocks.length))];
-        if (!block) {
-          break;
-        }
-        const by = next(2) === 0 ? -1 : 1;
-        const list = listOf(block);
-        switch (next(14)) {
-          case 0:
-            store.move(block, by);
-            break;
-          case 1:
-          case 2:
-            store.step(block, by);
-            break;
-          case 3:
-            store.duplicate(block);
-            break;
-          case 4:
-            store.remove(block);
-            break;
-          case 5:
-            clip = store.copy(block);
-            break;
-          case 6:
-            if (clip) {
-              store.paste(clip, block);
-            } else if (list) {
-              const types = store.choices(list);
-              const type = types[next(Math.max(1, types.length))];
-              if (type) {
-                store.insert(list, 0, [store.create(type)]);
-              }
-            }
-            break;
-          case 7:
-            // Back a little and on again, in the middle of everything else.
-            if (store.undo()) {
-              store.redo();
-            }
-            break;
-          default:
-            made.add(edit(store, block, next) ?? "nothing");
-        }
-        // Whatever happened, each block is where its parent says, and it opens as it is.
-        for (const each of store.root ? everyBlock(store.root) : []) {
-          expect(store.isHere(each)).toBe(true);
-          expect(depthOf(each)).toBeLessThanOrEqual(32);
-        }
-        const now = JSON.stringify(store.content());
-        const again = new EditorStore({ catalogue });
-        again.open(JSON.parse(now));
-        expect(JSON.stringify(again.content())).toBe(now);
-        again.close();
-        states.push(now);
-      }
-      const last = JSON.stringify(store.content());
-      const back: Array<string> = [last];
-      while (store.undo()) {
-        back.push(JSON.stringify(store.content()));
-      }
-      expect(back.at(-1)).toBe(first);
-      // Undo stops only at states that were really there.
-      expect(back.filter((state) => !states.includes(state))).toEqual([]);
-      const forward = [first];
-      while (store.redo()) {
-        forward.push(JSON.stringify(store.content()));
-      }
-      expect(forward).toEqual([...back].reverse());
-      expect(forward.at(-1)).toBe(last);
-      store.close();
+  /** Makes a hundred changes, and tells which kinds. Each seed is run once. */
+  function run(seed: number): ReadonlySet<string> {
+    const before = done.get(seed);
+    if (before) {
+      return before;
     }
-  );
+    const made = new Set<string>();
+    const next = seeded(seed * 7919);
+    const store = new EditorStore({ catalogue });
+    store.open(START);
+    const first = JSON.stringify(store.content());
+    expect(holograms(first)).toHaveLength(1);
+    // Every step on the way, by how much history it has.
+    const states = [first];
+    let clip: Clip | null = null;
+    for (let turn = 0; turn < 100; turn += 1) {
+      const blocks = store.root ? everyBlock(store.root) : [];
+      const block = blocks[next(Math.max(1, blocks.length))];
+      if (!block) {
+        break;
+      }
+      const by = next(2) === 0 ? -1 : 1;
+      const list = listOf(block);
+      switch (next(14)) {
+        case 0:
+          store.move(block, by);
+          break;
+        case 1:
+        case 2:
+          store.step(block, by);
+          break;
+        case 3:
+          store.duplicate(block);
+          break;
+        case 4:
+          store.remove(block);
+          break;
+        case 5:
+          clip = store.copy(block);
+          break;
+        case 6:
+          if (clip) {
+            store.paste(clip, block);
+          } else if (list) {
+            const types = store.choices(list);
+            const type = types[next(Math.max(1, types.length))];
+            if (type) {
+              store.insert(list, 0, [store.create(type)]);
+            }
+          }
+          break;
+        case 7:
+          // Back a little and on again, in the middle of everything else.
+          if (store.undo()) {
+            store.redo();
+          }
+          break;
+        default:
+          made.add(edit(store, block, next) ?? "nothing");
+      }
+      // Whatever happened, each block is where its parent says, and it opens as it is.
+      for (const each of store.root ? everyBlock(store.root) : []) {
+        expect(store.isHere(each)).toBe(true);
+        expect(depthOf(each)).toBeLessThanOrEqual(32);
+      }
+      const now = JSON.stringify(store.content());
+      const again = new EditorStore({ catalogue });
+      again.open(JSON.parse(now));
+      expect(JSON.stringify(again.content())).toBe(now);
+      again.close();
+      states.push(now);
+    }
+    const last = JSON.stringify(store.content());
+    const back: Array<string> = [last];
+    while (store.undo()) {
+      back.push(JSON.stringify(store.content()));
+    }
+    expect(back.at(-1)).toBe(first);
+    // Undo stops only at states that were really there.
+    expect(back.filter((state) => !states.includes(state))).toEqual([]);
+    const forward = [first];
+    while (store.redo()) {
+      forward.push(JSON.stringify(store.content()));
+    }
+    expect(forward).toEqual([...back].reverse());
+    expect(forward.at(-1)).toBe(last);
+    store.close();
+    done.set(seed, made);
+    return made;
+  }
 
-  it("made every kind of change", () => {
+  it.each(seeds)("undoes and redoes exactly (seed %d)", (seed) => {
+    run(seed);
+  });
+
+  it("makes every kind of change", () => {
+    const made = new Set(seeds.flatMap((seed) => [...run(seed)]));
     expect([...made].sort()).toEqual(["id", "join", "merge", "nothing", "part", "split", "type"]);
   });
 });

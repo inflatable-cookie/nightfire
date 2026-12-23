@@ -94,6 +94,8 @@ A missing engine fails the run. What each can't show:
 
 - `webview` scripts its input method and selects with Shift and a click, not a drag. Its
   names are not checked, and neither are Firefox's: no tool offers them.
+- On-screen keys are imitated: Chromium's and the web view's go through the engine's own
+  input, Firefox's and WebKit's are made in the page. No engine here is a phone.
 - Playwright's Firefox composes in one step, and its WebKit only inserts the text.
 
 ## Cross-repository rule
