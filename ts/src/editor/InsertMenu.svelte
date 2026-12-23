@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { createStableId } from "../dom";
   import type { MenuPlace } from "./context";
+  import { isComposing } from "./keys";
   import type { EditorNode } from "./nodes.svelte";
   import type { EditorStore } from "./store.svelte";
 
@@ -59,6 +60,9 @@
 
   function keydown(event: KeyboardEvent): void {
     event.stopPropagation();
+    if (isComposing(event)) {
+      return;
+    }
     if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       onClose(true);
@@ -67,7 +71,7 @@
       const by = event.key === "ArrowDown" ? 1 : -1;
       chosen = found.length === 0 ? 0 : (chosen + by + found.length) % found.length;
       menu.querySelectorAll("[role=option]")[chosen]?.scrollIntoView?.({ block: "nearest" });
-    } else if (event.key === "Enter" && !event.isComposing) {
+    } else if (event.key === "Enter") {
       event.preventDefault();
       insert(found[chosen]);
     } else if (event.key === "Backspace" && sought === "") {
@@ -115,10 +119,11 @@
       >
         {store.typeLabel(type)}
       </li>
-    {:else}
-      <li class="nf-menu__none">Nothing by that name fits here.</li>
     {/each}
   </ul>
+  <p class="nf-menu__none" role="status">
+    {found.length === 0 ? "Nothing by that name fits here." : ""}
+  </p>
 </div>
 
 <style>
@@ -162,6 +167,11 @@
   }
   .nf-menu__none {
     color: var(--_nf-color-text-muted);
-    cursor: default;
+    margin: 0;
+    padding: 0 var(--_nf-space-3) var(--_nf-space-2);
+  }
+  /* Not hidden: a screen reader says only what changes in something it can see. */
+  .nf-menu__none:empty {
+    padding: 0;
   }
 </style>

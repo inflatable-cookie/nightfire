@@ -1,13 +1,29 @@
 import { tick } from "svelte";
 import type { Cause, NightfireCatalogue } from "../wasm";
 import type { Caret } from "./caret";
-import { Declarations, humanise, isObject, nameOf } from "./declarations";
+import { Declarations, humanise, nameOf, ROOT_FIELD } from "./declarations";
 import type { FieldData, KindOf, RootData } from "./declarations";
 import { blankBlock, blankPart, newId, singular } from "./blank";
 import { blocksFrom, clipOf, renameIds } from "./clipboard";
 import type { Clip } from "./clipboard";
-import { EditorNode, joined, Loader, toJson, withValues } from "./nodes.svelte";
-import type { FieldValue, NodeState, Piece, Place } from "./nodes.svelte";
+import { joined, Loader, toJson, withValues } from "./nodes.svelte";
+import type { EditorNode, FieldValue, NodeState, Piece, Place } from "./nodes.svelte";
+import { Places } from "./places";
+import {
+  blockOf,
+  blocksIn,
+  countOf,
+  depthOf,
+  everyBlock,
+  heightOf,
+  idsIn,
+  isUnder,
+  listOf,
+  listsIn,
+  nodeAt,
+  parentBlock
+} from "./tree";
+import type { List } from "./tree";
 
 /** Where to put the focus once a change is on the page. */
 export type FocusTarget =
@@ -17,8 +33,6 @@ export type FocusTarget =
   | { node: EditorNode; at: "start" | "end" }
   /** A place in a paragraph's text, in characters. */
   | { node: EditorNode; at: number };
-
-export type Entry = (at: "start" | "end" | number) => boolean;
 
 export type Problem = { cause: Cause; warning: boolean };
 
@@ -42,10 +56,10 @@ export type StoreOptions = {
 
 const MERGE_MS = 1000;
 const HISTORY = 500;
+/** How long to wait after a change before checking. */
 const CHECK_MS = 250;
-
-/** A child field or sentence, and the block or part that holds it. */
-export type List = Place & { kind: KindOf<"children"> | KindOf<"inline"> };
+/** A check of a long document waits this many times as long as the last one took. */
+const CHECK_PAUSE = 8;
 
 /**
  * The document being edited, its one undo history, and which block has the focus.
@@ -73,9 +87,10 @@ export class EditorStore {
   #undo: Array<Step> = $state.raw([]);
   #redo: Array<Step> = $state.raw([]);
   #timer: ReturnType<typeof setTimeout> | undefined;
-  readonly #frames = new Map<EditorNode, HTMLElement>();
-  readonly #entries = new Map<EditorNode, Entry>();
-  readonly #empty = new Map<EditorNode, Map<string, () => boolean>>();
+  /** How long the last check took, in milliseconds. */
+  #cost = 0;
+  /** Where each block is on the page. */
+  readonly places = new Places();
   /** The editor on the page. */
   element: HTMLElement | null = null;
   /** The selection in the current writing surface. */
@@ -89,7 +104,7 @@ export class EditorStore {
     ] as const) {
       for (const cause of causes) {
         const at = this.at(cause.pointer);
-        const node = (at && this.blockOf(at)) ?? at;
+        const node = (at && blockOf(at)) ?? at;
         if (node) {
           found.set(node, [...(found.get(node) ?? []), { cause, warning }]);
         }
@@ -125,7 +140,7 @@ export class EditorStore {
     this.root = this.rootData && this.loader.root(this.rootData, opened.current);
     this.causes = opened.causes;
     this.warnings = opened.warnings;
-    this.current = this.root && (this.blocksIn(this.root)[0] ?? null);
+    this.current = this.root && (blocksIn(this.root)[0] ?? null);
     this.version += 1;
   }
 
@@ -144,6 +159,7 @@ export class EditorStore {
   /** Checks now, and shows what is wrong beside each block. */
   check(): boolean {
     clearTimeout(this.#timer);
+    const started = performance.now();
     const content = this.content();
     if (content === undefined) {
       return false;
@@ -153,8 +169,10 @@ export class EditorStore {
       field === undefined
         ? this.catalogue.openDocument(content)
         : this.catalogue.openField(field, content);
-    this.causes = opened.ok ? opened.causes : opened.refusal.causes;
-    this.warnings = opened.ok ? opened.warnings : [];
+    // Every block looks at these, so leave them alone while they say the same.
+    this.causes = kept(this.causes, opened.ok ? opened.causes : opened.refusal.causes);
+    this.warnings = kept(this.warnings, opened.ok ? opened.warnings : []);
+    this.#cost = performance.now() - started;
     return this.causes.length === 0;
   }
 
@@ -211,13 +229,12 @@ export class EditorStore {
       merge !== null &&
       last?.merge === merge &&
       now - last.at < MERGE_MS &&
-      this.#redo.length === 0 &&
-      patches.every(({ node }) => last.patches.some((patch) => patch.node === node));
+      this.#redo.length === 0;
     if (joins && last) {
-      const merged = last.patches.map((patch) => ({
-        ...patch,
-        after: next.get(patch.node) ?? patch.after
-      }));
+      const merged = [
+        ...last.patches.map((patch) => ({ ...patch, after: next.get(patch.node) ?? patch.after })),
+        ...patches.filter(({ node }) => !last.patches.some((patch) => patch.node === node))
+      ];
       this.#undo = [...this.#undo.slice(0, -1), { ...step, patches: merged, before: last.before }];
     } else {
       this.#undo = [...this.#undo, step].slice(-HISTORY);
@@ -238,7 +255,7 @@ export class EditorStore {
     const last = this.#undo.at(-1);
     if (target && last) {
       this.#undo = [...this.#undo.slice(0, -1), { ...last, after: target }];
-      this.select(this.blockOf(target.node));
+      this.select(blockOf(target.node));
     }
   }
 
@@ -303,8 +320,8 @@ export class EditorStore {
     if (target && this.isHere(target.node)) {
       this.focus(target);
     } else {
-      const block = (first && this.isHere(first) ? this.blockOf(first) : null) ?? this.first();
-      const [list] = this.root ? this.#lists(this.root) : [];
+      const block = (first && this.isHere(first) ? blockOf(first) : null) ?? this.first();
+      const [list] = this.root ? listsIn(this.root) : [];
       if (block) {
         this.focusBlock(block);
       } else if (list) {
@@ -326,9 +343,13 @@ export class EditorStore {
       this.current = this.first();
     }
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => {
-      this.check();
-    }, CHECK_MS);
+    // At the block limit a check takes longer than a letter, so it waits for a real pause.
+    this.#timer = setTimeout(
+      () => {
+        this.check();
+      },
+      Math.max(CHECK_MS, this.#cost * CHECK_PAUSE)
+    );
     this.#options.onChange?.();
   }
 
@@ -354,70 +375,39 @@ export class EditorStore {
 
   /** Whether a node is still in the document. */
   isHere(node: EditorNode): boolean {
-    let at: EditorNode = node;
-    while (at.parent) {
-      const { node: parent, field } = at.parent;
-      if (!parent.nodes(field).includes(at)) {
-        return false;
-      }
-      at = parent;
-    }
-    return at === this.root;
-  }
-
-  /** The nearest block that holds this node, or the node itself if it is one. */
-  blockOf(node: EditorNode): EditorNode | null {
-    let at: EditorNode | null = node;
-    while (at && at.kind !== "block") {
-      at = at.parent?.node ?? null;
-    }
-    return at;
-  }
-
-  parentBlock(node: EditorNode): EditorNode | null {
-    return node.parent ? this.blockOf(node.parent.node) : null;
-  }
-
-  /** The child field or sentence a block sits in. */
-  listOf(node: EditorNode): List | null {
-    if (!node.parent) {
-      return null;
-    }
-    const kind = node.parent.node.field(node.parent.field)?.kind;
-    return kind?.kind === "children" || kind?.kind === "inline" ? { ...node.parent, kind } : null;
-  }
-
-  /** Every block directly inside a node, through its parts, in order. */
-  blocksIn(node: EditorNode): Array<EditorNode> {
-    return node.state.fields.flatMap(({ name }) =>
-      node.nodes(name).flatMap((inner) => (inner.kind === "block" ? [inner] : this.blocksIn(inner)))
-    );
+    return isUnder(this.root, node);
   }
 
   /** The blocks beside this one, in every field of the same parent. */
   level(node: EditorNode): Array<EditorNode> {
-    const parent = this.parentBlock(node) ?? this.root;
-    return parent ? this.blocksIn(parent) : [];
+    const parent = parentBlock(node) ?? this.root;
+    return parent ? blocksIn(parent) : [];
   }
 
   first(): EditorNode | null {
-    return (this.root && this.blocksIn(this.root)[0]) ?? null;
+    return (this.root && blocksIn(this.root)[0]) ?? null;
   }
 
-  /** How many blocks deep a node is. A block at the top is 1. */
-  depth(node: EditorNode): number {
-    let depth = 0;
-    for (let at: EditorNode | null = this.blockOf(node); at; at = this.parentBlock(at)) {
-      depth += 1;
+  /** The block before or after this one as the page reads, at any level. */
+  beside(node: EditorNode, by: -1 | 1): EditorNode | null {
+    const all = this.root ? everyBlock(this.root) : [];
+    return all[all.indexOf(node) + by] ?? null;
+  }
+
+  /** The node a pointer names, or the nearest one that holds it. */
+  at(pointer: string): EditorNode | null {
+    const steps = pointer
+      .split("/")
+      .slice(1)
+      .map((step) => step.replaceAll("~1", "/").replaceAll("~0", "~"));
+    if (this.rootData?.schema === null) {
+      steps.unshift(ROOT_FIELD);
     }
-    return depth;
+    return this.root && nodeAt(this.root, steps);
   }
 
-  #height(node: EditorNode): number {
-    const inner = node.state.sealed
-      ? sealedHeight(node.state.sealed)
-      : Math.max(0, ...this.blocksIn(node).map((block) => this.#height(block)));
-    return inner + 1;
+  ids(): Set<string> {
+    return idsIn(this.root);
   }
 
   label(node: EditorNode): string {
@@ -433,16 +423,15 @@ export class EditorStore {
   }
 
   fieldLabel(owner: EditorNode, field: string): string {
-    const block = this.blockOf(owner);
+    const block = blockOf(owner);
     const name = block ? nameOf(block.state.type) : nameOf(this.rootData?.schema ?? "");
     return this.#options.labels?.[`${name}.${field}`] ?? humanise(field);
   }
 
   /** "Tip, 2 of 5, level 3". */
   describe(node: EditorNode): string {
-    const list = this.listOf(node);
-    const beside = list ? list.node.nodes(list.field) : [node];
-    return `${this.label(node)}, ${beside.indexOf(node) + 1} of ${beside.length}, level ${this.depth(node)}`;
+    const { at, of } = countOf(node);
+    return `${this.label(node)}, ${at} of ${of}, level ${depthOf(node)}`;
   }
 
   // ---- What may go where ----
@@ -461,7 +450,7 @@ export class EditorStore {
     if (!same && count >= list.kind.max) {
       return "This place is full.";
     }
-    if (this.depth(list.node) + this.#height(block) > rootData.maxDepth) {
+    if (depthOf(list.node) + heightOf(block) > rootData.maxDepth) {
       return `${name} would be nested too deep here.`;
     }
     return null;
@@ -475,13 +464,13 @@ export class EditorStore {
     const name = nameOf(block.state.type);
     return this.declarations.knows(name)
       ? this.declarations.takes(list.kind.accepts, name) && this.#allowedInside(root, block)
-      : list.kind.kind === (this.listOf(block)?.kind.kind ?? "children");
+      : list.kind.kind === (listOf(block)?.kind.kind ?? "children");
   }
 
   #allowedInside(root: RootData, block: EditorNode): boolean {
     return (
       this.declarations.allowed(root, block.state.type) &&
-      this.blocksIn(block).every(
+      blocksIn(block).every(
         (inner) =>
           !this.declarations.knows(nameOf(inner.state.type)) || this.#allowedInside(root, inner)
       )
@@ -498,12 +487,12 @@ export class EditorStore {
     const { rootData } = this;
     const held = list.node.state.values[list.field];
     const count = Array.isArray(held) ? held.length : 0;
-    if (!rootData || count >= list.kind.max || this.depth(list.node) >= rootData.maxDepth) {
+    if (!rootData || count >= list.kind.max || depthOf(list.node) >= rootData.maxDepth) {
       return [];
     }
     return this.declarations
       .choices(list.kind.accepts, rootData)
-      .filter((type) => this.#fits(type, this.depth(list.node) + 1, rootData, new Set()));
+      .filter((type) => this.#fits(type, depthOf(list.node) + 1, rootData, new Set()));
   }
 
   /** Whether a new block and what it must hold stay inside the depth limit. */
@@ -565,7 +554,7 @@ export class EditorStore {
 
   /** Swaps a block for another in the same place. */
   replace(node: EditorNode, block: EditorNode): void {
-    const list = this.listOf(node);
+    const list = listOf(node);
     if (list) {
       const index = this.items(list).indexOf(node);
       this.change(new Map([[list.node, this.#spliced(list, index, 1, [block])]]), {
@@ -576,14 +565,14 @@ export class EditorStore {
   }
 
   remove(node: EditorNode): void {
-    const list = this.listOf(node);
+    const list = listOf(node);
     if (!list) {
       return;
     }
     const name = this.label(node);
     const beside = list.node.nodes(list.field);
     const at = beside.indexOf(node);
-    const next = beside[at + 1] ?? beside[at - 1] ?? this.parentBlock(node);
+    const next = beside[at + 1] ?? beside[at - 1] ?? parentBlock(node);
     this.change(
       new Map([[list.node, this.#spliced(list, this.items(list).indexOf(node), 1, [])]]),
       next ? { focus: { node: next, at: "block" } } : {}
@@ -623,7 +612,7 @@ export class EditorStore {
 
   /** What moves when a block does: a block alone in a list item takes the item along. */
   #row(node: EditorNode): (Place & { item: EditorNode; items: ReadonlyArray<Piece> }) | null {
-    const list = this.listOf(node);
+    const list = listOf(node);
     if (!list) {
       return null;
     }
@@ -666,14 +655,14 @@ export class EditorStore {
     node: EditorNode,
     by: -1 | 1
   ): { list: List; index: number; into: EditorNode | null } | null {
-    const list = this.listOf(node);
+    const list = listOf(node);
     if (!list) {
       return null;
     }
     const beside = list.node.nodes(list.field);
     const neighbour = beside[beside.indexOf(node) + by];
     if (neighbour) {
-      const places = this.#lists(neighbour);
+      const places = listsIn(neighbour);
       if (by < 0) {
         places.reverse();
       }
@@ -684,29 +673,17 @@ export class EditorStore {
       }
     }
     // Past anything between that would not take it, such as a list item.
-    const parent = this.parentBlock(node);
-    const outer = parent && this.listOf(parent);
+    const parent = parentBlock(node);
+    const outer = parent && listOf(parent);
     if (!parent || !outer || this.refusal(outer, node, { moving: true }) !== null) {
       return null;
     }
     return { list: outer, index: this.items(outer).indexOf(parent) + (by < 0 ? 0 : 1), into: null };
   }
 
-  /** The child fields of one block, through its parts, in order. */
-  #lists(node: EditorNode): Array<List> {
-    return node.state.fields.flatMap(({ name, kind }) => {
-      if (kind.kind === "children") {
-        return [{ node, field: name, kind }];
-      }
-      return kind.kind === "parts" || kind.kind === "variants"
-        ? node.nodes(name).flatMap((part) => this.#lists(part))
-        : [];
-    });
-  }
-
   /** Moves a block into the one beside it, or out of its parent. */
   step(node: EditorNode, by: -1 | 1): boolean {
-    const from = this.listOf(node);
+    const from = listOf(node);
     const to = this.across(node, by);
     if (!from || !to) {
       this.say(`${this.label(node)} can't move in or out here`);
@@ -727,7 +704,7 @@ export class EditorStore {
 
   /** Adds a copy after a block. */
   duplicate(node: EditorNode): void {
-    const list = this.listOf(node);
+    const list = listOf(node);
     if (list) {
       this.#paste(list, this.items(list).indexOf(node) + 1, clipOf(node), node);
     }
@@ -753,7 +730,7 @@ export class EditorStore {
 
   /** Pastes after a block, or into the document where it is empty. */
   paste(clip: Partial<Clip>, after: EditorNode | null = this.current): boolean {
-    const list = after ? this.listOf(after) : this.root && (this.#lists(this.root)[0] ?? null);
+    const list = after ? listOf(after) : this.root && (listsIn(this.root)[0] ?? null);
     if (!list) {
       return false;
     }
@@ -786,61 +763,7 @@ export class EditorStore {
     return true;
   }
 
-  // ---- Problems ----
-
-  /** The node a pointer names, or the nearest one that holds it. */
-  at(pointer: string): EditorNode | null {
-    const { root } = this;
-    if (!root) {
-      return null;
-    }
-    const steps = pointer
-      .split("/")
-      .slice(1)
-      .map((step) => step.replaceAll("~1", "/").replaceAll("~0", "~"));
-    if (this.rootData?.schema === null) {
-      steps.unshift("root");
-    }
-    let node = root;
-    for (let index = 0; index < steps.length; index += 1) {
-      const value = node.state.values[steps[index] ?? ""];
-      if (value instanceof EditorNode) {
-        node = value;
-        continue;
-      }
-      const item: unknown = Array.isArray(value) ? value[Number(steps[index + 1])] : undefined;
-      if (!(item instanceof EditorNode)) {
-        // A short part is a string, so a cause about its words stops here.
-        break;
-      }
-      node = item;
-      index += 1;
-    }
-    return node;
-  }
-
   // ---- IDs ----
-
-  /** Every ID in use, including those inside blocks kept as they are. */
-  ids(): Set<string> {
-    const found = new Set<string>();
-    const visit = (node: EditorNode): void => {
-      if (node.state.sealed) {
-        sealedIds(node.state.sealed, found);
-        return;
-      }
-      if (node.state.id !== undefined) {
-        found.add(node.state.id);
-      }
-      for (const { name } of node.state.fields) {
-        node.nodes(name).forEach(visit);
-      }
-    };
-    if (this.root) {
-      visit(this.root);
-    }
-    return found;
-  }
 
   giveId(node: EditorNode): void {
     this.setId(node, newId(nameOf(node.state.type) || "item", this.ids()));
@@ -848,42 +771,11 @@ export class EditorStore {
 
   // ---- Focus ----
 
-  /** A block's frame says where it is on the page. Call the result to forget it. */
-  registerFrame(node: EditorNode, element: HTMLElement): () => void {
-    this.#frames.set(node, element);
-    return () => {
-      if (this.#frames.get(node) === element) {
-        this.#frames.delete(node);
-      }
-    };
-  }
-
-  /** A field that can take the focus for a block. */
-  registerEntry(node: EditorNode, entry: Entry): () => void {
-    this.#entries.set(node, entry);
-    return () => {
-      if (this.#entries.get(node) === entry) {
-        this.#entries.delete(node);
-      }
-    };
-  }
-
-  /** The surface that stands in for an empty child field. */
-  registerEmpty(list: List, entry: () => boolean): () => void {
-    const fields = this.#empty.get(list.node) ?? new Map<string, () => boolean>();
-    this.#empty.set(list.node, fields.set(list.field, entry));
-    return () => {
-      if (fields.get(list.field) === entry) {
-        fields.delete(list.field);
-      }
-    };
-  }
-
   /** Puts the focus in an empty child field. */
   enterEmpty(list: List): void {
-    this.select(this.blockOf(list.node));
+    this.select(blockOf(list.node));
     void tick().then(() => {
-      this.#empty.get(list.node)?.get(list.field)?.();
+      this.places.enterEmpty(list);
     });
   }
 
@@ -897,30 +789,9 @@ export class EditorStore {
     }
   }
 
-  /** The block a frame on the page belongs to. */
-  frameNode(element: Element | null): EditorNode | null {
-    const frame = element?.closest("[data-nightfire-frame]");
-    for (const [node, found] of this.#frames) {
-      if (found === frame) {
-        return node;
-      }
-    }
-    return null;
-  }
-
-  /** The block before or after this one as the page reads, at any level. */
-  beside(node: EditorNode, by: -1 | 1): EditorNode | null {
-    const all = this.root ? this.#everyBlock(this.root) : [];
-    return all[all.indexOf(node) + by] ?? null;
-  }
-
-  #everyBlock(node: EditorNode): Array<EditorNode> {
-    return this.blocksIn(node).flatMap((block) => [block, ...this.#everyBlock(block)]);
-  }
-
   /** Puts the focus somewhere once the page has caught up. */
   focus(target: FocusTarget): void {
-    this.select(this.blockOf(target.node));
+    this.select(blockOf(target.node));
     void tick().then(() => {
       if (this.isHere(target.node)) {
         this.#focusNow(target);
@@ -935,60 +806,18 @@ export class EditorStore {
   }
 
   #focusNow({ node, at }: FocusTarget): void {
-    if (at !== "block" && this.#enter(node, at)) {
+    if (at !== "block" && this.places.enter(node, at)) {
       return;
     }
-    const block = this.blockOf(node);
+    const block = blockOf(node);
     if (block) {
       // Browsers send copy and paste to the last selected text, whatever has the focus.
       this.element?.ownerDocument.getSelection()?.removeAllRanges();
-      this.#frames.get(block)?.focus();
+      this.places.frame(block)?.focus();
     }
-  }
-
-  /** Tries the block's own field, then its first control, then its first child. */
-  #enter(node: EditorNode, at: "start" | "end" | number): boolean {
-    if (this.#entries.get(node)?.(at)) {
-      return true;
-    }
-    const frame = this.#frames.get(node);
-    // Words come first, then whatever else the block has.
-    for (const kind of ["[contenteditable='true']", "input, textarea, select, button"]) {
-      const controls = frame?.querySelectorAll<HTMLElement>(
-        `[data-nightfire-fields] :is(${kind}):not([disabled])`
-      );
-      const own = [...(controls ?? [])].find(
-        (control) => control.closest("[data-nightfire-frame]") === frame
-      );
-      if (own) {
-        own.focus();
-        return true;
-      }
-    }
-    const [child] = this.blocksIn(node);
-    return child !== undefined && this.#enter(child, at);
   }
 }
 
-function sealedHeight(json: unknown): number {
-  const inner = Array.isArray(json) ? json : isObject(json) ? Object.values(json) : [];
-  return Math.max(
-    0,
-    ...inner.map((item) => sealedHeight(item) + (isObject(item) && "type" in item ? 1 : 0))
-  );
-}
-
-function sealedIds(json: unknown, found: Set<string>): void {
-  if (Array.isArray(json)) {
-    json.forEach((item) => {
-      sealedIds(item, found);
-    });
-  } else if (isObject(json)) {
-    if (typeof json.id === "string") {
-      found.add(json.id);
-    }
-    Object.values(json).forEach((item) => {
-      sealedIds(item, found);
-    });
-  }
+function kept(before: ReadonlyArray<Cause>, now: ReadonlyArray<Cause>): ReadonlyArray<Cause> {
+  return JSON.stringify(before) === JSON.stringify(now) ? before : now;
 }

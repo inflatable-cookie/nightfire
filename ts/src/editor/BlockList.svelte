@@ -4,7 +4,7 @@
   import BlockFrame from "./BlockFrame.svelte";
   import { getEditor } from "./context";
   import type { EditorNode } from "./nodes.svelte";
-  import type { List } from "./store.svelte";
+  import type { List } from "./tree";
   import { isText, lineOf, RUN_LIMIT, survives } from "./writing";
   import WritingRun from "./WritingRun.svelte";
 
@@ -29,6 +29,16 @@
     );
   }
 
+  function same(one: Segment, other: Segment): boolean {
+    return "run" in one && "run" in other
+      ? one.run.length === other.run.length && one.run.every((block, at) => block === other.run[at])
+      : "block" in one && "block" in other && one.block === other.block;
+  }
+
+  // The last segments. One that didn't change is used again, or a letter typed in one
+  // paragraph would draw everything beside it.
+  let before: ReadonlyArray<Segment> = [];
+
   const segments = $derived.by(() => {
     const found: Array<Segment> = [];
     let runs = 0;
@@ -49,7 +59,12 @@
     if (found.length === 0 && writes) {
       found.push({ key: "run 0", run: [] });
     }
-    return found;
+    const old = new Map(before.map((segment) => [segment.key, segment]));
+    before = found.map((segment) => {
+      const last = old.get(segment.key);
+      return last && same(last, segment) ? last : segment;
+    });
+    return before;
   });
 </script>
 

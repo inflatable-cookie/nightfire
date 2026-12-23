@@ -69,6 +69,33 @@ verify and unsafe to coordinate.
 - The component suite sets Bun's per-test timeout to 30 s because parallel Nucleus
   workers can saturate the machine; the unit suite keeps Bun's default.
 
+## The browser proof
+
+```sh
+effigy test:browser          # every engine
+effigy test:browser webkit   # one, or several by name
+```
+
+It drives the editor with real keys, clicks, composition and clipboard in four engines,
+checks names and roles in the accessibility tree, and times typing at 300, 1,000 and
+20,000 blocks. It takes two or three minutes.
+
+Run it when a change touches `ts/src/editor/`, `NightfireEditor`, the keyboard, focus,
+clipboard or undo, when the Poodle dev pin moves, and before an editor release. jsdom has
+no layout, input method or native selection, so the component tests can't stand in for it.
+It is not part of `validate`, `qa` or CI, because it needs the browsers.
+
+| Engine | Is | Needs |
+| --- | --- | --- |
+| `webview` | The Mac's own web view, which desktop apps use | A Mac with the Xcode command line tools. Skipped elsewhere |
+| `webkit`, `firefox`, `chromium` | Playwright's builds | `bun x playwright-core install webkit firefox chromium` |
+
+A missing engine fails the run. What each can't show:
+
+- `webview` scripts its input method and selects with Shift and a click, not a drag. Its
+  names are not checked, and neither are Firefox's: no tool offers them.
+- Playwright's Firefox composes in one step, and its WebKit only inserts the text.
+
 ## Cross-repository rule
 
 Nightfire owns package-local implementation. Market owns the release and

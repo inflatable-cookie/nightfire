@@ -17,6 +17,9 @@ Stage 4 clarifications, each explained where it applies below:
 - A field that holds one empty paragraph and nothing else is saved as `[]`.
 - `open` still refuses content past the size, depth or block limits.
 - In WASM, `open` keeps an older block as stored. Only a server upgrades.
+- "Kept exactly", for a block the editor can't read, means the same content and
+  digest. Its keys come back in the checker's order, not the stored one.
+- The editor's own check waits for a pause in typing.
 - The markdown field has its own text box. Poodle's needs `marked`, which this
   stage removes.
 
@@ -304,7 +307,13 @@ Poodle supplies buttons, menus and inputs. Its `BlockEditor` is no longer used.
 **One store.** The root editor holds the document. Each block and part gets an
 in-memory key, never saved. Every change is a small operation on a key: set a
 field, insert, remove, move, replace. That gives one undo history for the whole
-document, stable focus, and no copying of a whole tree on each keystroke.
+document, stable focus, and no copying of a whole tree on each keystroke. Typing in one place is
+one undo step until a pause or a change elsewhere. A letter typed into an empty field
+belongs to the same step as the words after it.
+
+**Checking while editing** reopens the whole document, so its cost grows with it: about
+4 ms at 300 blocks and 100 ms at the 20,000 limit. It runs once changes stop for 250 ms,
+or for eight times what the last check took if that is longer. `check()` runs at once.
 
 **Writing across paragraphs.** Neighbouring text blocks in one child field are
 edited together in one Poodle rich-text surface. A block joins only if converting
@@ -355,17 +364,31 @@ its name, position and depth.
 - If a block is alone in its list item, Alt+Up and Alt+Down move the item. The
   block itself has nowhere to go.
 - At the top level, Escape on a block is left to the host.
+- While an input method is composing, every key belongs to it, including the Enter that
+  chooses a word. WebKit sends that Enter after the composition has ended, with key code
+  229, so the editor looks for both.
 - After a delete, focus goes to the next block, then the previous, then the
   parent. A move keeps focus on the moved block and is announced.
 - Every action also has a button. There is no dragging. It would be an extra, never
   the only way.
 - In a table, Tab moves between cells, and adds a row after the last. Escape
   leaves the table.
+- Rich text from another app keeps its headings, bold, italic and links. If it holds a
+  table, the whole paste is plain words instead, with a line for each row.
 - A pasted block keeps its IDs unless the document already uses them, so cut and
   paste changes nothing. A copy gets new ones, and references and links inside it
   follow. A block kept as stored keeps its IDs. A
   block the field doesn't accept is refused with a message and stays on the
   clipboard.
+
+### Names and announcements
+
+Every block, control, list, table and menu has a role and a name of its own: "Move maths
+left", not "Move left". A list drawn without markers says `role="list"`, because WebKit
+drops the role with the markers. Moves, copies, refusals, an insert menu with nothing to
+offer and the number of problems are announced from live regions that are always on the
+page. [The browser proof](working-rules.md#the-browser-proof) asks the engines' own
+accessibility trees. No screen reader has been used on the editor yet.
 
 ### Blocks the editor cannot edit
 
@@ -373,7 +396,11 @@ its name, position and depth.
 | --- | --- |
 | Known to the catalogue, no custom editor | Shows the generated form |
 | `opaque` field, no product editor | Shows a read-only summary, keeps the value |
-| Unknown type or newer version | Shows a card with its name. The block is kept exactly, and can be moved, copied or deleted but not edited or retyped. Saving is refused, naming the block, until it goes or the server learns it |
+| Unknown type or newer version | Shows a card with its name. The block is [kept exactly](#kept-exactly), and can be moved, copied or deleted but not edited or retyped. Saving is refused, naming the block, until it goes or the server learns it |
+
+<a id="kept-exactly"></a>**Kept exactly** means the same content, so the same digest. It
+does not mean the same bytes: a block's keys come back in the checker's canonical order,
+with its whitespace gone. Compare digests, not strings.
 
 The host opens such a document with `catalogue.open(stored)`, or
 `open_field(&field, stored)` for one field:
@@ -385,7 +412,7 @@ let causes = opened.refusal();      // what stops a save, if anything
 ```
 
 It gives the editing form and the causes instead of a refusal. A block that fails
-its check stays sealed exactly as stored, and the blocks around it still upgrade.
+its check stays sealed as stored, and the blocks around it still upgrade.
 If a step fails, its block goes back to what was stored. Only an editor may use it.
 
 Two things are still refused: bytes that aren't strict JSON, and content past the
@@ -490,7 +517,8 @@ pull request, and updates the knowledge files it makes untrue.
   table cell. With its renderer missing, text and blocks inside its parts still
   render, in order.
 - 4: every key in the table at depth 1 and depth 5, undo across
-  blocks, and an unknown block surviving open, move and undo unchanged.
+  blocks, and an unknown block surviving open, move and undo with the same digest. The
+  [browser proof](working-rules.md#the-browser-proof) repeats the keys in real engines.
 - 5: every row of the [mapping](../domain/format-mapping.md) has a fixture,
   including each one that goes to a person and each row of the maths table.
 - `1.0.0` waits until every consumer has converted its content with the

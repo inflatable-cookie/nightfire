@@ -17,7 +17,7 @@
 {#if kind?.kind === "parts"}
   <fieldset class="nf-parts">
     <legend>{label}</legend>
-    <ol>
+    <ol role="list" aria-label={label}>
       {#each parts as part, index (part.key)}
         <li class="nf-parts__part" aria-label={`${one} ${index + 1} of ${parts.length}`}>
           <div class="nf-parts__head">

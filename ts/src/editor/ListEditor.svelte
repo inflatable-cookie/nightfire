@@ -30,7 +30,7 @@
   }
 </script>
 
-<ol class="nf-items">
+<ol role="list" class="nf-items" aria-label="Items">
   {#each items as item, index (item.key)}
     <li class="nf-items__item">
       <span class="nf-items__mark" aria-hidden="true">{ordered ? `${start + index}.` : "•"}</span>

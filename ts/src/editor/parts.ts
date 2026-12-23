@@ -2,6 +2,7 @@ import { spliced } from "./arrays";
 import { withValues } from "./nodes.svelte";
 import type { EditorNode } from "./nodes.svelte";
 import type { EditorStore } from "./store.svelte";
+import { blockOf } from "./tree";
 
 /** Parts belong to their block, so these are changes to the block that has them. */
 export function movePart(store: EditorStore, part: EditorNode, by: -1 | 1): void {
@@ -24,7 +25,7 @@ export function removePart(store: EditorStore, part: EditorNode): void {
   if (parent) {
     const parts = parent.node.nodes(parent.field);
     store.set(parent.node, parent.field, spliced(parts, parts.indexOf(part), 1));
-    store.focusBlock(store.blockOf(parent.node));
+    store.focusBlock(blockOf(parent.node));
     store.say("Deleted");
   }
 }

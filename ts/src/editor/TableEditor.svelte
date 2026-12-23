@@ -4,39 +4,25 @@
   import { getEditor } from "./context";
   import Field from "./Field.svelte";
   import { withValues } from "./nodes.svelte";
-  import type { EditorNode, NodeState } from "./nodes.svelte";
+  import type { EditorNode } from "./nodes.svelte";
   import {
-    areaOf,
     insertColumn,
     insertRow,
     Layout,
-    merge,
     removeColumn,
     removeRow,
     split
   } from "./table-model";
-  import type { Grid as GridOf, Placed } from "./table-model";
-
-  type Grid = GridOf<EditorNode, EditorNode>;
+  import { applyGrid, gridOf, mergeCells } from "./table-actions";
+  import type { Grid } from "./table-actions";
+  import type { Placed } from "./table-model";
+  import { blocksIn } from "./tree";
 
   let { block }: { block: EditorNode } = $props();
   const store = getEditor();
 
-  const span = (cell: EditorNode, field: string): number => {
-    const value = cell.state.values[field];
-    return typeof value === "number" ? value : 1;
-  };
   const rows = $derived(block.nodes("rows"));
-  const grid = $derived<Grid>(
-    rows.map((row) => ({
-      row,
-      cells: row.nodes("cells").map((cell) => ({
-        cell,
-        colspan: span(cell, "colspan"),
-        rowspan: span(cell, "rowspan")
-      }))
-    }))
-  );
+  const grid = $derived(gridOf(block));
   const layout = $derived(new Layout(grid));
 
   let last = $state.raw<EditorNode | null>(null);
@@ -52,46 +38,13 @@
 
   const isHeader = (cell: EditorNode): boolean => cell.state.values.header !== undefined;
 
-  function apply(next: Grid, more = new Map<EditorNode, NodeState>()): void {
-    const states = new Map(more);
-    const rowsKind = block.field("rows")?.kind;
-    const made = next.flatMap(({ row, cells }) => {
-      const node = row ?? (rowsKind?.kind === "parts" ? store.createPart(rowsKind, "rows") : null);
-      if (!node) {
-        return [];
-      }
-      const kind = node.field("cells")?.kind;
-      const held = cells.flatMap(({ cell, colspan, rowspan, header }) => {
-        const each = cell ?? (kind?.kind === "parts" ? store.createPart(kind, "cells") : null);
-        if (!each) {
-          return [];
-        }
-        const spans = {
-          colspan: colspan > 1 ? colspan : undefined,
-          rowspan: rowspan > 1 ? rowspan : undefined
-        };
-        if (!cell) {
-          each.state = withValues(each.state, { ...spans, header: header ? "column" : undefined });
-        } else if (span(cell, "colspan") !== colspan || span(cell, "rowspan") !== rowspan) {
-          states.set(cell, withValues(states.get(cell) ?? cell.state, spans));
-        }
-        return [each];
-      });
-      if (!row) {
-        node.state = withValues(node.state, { cells: held });
-        node.adopt();
-      } else {
-        states.set(row, withValues(row.state, { cells: held }));
-      }
-      return [node];
-    });
-    states.set(block, withValues(block.state, { rows: made }));
-    store.change(states);
-  }
+  const apply = (next: Grid): void => {
+    applyGrid(store, block, next);
+  };
 
   function enter(cell: EditorNode | null | undefined): void {
     const kind = cell?.field("body")?.kind;
-    const [first] = cell ? store.blocksIn(cell) : [];
+    const [first] = cell ? blocksIn(cell) : [];
     if (first) {
       store.focus({ node: first, at: "start" });
     } else if (cell && kind?.kind === "children") {
@@ -110,22 +63,11 @@
   }
 
   function join(other: Placed<EditorNode> | undefined): void {
-    if (!active || !other) {
-      return;
+    const into = active?.cell && other?.cell && mergeCells(store, block, active.cell, other.cell);
+    if (into) {
+      last = into;
+      enter(into);
     }
-    const merged = merge(grid, areaOf(layout, active, other));
-    if (!merged.into) {
-      return;
-    }
-    // Nothing is lost: the first cell takes in what the others held.
-    const body = [merged.into, ...merged.from].flatMap((cell) => cell.nodes("body"));
-    const states = new Map([[merged.into, withValues(merged.into.state, { body })]]);
-    for (const cell of merged.from) {
-      states.set(cell, withValues(cell.state, { body: undefined }));
-    }
-    apply(merged.grid, states);
-    last = merged.into;
-    enter(merged.into);
   }
 
   function remove(line: "row" | "column"): void {
@@ -182,7 +124,7 @@
 <Field of={block} name="caption" />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="nf-table" onfocusin={follow}>
-  <table bind:this={table} onkeydown={keydown}>
+  <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
     <tbody>
       {#each rows as row, top (row.key)}
         <tr>

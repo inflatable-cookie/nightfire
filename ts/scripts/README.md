@@ -4,6 +4,7 @@ Repository scripts are proof helpers invoked through Effigy.
 
 | Script | Purpose |
 | --- | --- |
+| `browser-proof.ts` | Drives the editor in real browser engines |
 | `build-wasm.ts` | Builds `rust/nightfire-wasm` for `wasm32-unknown-unknown` into `dist/nightfire.wasm` |
 | `nightfire-convert.ts` | Converts 0.x input files for the candidate. See the [consumer guide](../../docs/consumer-guide.md) |
 | `check-boundaries.ts` | Proves dependency, source-graph, and bundle boundaries |

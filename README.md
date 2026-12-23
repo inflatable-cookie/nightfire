@@ -169,8 +169,8 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
 - Rust Markdown runs through `pulldown-cmark` offset events and returns typed
   blocks. See [nightfire](rust/nightfire/README.md).
 
-Test-only packages provide Bun types, TypeScript/Svelte checking, jsdom, and DOM
-component assertions. The completed repository must contain no Underlay,
+Test-only packages provide Bun types, TypeScript/Svelte checking, jsdom, DOM
+component assertions, and Playwright for the browser proof. The completed repository must contain no Underlay,
 SvelteKit, Vite, bits-ui, lucide-svelte, zod, or smol-toml dependency in either
 language tranche.
 

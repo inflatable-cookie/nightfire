@@ -42,7 +42,7 @@ export async function edit(value: unknown, props: Record<string, unknown> = {}) 
       return document.activeElement?.getAttribute("aria-label") ?? null;
     },
     said(): string {
-      return view.container.querySelector("[role=status]")?.textContent?.trim() ?? "";
+      return view.container.querySelector("[data-nightfire-message]")?.textContent?.trim() ?? "";
     },
     /** A block's frame, by the start of its label. */
     frame(label: string): HTMLElement {

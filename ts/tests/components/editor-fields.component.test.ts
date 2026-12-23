@@ -117,7 +117,9 @@ describe("a sentence the writing surface can't hold", () => {
       typeof piece !== "string" && "math" in piece ? { math: "x^3" } : piece
     );
     expect(page.body()).toEqual([{ type: "paragraph@1", text: after }]);
-    await click(page.container.querySelector('[data-chip="3"] [aria-label="Remove"]') as Element);
+    await click(
+      page.container.querySelector('[data-chip="3"] [aria-label="Remove maths"]') as Element
+    );
     expect(page.body()).toEqual([
       {
         type: "paragraph@1",

@@ -44,7 +44,7 @@ export function assertLoaderToolchain(
 
 assertLoaderToolchain(ts);
 
-export function createSveltePlugin(generate: "client" | "server" = "client") {
+export function createSveltePlugin(generate: "client" | "server" = "client", dev = true) {
   return {
     name: `nightfire-svelte-${generate}`,
     setup(builder) {
@@ -60,7 +60,7 @@ export function createSveltePlugin(generate: "client" | "server" = "client") {
               fileName: path
             }).outputText
           : source;
-        const compiled = compileModule(code, { filename: path, generate, dev: true });
+        const compiled = compileModule(code, { filename: path, generate, dev });
         return { contents: compiled.js.code, loader: "js" };
       });
       builder.onLoad({ filter: /\.svelte$/ }, async ({ path }) => {
@@ -85,7 +85,7 @@ export function createSveltePlugin(generate: "client" | "server" = "client") {
         const compiled = compile(processed.code, {
           filename: path,
           generate,
-          dev: true,
+          dev,
           css: "injected"
         });
         return { contents: compiled.js.code, loader: "js" };

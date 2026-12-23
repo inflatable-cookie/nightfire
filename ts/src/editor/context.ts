@@ -2,7 +2,8 @@ import { createContext } from "svelte";
 import type { Component } from "svelte";
 import type { MathsProps, RendererMedia, LinkAttributes } from "../render/types";
 import type { EditorNode } from "./nodes.svelte";
-import type { EditorStore, List } from "./store.svelte";
+import type { EditorStore } from "./store.svelte";
+import type { List } from "./tree";
 
 /** The host's media library. `resolve` is the renderer's own. */
 export type EditorMedia = RendererMedia & {

@@ -6,9 +6,11 @@
   import type { StyledText } from "../generated/types";
   import BlockFrame from "./BlockFrame.svelte";
   import { getHost } from "./context";
+  import { isComposing } from "./keys";
   import { EditorNode, STYLES, joined, styled, stylesOf, wordsOf } from "./nodes.svelte";
   import type { Piece } from "./nodes.svelte";
-  import type { List } from "./store.svelte";
+  import { listOf } from "./tree";
+  import type { List } from "./tree";
   import { isText, length, plainWords, slice, toggleStyle } from "./writing";
   import { joinBefore, splitParagraph } from "./text-actions";
 
@@ -55,7 +57,7 @@
 
   // The selection in the last box used, counted along the whole sentence.
   let chosen = $state<{ from: number; to: number }>({ from: 0, to: 0 });
-  const outer = $derived(store.listOf(list.node));
+  const outer = $derived(listOf(list.node));
   const inlineBlocks = $derived(store.choices(list));
 
   function save(next: ReadonlyArray<Piece>, merge = false): void {
@@ -72,14 +74,14 @@
     save(next, merge);
   }
 
-  function note(slot: Slot, box: HTMLTextAreaElement): void {
-    const start = startOf(slot.at);
+  function note(box: HTMLTextAreaElement): void {
+    const start = Number(box.dataset.start);
     chosen = { from: start + box.selectionStart, to: start + box.selectionEnd };
     store.caret = { line: 0, ...chosen };
   }
 
-  /** Puts the caret at a place in the sentence. */
-  export async function focusAt(at: "start" | "end" | number): Promise<void> {
+  /** Puts the caret at a place in the sentence, or selects from `since` to there. */
+  export async function focusAt(at: "start" | "end" | number, since?: number): Promise<void> {
     await tick();
     const boxes = [...row.querySelectorAll<HTMLTextAreaElement>("textarea[data-start]")];
     const place = at === "start" ? 0 : at === "end" ? Number.POSITIVE_INFINITY : at;
@@ -92,8 +94,10 @@
       const start = Number(box.dataset.start);
       const inside = (value: number) => Math.max(0, Math.min(box.value.length, value - start));
       // Keeps a selection made in the writing surface, to style it here.
-      const from = caret && caret.to === place ? caret.from : place;
+      const from = since ?? (caret && caret.to === place ? caret.from : place);
       box.setSelectionRange(inside(from), inside(place));
+      // WebKit sends no event for a caret put somewhere, only for a selection.
+      note(box);
     }
   }
 
@@ -112,7 +116,7 @@
     } else {
       save(toggleStyle(pieces, from, to, style));
     }
-    void focusAt(to);
+    void focusAt(to, from);
   }
 
   function add(piece: Piece): void {
@@ -162,7 +166,7 @@
 
   function keydown(event: KeyboardEvent, slot: Slot): void {
     const box = event.currentTarget;
-    if (!(box instanceof HTMLTextAreaElement) || event.isComposing) {
+    if (!(box instanceof HTMLTextAreaElement) || isComposing(event)) {
       return;
     }
     const { selectionStart: from, selectionEnd: to, value } = box;
@@ -198,6 +202,20 @@
     }
   }
 
+  /** A button leaves the focus where it is. WebKit would give it to the block. */
+  function keepFocus(event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest("button")) {
+      event.preventDefault();
+    }
+  }
+
+  function nameChip(piece: Piece): string {
+    if (typeof piece === "string" || piece instanceof EditorNode || "styles" in piece) {
+      return "Piece";
+    }
+    return "math" in piece ? "Maths" : "link" in piece ? "Link" : "Line break";
+  }
+
   function chipKeys(event: KeyboardEvent, slot: Slot): void {
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
@@ -206,16 +224,21 @@
     }
   }
 
+  /** Lets go once the focus is really elsewhere. A change takes it out and puts it back. */
   function left(event: FocusEvent): void {
     if (!(event.relatedTarget instanceof Node) || !row.contains(event.relatedTarget)) {
-      onHold?.(false);
+      setTimeout(() => {
+        if (row && !row.contains(document.activeElement)) {
+          onHold?.(false);
+        }
+      });
     }
   }
 
   $effect(() =>
     // A caption is not the way into its image, but a paragraph is only its words.
     isText(list.node)
-      ? store.registerEntry(list.node, (at) => {
+      ? store.places.registerEntry(list.node, (at) => {
           void focusAt(at);
           return true;
         })
@@ -246,22 +269,26 @@
           value={words}
           oninput={({ currentTarget }) => {
             put(slot, styled(currentTarget.value.replaceAll("\n", " "), stylesOf(slot.piece)), true);
-            note(slot, currentTarget);
+            note(currentTarget);
           }}
-          onselect={({ currentTarget }) => { note(slot, currentTarget); }}
-          onkeyup={({ currentTarget }) => { note(slot, currentTarget); }}
-          onpointerup={({ currentTarget }) => { note(slot, currentTarget); }}
-          onfocus={({ currentTarget }) => { note(slot, currentTarget); }}
+          onselect={({ currentTarget }) => { note(currentTarget); }}
+          onkeyup={({ currentTarget }) => { note(currentTarget); }}
+          onpointerup={({ currentTarget }) => { note(currentTarget); }}
+          onfocus={({ currentTarget }) => { note(currentTarget); }}
           onkeydown={(event) => { keydown(event, slot); }}
         ></textarea>
       {:else if slot.piece instanceof EditorNode}
         <BlockFrame node={slot.piece} inline />
       {:else if typeof slot.piece !== "string"}
         {@const piece = slot.piece}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        {@const chip = nameChip(piece)}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <span
           class="nf-pieces__chip"
+          role="group"
+          aria-label={chip}
           data-chip={slot.at}
+          onmousedown={keepFocus}
           onkeydown={(event) => { chipKeys(event, slot); }}
         >
           {#if "math" in piece}
@@ -297,13 +324,13 @@
               }}
             />
           {:else}
-            <span aria-label="Line break">↵</span>
+            <span aria-hidden="true">↵</span>
           {/if}
-          <IconButton icon="arrow-left" ariaLabel="Move left" size="xs" variant="ghost"
+          <IconButton icon="arrow-left" ariaLabel={`Move ${chip.toLowerCase()} left`} size="xs" variant="ghost"
             onClick={() => { shift(slot, -1); }} />
-          <IconButton icon="arrow-right" ariaLabel="Move right" size="xs" variant="ghost"
+          <IconButton icon="arrow-right" ariaLabel={`Move ${chip.toLowerCase()} right`} size="xs" variant="ghost"
             onClick={() => { shift(slot, 1); }} />
-          <IconButton icon="x" ariaLabel="Remove" size="xs" variant="ghost"
+          <IconButton icon="x" ariaLabel={`Remove ${chip.toLowerCase()}`} size="xs" variant="ghost"
             onClick={() => { dropChip(slot); }} />
         </span>
       {/if}

@@ -8,11 +8,12 @@
   import EditorBar from "./editor/EditorBar.svelte";
   import Fields from "./editor/Fields.svelte";
   import InsertMenu from "./editor/InsertMenu.svelte";
-  import { blockKey, fieldKey, historyKey } from "./editor/keys";
+  import { blockKey, fieldKey, historyKey, isComposing } from "./editor/keys";
   import Problems from "./editor/Problems.svelte";
   import { EditorStore } from "./editor/store.svelte";
   import type { LinkAttributes, MathsProps } from "./render/types";
   import type { Cause, NightfireCatalogue } from "./wasm";
+  import { listOf } from "./editor/tree";
 
   interface Props {
     /** The product's catalogue, loaded into the WASM checker. It can't change later. */
@@ -133,7 +134,7 @@
 
   function focusin(event: FocusEvent): void {
     if (event.target instanceof Element) {
-      store.select(store.frameNode(event.target));
+      store.select(store.places.nodeOf(event.target));
     }
   }
 
@@ -141,7 +142,7 @@
   function framed() {
     const active = document.activeElement;
     return active?.hasAttribute("data-nightfire-frame") && root?.contains(active)
-      ? store.frameNode(active)
+      ? store.places.nodeOf(active)
       : null;
   }
 
@@ -159,13 +160,13 @@
       event.key === "Escape" &&
       event.target instanceof HTMLElement &&
       event.target.isContentEditable;
-    if ((event.defaultPrevented && !unused) || event.isComposing) {
+    if ((event.defaultPrevented && !unused) || isComposing(event)) {
       return;
     }
     const block = framed();
     const done = block
       ? blockKey(store, block, event, (instead) => {
-          const list = store.listOf(block);
+          const list = listOf(block);
           const anchor = event.target instanceof Element ? event.target : null;
           if (list) {
             openMenu({ list, after: block, instead, anchor });
@@ -237,12 +238,15 @@
     </div>
     <Problems node={store.root} />
     <div class="nf-editor__status">
-      {#if count > 0}
-        <button type="button" onclick={nextProblem}>
-          {count} {count === 1 ? "thing" : "things"} to fix before this can be saved
-        </button>
-      {/if}
-      <span role="status" aria-live="polite">{store.message}</span>
+      <span role="status" data-nightfire-message>{store.message}</span>
+      <!-- Always here, because a screen reader says only what changes inside it. -->
+      <span class="nf-editor__count" role="status">
+        {#if count > 0}
+          <button type="button" onclick={nextProblem}>
+            {count} {count === 1 ? "thing" : "things"} to fix before this can be saved
+          </button>
+        {/if}
+      </span>
     </div>
   {:else}
     <div role="alert" class="nf-editor__refused">
@@ -281,6 +285,12 @@
     gap: var(--_nf-space-3);
     min-height: 2rem;
     padding-inline: var(--_nf-space-3);
+  }
+  .nf-editor__count {
+    order: -1;
+  }
+  .nf-editor__count:empty {
+    margin-inline-end: calc(-1 * var(--_nf-space-3));
   }
   .nf-editor__status button {
     background: none;
