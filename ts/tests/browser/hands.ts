@@ -138,6 +138,7 @@ const KEYS: Readonly<Record<string, readonly [code: number, characters: string]>
   ArrowDown: [125, "\uf701"],
   ArrowUp: [126, "\uf700"],
   "/": [44, "/"],
+  a: [0, "a"],
   b: [11, "b"],
   c: [8, "c"],
   d: [2, "d"],

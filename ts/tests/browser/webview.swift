@@ -166,7 +166,7 @@ final class Host: NSObject, WKNavigationDelegate {
       if type == .keyDown, flags.contains(.command) {
         _ = window.performKeyEquivalent(with: event)
         // What an app's Edit menu does with these.
-        let menu = ["c": "copy:", "x": "cut:", "v": "paste:"]
+        let menu = ["a": "selectAll:", "c": "copy:", "x": "cut:", "v": "paste:"]
         if let action = menu[characters] { page.perform(NSSelectorFromString(action), with: nil) }
       } else {
         window.sendEvent(event)

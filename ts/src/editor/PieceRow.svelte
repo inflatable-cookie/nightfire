@@ -461,13 +461,14 @@
   }
   .nf-pieces__tools {
     border-block-start: 1px solid var(--_nf-color-border-subtle);
-    display: none;
+    display: flex;
     flex-wrap: wrap;
     gap: 2px;
     padding: 2px;
+    visibility: hidden;
   }
   .nf-pieces:focus-within .nf-pieces__tools {
-    display: flex;
+    visibility: visible;
   }
   .nf-pieces__tools button {
     background: none;

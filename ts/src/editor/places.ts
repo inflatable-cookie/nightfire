@@ -66,8 +66,8 @@ export class Places {
       return true;
     }
     const frame = this.#frames.get(node);
-    // Words come first, then whatever else the block has.
-    for (const kind of ["[contenteditable='true']", "input, textarea, select, button"]) {
+    // Editable fields come in document order; buttons only when there is no field to write in.
+    for (const kind of ["[contenteditable='true'], input, textarea, select", "button"]) {
       const controls = frame?.querySelectorAll<HTMLElement>(
         `[data-nightfire-fields] :is(${kind}):not([disabled])`
       );

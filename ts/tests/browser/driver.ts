@@ -190,7 +190,36 @@ export class Driver {
 
   /** Clicks a control by its name. */
   async click(name: string): Promise<void> {
-    await this.#clickOn(name, "button, input, textarea");
+    await this.#clickOn(name, "button, input, textarea, label, [contenteditable='true']");
+  }
+
+  /** Picks an option from a `<select>` by its label and the option's label or value. */
+  async select(label: string, option: string): Promise<void> {
+    await this.run(
+      ([wantedLabel, wantedOption]) => {
+        const selects = [...document.querySelectorAll<HTMLSelectElement>("select")];
+        const found = selects.find(
+          (each) =>
+            each.ariaLabel === wantedLabel && each.checkVisibility({ visibilityProperty: true })
+        );
+        if (!found) {
+          throw new Error(`no select called ${wantedLabel}`);
+        }
+        const match = [...found.options].find(
+          (opt) => opt.value === wantedOption || opt.textContent.trim() === wantedOption
+        );
+        if (!match) {
+          const names = [...found.options].map((opt) => `${opt.value}:${opt.textContent.trim()}`);
+          throw new Error(`no option ${wantedOption} in ${wantedLabel} (${names.join(", ")})`);
+        }
+        found.focus();
+        found.value = match.value;
+        found.dispatchEvent(new Event("input", { bubbles: true }));
+        found.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      [label, option] as const
+    );
+    await this.settle();
   }
 
   /** Clicks a block in the insert menu. */

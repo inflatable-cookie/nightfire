@@ -64,6 +64,13 @@ describe("table model", () => {
     expect(wide[1]?.cells.some(({ header }) => header)).toBe(false);
   });
 
+  it("does not mark an empty row as a heading row when adding the first column", () => {
+    const first = insertColumn([{ row: "r0", cells: [] }], 0, () => true);
+    expect(first[0]?.cells).toHaveLength(1);
+    expect(first[0]?.cells[0]?.header).toBeUndefined();
+    expect(first[0]?.cells[0]?.cell).toBeNull();
+  });
+
   it("merges without cutting another cell in half, and splits back", () => {
     const layout = new Layout(spanned);
     const [c, d] = [layout.of("c"), layout.of("d")];

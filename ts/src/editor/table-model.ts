@@ -117,6 +117,7 @@ export function insertColumn<R, T>(
       (layout.at(top, at - 1)?.left ?? at) + (layout.at(top, at - 1)?.colspan ?? 0) > at;
     if (
       !crossed &&
+      row.length > 0 &&
       row.every((cell) => cell !== undefined && cell.cell !== null && isHeader(cell.cell))
     ) {
       cells.push({ cell: null, colspan: 1, rowspan: 1, header: true, top, left: at });

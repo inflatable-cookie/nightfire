@@ -48,7 +48,10 @@ export function applyGrid(
         rowspan: rowspan > 1 ? rowspan : undefined
       };
       if (!cell) {
-        each.state = withValues(each.state, { ...spans, header: header ? "column" : undefined });
+        each.state = withValues(each.state, {
+          ...spans,
+          ...(header ? { header: "column" } : {})
+        });
       } else if (span(cell, "colspan") !== colspan || span(cell, "rowspan") !== rowspan) {
         states.set(cell, withValues(states.get(cell) ?? cell.state, spans));
       }
