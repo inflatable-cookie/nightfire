@@ -75,6 +75,8 @@ and never rebuilds on publish.
   (candidate run `50823613145`, publish run `50824186414`).
 - **`1.0.0-rc.1` is a breaking prerelease** under the `next` tag. The owner approved
   publishing it on 2026-12-23, provided every check passes at the commit to be tagged.
+  Published at `9d1295ffac6b8d55422a3a7160836a51456a157a` on 2026-12-23 (candidate
+  run `51283245765`, publish run `51284369903`). `latest` stays on `0.7.8`.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
@@ -105,8 +107,10 @@ and never rebuilds on publish.
 
 The candidate is `1.0.0-rc.1`. The packaged `publishConfig.tag` is `next`.
 The pinned npm CLI reads that setting from the certified tarball. Admission
-and verification require it for a prerelease. The stable release removes the
-setting and uses `latest`.
+and verification require it for a prerelease. npm 12.0.2 still prints "with tag
+latest" when it publishes the tarball. That line shows the CLI default, not the
+tag it sends, so check `npm view` instead. The stable release removes the setting
+and uses `latest`.
 
 The planner certifies and publishes the candidate after operator approval.
 Consumers must convert and validate their content against a candidate before
