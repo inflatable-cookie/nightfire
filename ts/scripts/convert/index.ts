@@ -3,6 +3,7 @@ import { convertMarkdown } from "./markdown";
 import { hasValue, path, record, Report } from "./report";
 import type { RecordValue } from "./report";
 import { convertRichText } from "./rich-text";
+import { readSource } from "./source";
 import { convertVideo } from "./video";
 
 type Destination = { schema: string } | { field: string; shape: "blocks" | "markdown" };
@@ -42,7 +43,6 @@ const permittedLosses = new Set([
   "list_variant",
   "video_address"
 ]);
-const opaque = { kind: { kind: "opaque" } };
 const tex = { kind: { kind: "tex", min: 0, max: 262_144 } };
 
 function array(value: unknown, pointer: string, report: Report): ReadonlyArray<unknown> {
@@ -133,6 +133,40 @@ function preferShort(blocks: Array<unknown>): RecordValue {
   return blocks.length ? { body: blocks } : {};
 }
 
+function redundantSections(rows: ReadonlyArray<RecordValue>): boolean {
+  const firstBody = rows.findIndex((row) => row.section === "body");
+  if (firstBody <= 0) {
+    return false;
+  }
+  let coveredThrough = 0;
+  return rows.every((row, index) => {
+    if (!Array.isArray(row.cells)) {
+      return false;
+    }
+    const cells = (row.cells as Array<unknown>).map(record);
+    if (index >= firstBody) {
+      return row.section === "body" && cells.every((cell) => cell && !cell.header);
+    }
+    if (
+      row.section !== "header" ||
+      (cells.length === 0 && coveredThrough <= index) ||
+      !cells.every((cell) => cell?.header === "column")
+    ) {
+      return false;
+    }
+    // The renderer moves the whole header into the body if a span crosses
+    // the group boundary. Rows fully covered by header cells can stay.
+    for (const cell of cells) {
+      const span = cell?.rowspan ?? 1;
+      if (typeof span !== "number" || index + span > firstBody) {
+        return false;
+      }
+      coveredThrough = Math.max(coveredThrough, index + span);
+    }
+    return true;
+  });
+}
+
 class Conversion {
   readonly report = new Report();
 
@@ -174,18 +208,10 @@ class Conversion {
 
   table(data: RecordValue, pointer: string): RecordValue {
     const rowsAt = pointer + "/rows";
-    const rows = array(data.rows, rowsAt, this.report).map((raw, rowIndex) => {
+    const source = array(data.rows, rowsAt, this.report).map((raw) => record(raw) ?? {});
+    const rows = source.map((row, rowIndex) => {
       const at = path(rowsAt, rowIndex);
-      const row = record(raw) ?? {};
       this.report.unknownFields(row, ["cells", "section"], at);
-      if (hasValue(row.section) && row.section !== "") {
-        this.report.issue(
-          "table_section",
-          at + "/section",
-          "Named row groups have no equivalent.",
-          "Use the automatic header group."
-        );
-      }
       const cells = array(row.cells, at + "/cells", this.report);
       const header = cells.every((value) => record(value)?.is_header === true) ? "column" : "row";
       return {
@@ -240,6 +266,23 @@ class Conversion {
       };
     });
     tableWidth(rows, rowsAt, this.report);
+    // Padding a header row adds data cells and can move it out of the header.
+    if (
+      redundantSections(rows.map((row, index) => ({ ...row, section: source[index]?.section })))
+    ) {
+      this.report.drop("table.section", rows.length);
+    } else {
+      source.forEach((row, index) => {
+        if (Object.hasOwn(row, "section")) {
+          this.report.issue(
+            "table_section",
+            path(rowsAt, index) + "/section",
+            "The named row group does not match the automatic group.",
+            "Use the automatic header group."
+          );
+        }
+      });
+    }
     return { type: "table@1", ...fields(data, ["caption"]), rows };
   }
 
@@ -440,11 +483,11 @@ export function convertInput(
   catalogue: NightfireCatalogue,
   rules: ConversionRules
 ) {
-  const source = catalogue.checkFieldBytes(opaque, bytes);
-  if (!source.ok) {
-    return { review: source.refusal.causes, truncated: source.refusal.truncated };
+  const source = readSource(bytes, catalogue);
+  if (source.review !== undefined) {
+    return source;
   }
-  const input = record(source.stored);
+  const input = record(source.value);
   const schema = input?.schema;
   const destination =
     typeof schema === "string" && Object.hasOwn(rules.schemas, schema)

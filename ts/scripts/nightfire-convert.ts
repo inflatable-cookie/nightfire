@@ -38,6 +38,15 @@ function isRules(value: unknown): value is ConversionRules {
   );
 }
 
+async function loadRules(file: string): Promise<ConversionRules> {
+  const module: unknown = await import(resolve(file));
+  const rules = record(module)?.default;
+  if (!isRules(rules)) {
+    throw new Error("Rules must declare schema destinations and choose typeset or literal maths.");
+  }
+  return rules;
+}
+
 if (import.meta.main) {
   const [catalogueFile, rulesFile, ...inputs] = process.argv.slice(2);
   if (!catalogueFile || !rulesFile || inputs.length === 0) {
@@ -45,10 +54,12 @@ if (import.meta.main) {
     process.exit(2);
   }
 
-  const module: unknown = await import(resolve(rulesFile));
-  const rules = record(module)?.default;
-  if (!isRules(rules)) {
-    throw new Error("Rules must declare schema destinations and choose typeset or literal maths.");
+  let rules: ConversionRules;
+  try {
+    rules = await loadRules(rulesFile);
+  } catch (error) {
+    console.error("Invalid rules module:", error);
+    process.exit(3);
   }
   const wasm = await loadNightfireWasm();
   const catalogue = wasm.loadCatalogue(await Bun.file(catalogueFile).text());

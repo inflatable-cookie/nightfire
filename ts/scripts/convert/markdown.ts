@@ -7,6 +7,7 @@ import { record } from "./report";
 import type { Report } from "./report";
 
 type Mode = "typeset" | "literal";
+type MarkdownCatalogue = Pick<NightfireCatalogue, "parseMarkdown" | "checkField" | "tidyField">;
 type Marker = { marker: string; text: string; at: number };
 type Formula = { at: number; end: number; stored: string; tex: string };
 type MediaEdit = { start: number; end: number; originalStart: number; originalEnd: number };
@@ -46,12 +47,32 @@ function codeTokens(tokens: Array<Token>, markers: ReadonlyArray<Marker> = []): 
   return codes;
 }
 
-function codeMarkers(tokens: Array<Token>, markers: Array<Marker>): Set<number> {
+function protectedMarkers(
+  original: Array<Token>,
+  tokens: Array<Token>,
+  markers: Array<Marker>
+): Set<number> {
   const prefix = markers[0]?.marker.replace(/0end$/, "");
   const offsets = new Set<number>();
   if (prefix) {
     const expression = new RegExp(prefix + String.raw`(\d+)end`, "g");
-    for (const raw of codeTokens(tokens)) {
+    const protectedText = codeTokens(tokens);
+    const addresses = new Set<string>();
+    void marked.walkTokens(original, (token) => {
+      if (token.type === "link" || token.type === "image") {
+        addresses.add(token.raw);
+      }
+    });
+    void marked.walkTokens(tokens, (token) => {
+      // A probe can make ordinary text look like a bare URL.
+      if (
+        (token.type === "link" || token.type === "image") &&
+        addresses.has(restore(token.raw, markers))
+      ) {
+        protectedText.push(String(token.href));
+      }
+    });
+    for (const raw of protectedText) {
       for (const match of raw.matchAll(expression)) {
         const entry = markers[Number(match[1])];
         if (entry) {
@@ -120,10 +141,9 @@ function mathSource(
 ) {
   const { markedSource, markers } = probe(source, /\$\$|\\[()[\]]/g);
   const tokens = marked.lexer(markedSource);
-  const code = codeMarkers(tokens, markers);
-  if (
-    JSON.stringify(codeTokens(marked.lexer(source))) !== JSON.stringify(codeTokens(tokens, markers))
-  ) {
+  const original = marked.lexer(source);
+  const protectedOffsets = protectedMarkers(original, tokens, markers);
+  if (JSON.stringify(codeTokens(original)) !== JSON.stringify(codeTokens(tokens, markers))) {
     report.issue(
       "markdown_code",
       pointer,
@@ -141,7 +161,7 @@ function mathSource(
       locate(at) + detail,
       "Choose whether these characters are TeX or literal text."
     );
-  const outside = markers.filter(({ at }) => !code.has(at) && !escaped(source, at));
+  const outside = markers.filter(({ at }) => !protectedOffsets.has(at) && !escaped(source, at));
   const closeAt: Array<number | undefined> = [];
   const next = new Map<string, number>();
   const closes: Readonly<Record<string, string>> = {
@@ -418,8 +438,80 @@ function legacyBlocks(tokens: ReadonlyArray<Token>): Array<unknown> {
   });
 }
 
+const whitespace = /[ \t\r\n\f]+/g;
+type TextEdge = "trim" | "keep" | "collapse";
+
+function collapseText(text: string, start: TextEdge, end: TextEdge): string {
+  return text.replaceAll(whitespace, (space, at: number) => {
+    const left = at === 0 ? start : "collapse";
+    const right = at + space.length === text.length ? end : "collapse";
+    if (left === "keep" || right === "keep") {
+      return space;
+    }
+    return left === "trim" || right === "trim" ? "" : " ";
+  });
+}
+
+function readingInline(value: unknown, left: TextEdge = "trim", right: TextEdge = "trim"): unknown {
+  if (typeof value === "string") {
+    return collapseText(value, left, right);
+  }
+  if (!Array.isArray(value)) {
+    return value;
+  }
+  const pieces: ReadonlyArray<unknown> = value;
+  return pieces.map((piece, index) => {
+    const start =
+      index === 0 ? left : record(pieces[index - 1])?.break === true ? "keep" : "collapse";
+    const end =
+      index === pieces.length - 1
+        ? right
+        : record(pieces[index + 1])?.break === true
+          ? "keep"
+          : "collapse";
+    if (typeof piece === "string") {
+      return collapseText(piece, start, end);
+    }
+    const fields = record(piece);
+    if (typeof fields?.link === "string") {
+      return { ...fields, text: readingInline(fields.text, start, end) };
+    }
+    if (
+      typeof fields?.text === "string" &&
+      Array.isArray(fields.styles) &&
+      !fields.styles.includes("code")
+    ) {
+      return { ...fields, text: collapseText(fields.text, start, end) };
+    }
+    return piece;
+  });
+}
+
+function reading(value: unknown): unknown {
+  if (typeof value === "string") {
+    // Tidying compacts a plain paragraph to a string, including in cells.
+    return collapseText(value, "trim", "trim");
+  }
+  if (Array.isArray(value)) {
+    return (value as Array<unknown>).map(reading);
+  }
+  const block = record(value);
+  if (!block) {
+    return value;
+  }
+  if (block.type === "paragraph@1" || block.type === "heading@1") {
+    return { ...block, text: readingInline(block.text) };
+  }
+  return Object.fromEntries(
+    Object.entries(block).map(([key, child]) => [
+      key,
+      ["body", "items", "rows", "cells"].includes(key) ? reading(child) : child
+    ])
+  );
+}
+
 export function convertMarkdown(
-  catalogue: NightfireCatalogue,
+  catalogue: MarkdownCatalogue,
   source: string,
   mode: Mode,
   cell: boolean,
@@ -468,7 +560,7 @@ export function convertMarkdown(
     const next = comparison === stored ? parsed : catalogue.parseMarkdown(comparison);
     const declaration = { kind: { kind: "children", accepts: ["flow"], min: 0, max: 1000 } };
     const a = catalogue.tidyField(declaration, old);
-    if (!next.ok || !isDeepStrictEqual(a, next.blocks)) {
+    if (!next.ok || !isDeepStrictEqual(reading(a), reading(next.blocks))) {
       report.issue(
         "markdown_reading",
         pointer,
