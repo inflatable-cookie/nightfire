@@ -9,6 +9,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 import {
+  npmArchiveDir,
   parseTarballManifest,
   readCandidateManifest,
   readNpmPublicationAuthority,
@@ -131,7 +132,7 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   const flags = parseCliFlags(argv);
   const root = resolve(flags.get("--root") ?? process.cwd());
-  const archiveDir = resolve(flags.get("--dir") ?? join(root, "release-artifacts"));
+  const archiveDir = npmArchiveDir(root, flags.get("--dir"));
   const manifestPath = resolve(
     flags.get("--manifest") ??
       join(archiveDir, readNpmPublicationAuthority(root).candidateManifestName)

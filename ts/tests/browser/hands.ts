@@ -120,7 +120,8 @@ function tapInPage(key: string): void {
       : key === "Backspace"
         ? ["deleteContentBackward", "delete"]
         : ["insertText", "insertText"];
-  if (send(new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true }))) {
+  const data = inputType === "insertText" ? key : null;
+  if (send(new InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true }))) {
     document.execCommand(command, false, key);
   }
   send(new KeyboardEvent("keyup", nameless));

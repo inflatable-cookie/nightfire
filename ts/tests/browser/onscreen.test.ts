@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { Driver, engine } from "./driver";
-import { list, places, rule } from "./places";
+import { list, places, quote, rule } from "./places";
 
 // Keys as Android's on-screen keyboards send them: code 229 and no name, for every key.
 const page = new Driver({ phone: true });
 
 const EMPTY = { type: "paragraph@1", text: "" };
+const MATHS = { type: "paragraph@1", text: ["One ", { math: "x" }, " two"] };
 
 for (const { place, open, holds } of places(page)) {
   describe(`${engine}, on-screen keys, ${place}`, () => {
@@ -68,5 +69,43 @@ for (const { place, open, holds } of places(page)) {
       await page.tap("a", "Enter", "b", "Backspace");
       await holds("One二a", EMPTY, "Two");
     });
+
+    it("/ opens the insert menu, and on-screen keys pick from it", async () => {
+      await open("One", rule);
+      await page.at("One|");
+      await page.tap("Enter", "/");
+      expect(await page.menu()).toContain("Quote");
+      await page.tap("q", "u", "o");
+      expect(await page.menu()).toEqual(["Quote"]);
+      await page.tap("Enter");
+      await page.tap("I", "n");
+      await holds("One", quote("In"), rule);
+    });
+
+    it("Enter after composing in the insert menu picks the block", async () => {
+      await open("One", rule);
+      await page.at("One|");
+      await page.tap("Enter", "/");
+      await page.compose(["q"], "quo");
+      expect(await page.menu()).toEqual(["Quote"]);
+      await page.tap("Enter");
+      await page.tap("I", "n");
+      await holds("One", quote("In"), rule);
+    });
   });
 }
+
+it("Enter in a paragraph with maths splits from its text boxes", async () => {
+  await page.open([MATHS]);
+  await page.run(() => {
+    const box = document.querySelector<HTMLTextAreaElement>("textarea[data-start='0']");
+    if (!box) {
+      throw new Error("no text box");
+    }
+    box.focus();
+    box.setSelectionRange(2, 2);
+  });
+  await page.settle();
+  await page.tap("Enter", "y");
+  await page.holds(["On", { type: "paragraph@1", text: ["ye ", { math: "x" }, " two"] }]);
+});

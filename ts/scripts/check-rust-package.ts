@@ -46,6 +46,11 @@ const packages = [
 const destination = await mkdtemp(join(tmpdir(), "nightfire-crate-"));
 
 try {
+  // A shared Cargo home can supply a stale published copy of a crate instead of
+  // the archive just unpacked, so this proof gets its own inside its temp folder.
+  process.env.CARGO_HOME = join(destination, "cargo-home");
+  await mkdir(process.env.CARGO_HOME, { recursive: true });
+
   // Oxide owns where a Cargo command writes, so the archive location comes from
   // Cargo's own metadata rather than a target directory this proof picks.
   const metadataRaw: unknown = JSON.parse(

@@ -168,9 +168,9 @@ links, quotes, rules, and line breaks from two spaces or a backslash.
 
 - **Links.** `[text](address)`, `<https://…>`, and bare `http://`, `https://`,
   `www.` and email addresses, as GitHub markdown links them. Closing punctuation,
-  `;` and quotes included, stays outside a bare link. A bare address immediately
-  after a quote, as in `"https://example.com"`, stays text. Write an inline link
-  to make that address clickable.
+  `;` and quotes included, stays outside a bare link. Only `www.` links need
+  whitespace, `*`, `_`, `~` or `(` before them, as in `(www.example.com)`; an
+  `http://` or `https://` link can follow punctuation, as in `"https://example.com"`.
 - **Square brackets** are text unless they make an inline link. `[a][b]`, `[a][]`
   and `[a]` show as typed, so a formula can use them, and so does a `[^1]` that no
   footnote defines. None of these warns.

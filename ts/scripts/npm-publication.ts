@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export type NpmPublicationPackage = { name: string; path: string };
 
@@ -49,6 +49,13 @@ export function readNpmPublicationAuthority(root: string): NpmPublicationAuthori
     return { name: candidate.name, path: candidate.path };
   });
   return { candidateManifestName, packages };
+}
+
+/** The one archive directory the certificate writes and candidate verification reads. */
+export function npmArchiveDir(root: string, override?: string): string {
+  return resolve(
+    override ?? process.env.NIGHTFIRE_NPM_ARCHIVE_OUT ?? join(root, "release-artifacts")
+  );
 }
 
 export const CANDIDATE_SCHEMA = "nightfire.npm-candidate.v1";

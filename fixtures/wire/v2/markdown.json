@@ -814,10 +814,25 @@
     ]
   },
   {
-    "name": "bare address straight after a quote stays text",
-    "content": "\"https://example.com\" and 'www.example.com'.",
+    "name": "bare address after a quote links https and keeps the www boundary",
+    "content": "\"https://example.com\" and 'www.example.com' and [www.example.com] and {www.example.com} and (www.example.com).",
     "blocks": [
-      "\"https://example.com\" and 'www.example.com'."
+      {
+        "type": "paragraph@1",
+        "text": [
+          "\"",
+          {
+            "link": "https://example.com",
+            "text": "https://example.com"
+          },
+          "\" and 'www.example.com' and [www.example.com] and {www.example.com} and (",
+          {
+            "link": "http://www.example.com",
+            "text": "www.example.com"
+          },
+          ")."
+        ]
+      }
     ]
   },
   {

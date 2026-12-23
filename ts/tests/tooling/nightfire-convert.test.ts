@@ -684,6 +684,11 @@ describe("Markdown mappings", () => {
     ["<https://example.org/$$>", "<https://example.org/$$>"],
     ["https://example.org/$$", "https://example.org/$$"],
     [
+      "\"https://example.com\" and 'www.example.com'.",
+      "\"https://example.com\" and 'www.example.com'."
+    ],
+    ["(www.example.com) and 'www.example.com'.", "(www.example.com) and 'www.example.com'."],
+    [
       "![Light](media://asset)\n\n[File](media://info)",
       "![Light](media:asset)\n\n[File](media:info)"
     ],
@@ -876,7 +881,7 @@ describe("Markdown mappings", () => {
     ["Text[^note]\n\n[^note]: Words", "nightfire.markdown_reference"],
     ['[link](/docs "Title")', "nightfire.markdown_link_title"],
     ["![Light](https://example.com/lamp)", "nightfire.markdown_image"],
-    ['"https://example.com"', "markdown_reading"],
+    ["[www.example.com]", "markdown_reading"],
     ["- [x] Done", "markdown_reading"]
   ])("sends a dialect refusal or reading difference to review %s", (text, code) =>
     review(markdown(text), code)

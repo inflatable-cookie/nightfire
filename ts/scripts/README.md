@@ -47,12 +47,14 @@ of failing inside a component.
 
 `npm-publication.ts` is the one reader of `release-manifest.json`'s
 `npmPublication` authority, and it also owns the candidate identity manifest:
-schema name, structure parsing, SHA-256 via `node:crypto`, and the
-`package/package.json` reader. `npm-admission.ts` requires a clean exact head,
-`npm-archive.ts` packs once and writes the manifest, and
-`verify-npm-candidate.ts` checks the archive set against the tag, the commit and
-every recorded hash before any publish. A flag passed without a value, an
-unknown flag or a repeated flag is refused rather than ignored.
+schema name, structure parsing, SHA-256 via `node:crypto`, the
+`package/package.json` reader and the archive directory setting.
+`npm-admission.ts` requires a clean exact head, `npm-archive.ts` packs once and
+writes the manifest, and `verify-npm-candidate.ts` checks the archive set against
+the tag, the commit and every recorded hash before any publish. Both archive
+scripts use `NIGHTFIRE_NPM_ARCHIVE_OUT`, or `release-artifacts/` by default. A
+flag passed without a value, an unknown flag or a repeated flag is refused
+rather than ignored.
 
 ## Rust route
 

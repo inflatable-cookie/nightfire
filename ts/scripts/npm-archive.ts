@@ -8,6 +8,7 @@ import { basename, join, resolve } from "node:path";
 
 import {
   CANDIDATE_SCHEMA,
+  npmArchiveDir,
   parseCandidateManifest,
   parseTarballManifest,
   readNpmPublicationAuthority,
@@ -86,9 +87,7 @@ export function writeCandidateManifest(args: {
 
 if (import.meta.main) {
   const root = resolve(process.env.NIGHTFIRE_NPM_ROOT ?? process.cwd());
-  const archiveDir = resolve(
-    process.env.NIGHTFIRE_NPM_ARCHIVE_OUT ?? join(root, "release-artifacts")
-  );
+  const archiveDir = npmArchiveDir(root);
   const manifest = writeCandidateManifest({ root, archiveDir });
   process.stdout.write(
     `candidate ${manifest.version} from ${manifest.sourceCommit.slice(0, 9)}\n` +

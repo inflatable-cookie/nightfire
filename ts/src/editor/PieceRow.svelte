@@ -12,7 +12,8 @@
   import { listOf } from "./tree";
   import type { List } from "./tree";
   import { isText, length, plainWords, slice, toggleStyle } from "./writing";
-  import { joinBefore, splitParagraph } from "./text-actions";
+  import { joinBefore, keyBehind, splitParagraph } from "./text-actions";
+  import type { Key } from "./text-actions";
 
   type Style = StyledText["styles"][number];
   /** A box or chip. An empty box stands where text could go between two chips. */
@@ -164,24 +165,54 @@
     void focusAt(at);
   }
 
+  /** An edit one key makes, whether a keyboard named it or the browser only said what it does. */
+  function act(event: Event, key: Key, box: HTMLTextAreaElement, slot: Slot): boolean {
+    const { selectionStart: from, selectionEnd: to, value } = box;
+    const start = startOf(slot.at);
+    if (key.key === "Enter") {
+      event.preventDefault();
+      splitParagraph(store, list, start + from, start + to);
+      return true;
+    }
+    if (key.key === "Backspace" && to === 0) {
+      if (start === 0 && isText(list.node) && outer) {
+        if (joinBefore(store, outer, list.node)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return true;
+        }
+        return false;
+      }
+      if (start > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        save([...slice(pieces, 0, start - 1), ...slice(pieces, start)]);
+        void focusAt(start - 1);
+        return true;
+      }
+      return false;
+    }
+    if (key.key === "Delete" && from === value.length && start + from < length(pieces)) {
+      event.preventDefault();
+      const at = start + from;
+      save([...slice(pieces, 0, at), ...slice(pieces, at + 1)]);
+      void focusAt(at);
+      return true;
+    }
+    return false;
+  }
+
   function keydown(event: KeyboardEvent, slot: Slot): void {
     const box = event.currentTarget;
     if (!(box instanceof HTMLTextAreaElement) || isComposing(event)) {
       return;
     }
+    if (act(event, event, box, slot)) {
+      return;
+    }
     const { selectionStart: from, selectionEnd: to, value } = box;
     const start = startOf(slot.at);
-    if (event.key === "Enter") {
-      event.preventDefault();
-      splitParagraph(store, list, start + from, start + to);
-    } else if (
-      event.key === "Backspace" && to === 0 && start === 0 && isText(list.node) && outer
-    ) {
-      if (joinBefore(store, outer, list.node)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    } else if (event.key === "ArrowLeft" && to === 0 && start > 0 && !event.altKey) {
+    if (event.key === "ArrowLeft" && to === 0 && start > 0 && !event.altKey) {
       event.preventDefault();
       void focusAt(start - 1);
     } else if (event.key === "ArrowRight" && from === value.length && !event.altKey) {
@@ -189,17 +220,16 @@
         event.preventDefault();
         void focusAt(start + value.length + 1);
       }
-    } else if (event.key === "Backspace" && to === 0 && start > 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      save([...slice(pieces, 0, start - 1), ...slice(pieces, start)]);
-      void focusAt(start - 1);
-    } else if (event.key === "Delete" && from === value.length && start + from < length(pieces)) {
-      event.preventDefault();
-      const at = start + from;
-      save([...slice(pieces, 0, at), ...slice(pieces, at + 1)]);
-      void focusAt(at);
     }
+  }
+
+  function beforeinput(event: InputEvent, slot: Slot): void {
+    const box = event.currentTarget;
+    const key = keyBehind(event);
+    if (!(box instanceof HTMLTextAreaElement) || !key) {
+      return;
+    }
+    act(event, key, box, slot);
   }
 
   /** A button leaves the focus where it is. WebKit would give it to the block. */
@@ -276,6 +306,7 @@
           onpointerup={({ currentTarget }) => { note(currentTarget); }}
           onfocus={({ currentTarget }) => { note(currentTarget); }}
           onkeydown={(event) => { keydown(event, slot); }}
+          onbeforeinput={(event) => { beforeinput(event, slot); }}
         ></textarea>
       {:else if slot.piece instanceof EditorNode}
         <BlockFrame node={slot.piece} inline />

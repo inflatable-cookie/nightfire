@@ -528,6 +528,7 @@ impl Reader<'_> {
             .source
             .formulas
             .partition_point(|formula| formula.masked.start < span.start);
+        let mut boundary = self.source.masked[..span.start].chars().next_back();
         let mut remaining = words;
         for formula in self.source.formulas[first..]
             .iter()
@@ -536,7 +537,8 @@ impl Reader<'_> {
             let Some((before, after)) = remaining.split_once(&self.source.marker) else {
                 break;
             };
-            plain(pieces, before, styles, label);
+            plain(pieces, before, styles, label, boundary);
+            boundary = None;
             let tex =
                 if self.table_cell {
                     if formula.display || pipes(formula.tex).next().is_some() {
@@ -559,7 +561,7 @@ impl Reader<'_> {
             self.maths_seen += 1;
             remaining = after;
         }
-        plain(pieces, remaining, styles, label);
+        plain(pieces, remaining, styles, label, boundary);
         Ok(())
     }
 
@@ -699,14 +701,14 @@ fn inherit_styles(piece: &mut Piece, enclosing: &Styles) {
     }
 }
 
-fn plain(pieces: &mut Vec<Piece>, words: &str, styles: &Styles, label: bool) {
+fn plain(pieces: &mut Vec<Piece>, words: &str, styles: &Styles, label: bool, before: Option<char>) {
     if words.is_empty() {
         return;
     }
     if label {
         pieces.push(Piece::Inline(styled(words, styles)));
     } else {
-        autolink::split(words, |text, prefix| {
+        autolink::split(words, before, |text, prefix| {
             let words = styled(text, styles);
             let value = match prefix {
                 Some(prefix) => json!({"link":format!("{prefix}{text}"), "text":[words]}),

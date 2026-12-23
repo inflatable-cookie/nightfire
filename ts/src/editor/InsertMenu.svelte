@@ -5,6 +5,7 @@
   import { isComposing } from "./keys";
   import type { EditorNode } from "./nodes.svelte";
   import type { EditorStore } from "./store.svelte";
+  import { keyBehind } from "./text-actions";
 
   let { store, place, root, onClose }: {
     store: EditorStore;
@@ -79,6 +80,20 @@
     }
   }
 
+  function beforeinput(event: InputEvent): void {
+    const key = keyBehind(event);
+    if (!key) {
+      return;
+    }
+    if (key.key === "Enter") {
+      event.preventDefault();
+      insert(found[chosen]);
+    } else if (key.key === "Backspace" && sought === "") {
+      event.preventDefault();
+      onClose(true);
+    }
+  }
+
   function left(event: FocusEvent): void {
     if (!(event.relatedTarget instanceof Node) || !menu.contains(event.relatedTarget)) {
       onClose(false);
@@ -106,6 +121,7 @@
     value={sought}
     oninput={({ currentTarget }) => { sought = currentTarget.value; chosen = 0; }}
     onkeydown={keydown}
+    onbeforeinput={beforeinput}
   />
   <ul role="listbox" {id} aria-label="Blocks">
     {#each found as type, index (type)}
