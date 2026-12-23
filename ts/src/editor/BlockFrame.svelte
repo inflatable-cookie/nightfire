@@ -41,7 +41,7 @@
   role={inline ? "group" : "listitem"}
   tabindex={store.current === node ? 0 : -1}
   aria-label={store.describe(node)}
-  {@attach (element) => store.registerFrame(node, element)}
+  {@attach (element) => store.places.registerFrame(node, element)}
 >
   <span class="nf-block__name" aria-hidden="true">{store.label(node)}</span>
   {#if node.state.sealed}

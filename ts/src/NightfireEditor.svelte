@@ -13,6 +13,7 @@
   import { EditorStore } from "./editor/store.svelte";
   import type { LinkAttributes, MathsProps } from "./render/types";
   import type { Cause, NightfireCatalogue } from "./wasm";
+  import { listOf } from "./editor/tree";
 
   interface Props {
     /** The product's catalogue, loaded into the WASM checker. It can't change later. */
@@ -133,7 +134,7 @@
 
   function focusin(event: FocusEvent): void {
     if (event.target instanceof Element) {
-      store.select(store.frameNode(event.target));
+      store.select(store.places.nodeOf(event.target));
     }
   }
 
@@ -141,7 +142,7 @@
   function framed() {
     const active = document.activeElement;
     return active?.hasAttribute("data-nightfire-frame") && root?.contains(active)
-      ? store.frameNode(active)
+      ? store.places.nodeOf(active)
       : null;
   }
 
@@ -165,7 +166,7 @@
     const block = framed();
     const done = block
       ? blockKey(store, block, event, (instead) => {
-          const list = store.listOf(block);
+          const list = listOf(block);
           const anchor = event.target instanceof Element ? event.target : null;
           if (list) {
             openMenu({ list, after: block, instead, anchor });

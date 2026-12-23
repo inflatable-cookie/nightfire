@@ -189,10 +189,7 @@ for (const { place, depth, open, holds } of places(page)) {
         await open("One two", rule);
         await page.at("One [two]");
         await page.press("Mod+b", "Mod+i");
-        await holds(
-          styled("One ", { text: "two", styles: ["strong", "emphasis"] }),
-          rule
-        );
+        await holds(styled("One ", { text: "two", styles: ["strong", "emphasis"] }), rule);
       });
 
       it("undo and redo keep the caret where the change was", async () => {

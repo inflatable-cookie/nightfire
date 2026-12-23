@@ -1,6 +1,7 @@
 import type { EditorNode } from "./nodes.svelte";
 import type { EditorStore } from "./store.svelte";
 import { isText } from "./writing";
+import { blocksIn, parentBlock } from "./tree";
 
 const isMac = (): boolean =>
   typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform);
@@ -77,13 +78,13 @@ export function blockKey(
   switch (key) {
     case "ArrowLeft":
     case "Escape": {
-      const parent = store.parentBlock(block);
+      const parent = parentBlock(block);
       store.focusBlock(parent);
       // At the top, Escape is the host's: it may close what the editor is in.
       return parent !== null || key === "ArrowLeft";
     }
     case "ArrowRight":
-      store.focusBlock(store.blocksIn(block)[0] ?? null);
+      store.focusBlock(blocksIn(block)[0] ?? null);
       return true;
     case "Enter":
       if (!block.state.sealed) {

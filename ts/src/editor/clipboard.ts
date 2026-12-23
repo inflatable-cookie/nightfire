@@ -5,6 +5,7 @@ import { EditorNode, toJson, withValues } from "./nodes.svelte";
 import type { FieldValue, NodeState, Piece } from "./nodes.svelte";
 import type { EditorStore } from "./store.svelte";
 import { plainWords } from "./writing";
+import { blocksIn } from "./tree";
 
 /** Whole blocks, beside the plain words other apps take. */
 export const BLOCKS_TYPE = "application/x-nightfire-blocks+json";
@@ -128,9 +129,9 @@ export function targets(store: EditorStore, field: FieldData): Array<Target> {
     } else if (target.part.owner === name) {
       partsAt(block, target.part.path.split(".")).forEach(add);
     }
-    store.blocksIn(block).forEach(visit);
+    blocksIn(block).forEach(visit);
   };
-  store.blocksIn(store.root).forEach(visit);
+  blocksIn(store.root).forEach(visit);
   return found;
 }
 

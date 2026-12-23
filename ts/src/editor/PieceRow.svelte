@@ -9,7 +9,8 @@
   import { isComposing } from "./keys";
   import { EditorNode, STYLES, joined, styled, stylesOf, wordsOf } from "./nodes.svelte";
   import type { Piece } from "./nodes.svelte";
-  import type { List } from "./store.svelte";
+  import { listOf } from "./tree";
+  import type { List } from "./tree";
   import { isText, length, plainWords, slice, toggleStyle } from "./writing";
   import { joinBefore, splitParagraph } from "./text-actions";
 
@@ -56,7 +57,7 @@
 
   // The selection in the last box used, counted along the whole sentence.
   let chosen = $state<{ from: number; to: number }>({ from: 0, to: 0 });
-  const outer = $derived(store.listOf(list.node));
+  const outer = $derived(listOf(list.node));
   const inlineBlocks = $derived(store.choices(list));
 
   function save(next: ReadonlyArray<Piece>, merge = false): void {
@@ -230,7 +231,7 @@
   $effect(() =>
     // A caption is not the way into its image, but a paragraph is only its words.
     isText(list.node)
-      ? store.registerEntry(list.node, (at) => {
+      ? store.places.registerEntry(list.node, (at) => {
           void focusAt(at);
           return true;
         })

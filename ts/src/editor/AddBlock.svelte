@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getHost } from "./context";
-  import type { List } from "./store.svelte";
+  import type { List } from "./tree";
 
   let { list, label }: { list: List; label: string } = $props();
   const host = getHost();

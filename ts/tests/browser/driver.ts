@@ -9,7 +9,9 @@ type Engine = (typeof ENGINES)[number];
 
 const chosen = ENGINES.find((name) => name === process.env.NIGHTFIRE_ENGINE);
 if (!chosen) {
-  throw new Error(`run this through \`effigy test:browser\`, which names one of ${ENGINES.join(", ")}`);
+  throw new Error(
+    `run this through \`effigy test:browser\`, which names one of ${ENGINES.join(", ")}`
+  );
 }
 export const engine: Engine = chosen;
 

@@ -5,11 +5,12 @@
   import { withValues } from "./nodes.svelte";
   import type { EditorNode } from "./nodes.svelte";
   import { isText } from "./writing";
+  import { listOf } from "./tree";
 
   const host = getHost();
   const store = $derived(host().store);
   const node = $derived(store.current);
-  const list = $derived(node && store.listOf(node));
+  const list = $derived(node && listOf(node));
   const out = $derived(node && store.across(node, -1));
   const into = $derived(node && store.across(node, 1));
   let bar: HTMLElement;

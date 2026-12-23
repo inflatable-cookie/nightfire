@@ -3,8 +3,10 @@ import type { Caret } from "./caret";
 import { nameOf } from "./declarations";
 import { joined, withValues } from "./nodes.svelte";
 import type { EditorNode, NodeState, Piece } from "./nodes.svelte";
-import type { EditorStore, FocusTarget, List } from "./store.svelte";
+import type { EditorStore, FocusTarget } from "./store.svelte";
 import { isText, length, slice } from "./writing";
+import { blockOf, listOf } from "./tree";
+import type { List } from "./tree";
 
 /** A list item, seen from the child field inside it. */
 type Item = { part: EditorNode; items: List["node"]; field: string; index: number };
@@ -88,7 +90,7 @@ function enterInItem(
 }
 
 function leaveList(store: EditorStore, item: Item, items: ReadonlyArray<EditorNode>): boolean {
-  const outer = store.listOf(item.items);
+  const outer = listOf(item.items);
   const after = paragraph(store, []);
   if (!outer || store.refusal(outer, after) !== null) {
     return false;
@@ -110,7 +112,7 @@ function leaveList(store: EditorStore, item: Item, items: ReadonlyArray<EditorNo
 /** Splits a paragraph that is edited on its own. */
 export function splitParagraph(store: EditorStore, text: List, from: number, to: number): boolean {
   const { node } = text;
-  const list = isText(node) ? store.listOf(node) : null;
+  const list = isText(node) ? listOf(node) : null;
   if (!list || list.kind.kind !== "children") {
     return false;
   }
@@ -194,7 +196,7 @@ function leaveFirst(
   rest: ReadonlyArray<EditorNode>,
   held: ReadonlyArray<EditorNode>
 ): boolean {
-  const outer = store.listOf(item.items);
+  const outer = listOf(item.items);
   const blocks = held.length > 0 ? held : [paragraph(store, [])];
   const [first] = blocks;
   if (!outer || !first || blocks.some((block) => store.refusal(outer, block) !== null)) {
@@ -258,10 +260,10 @@ export function textKey(
     return false;
   }
   if (event.key === "ArrowUp" && caret.line === 0 && caret.from === 0) {
-    return leaveText(store, node ?? store.blockOf(list.node), -1);
+    return leaveText(store, node ?? blockOf(list.node), -1);
   }
   if (event.key === "ArrowDown" && caret.line === lines - 1 && caret.from === size) {
-    return leaveText(store, node ?? store.blockOf(list.node), 1);
+    return leaveText(store, node ?? blockOf(list.node), 1);
   }
   return false;
 }

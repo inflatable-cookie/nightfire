@@ -7,11 +7,13 @@
   import type { NodeState } from "./nodes.svelte";
   import { isComposing } from "./keys";
   import Problems from "./Problems.svelte";
-  import type { FocusTarget, List } from "./store.svelte";
+  import type { FocusTarget } from "./store.svelte";
   import { textKey } from "./text-actions";
   import { lineOf, pair } from "./writing";
   import type { Line } from "./writing";
   import WritingSurface from "./WritingSurface.svelte";
+  import { blockOf } from "./tree";
+  import type { List } from "./tree";
 
   let { list, blocks, label }: {
     list: List;
@@ -90,17 +92,17 @@
 
   function follow(caret: Caret): void {
     store.caret = caret;
-    store.select(blocks[caret.line] ?? store.blockOf(list.node));
+    store.select(blocks[caret.line] ?? blockOf(list.node));
   }
 
   $effect(() => {
     const here = surface;
     const nodes = blocks;
     const forget = nodes.map((node, line) =>
-      store.registerEntry(node, (at) => here?.focusAt(line, at) ?? false)
+      store.places.registerEntry(node, (at) => here?.focusAt(line, at) ?? false)
     );
     if (nodes.length === 0) {
-      forget.push(store.registerEmpty(list, () => here?.focusAt(0, "start") ?? false));
+      forget.push(store.places.registerEmpty(list, () => here?.focusAt(0, "start") ?? false));
     }
     return () => {
       forget.forEach((stop) => {
@@ -163,7 +165,7 @@
   }
 
   function frame(node: EditorNode) {
-    return (element: HTMLElement) => store.registerFrame(node, element);
+    return (element: HTMLElement) => store.places.registerFrame(node, element);
   }
 </script>
 

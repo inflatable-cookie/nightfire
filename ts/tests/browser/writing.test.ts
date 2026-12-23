@@ -231,10 +231,7 @@ for (const { place, open, holds } of places(page)) {
         await holds(table(["A1", "B1"], ["x", {}]), "End");
         await page.at("A1|");
         await page.click("Merge right");
-        await holds(
-          table([{ body: ["A1", "B1"], colspan: 2 }], ["x", {}]),
-          "End"
-        );
+        await holds(table([{ body: ["A1", "B1"], colspan: 2 }], ["x", {}]), "End");
         await page.press("Mod+z", "Mod+z", "Mod+z");
         await holds(table(["A1", "B1"]), "End");
       });
