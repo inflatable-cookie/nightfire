@@ -1,7 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
+import { blankBlock } from "../../src/editor/blank";
+import { Declarations } from "../../src/editor/declarations";
 import { edit, lesson, settled } from "../editor";
+import demoCatalogue from "../fixtures/demo-catalogue.json";
 import { fireEvent, within } from "../render";
 import TipEditor from "../fixtures/TipEditor.svelte";
+import type { NightfireCatalogue } from "../../src/wasm";
 
 const tip = (...body: Array<unknown>) => ({ type: "demo.tip@2", tone: "note", body });
 const click = async (element: Element) => {
@@ -176,5 +180,140 @@ describe("tables", () => {
     ]);
     page.editor.undo();
     expect(page.body()).toEqual([start]);
+  });
+
+  it("repairs a stored table with no cells without marking the new row as a heading", async () => {
+    const page = await edit(lesson(table({ cells: [] })));
+    await click(page.getByRole("button", { name: "Add column" }));
+    expect(page.body()).toEqual([table({ cells: [{}] })]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Row 1, column 1");
+  });
+
+  it("starts a declared table version from its own fields, ids and bounds", () => {
+    const custom = {
+      ...demoCatalogue,
+      blocks: {
+        ...demoCatalogue.blocks,
+        table: {
+          version: 2,
+          groups: ["flow"],
+          fields: [
+            {
+              name: "rows",
+              required: true,
+              kind: {
+                kind: "parts",
+                min: 1,
+                max: 10,
+                ids: { required: true },
+                fields: [
+                  {
+                    name: "cells",
+                    required: true,
+                    kind: {
+                      kind: "parts",
+                      min: 0,
+                      max: 10,
+                      ids: { required: true },
+                      fields: [
+                        {
+                          name: "body",
+                          kind: { kind: "children", accepts: ["flow"], min: 1, max: 4 }
+                        },
+                        { name: "note", required: true, kind: { kind: "plain", min: 0, max: 100 } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    };
+    const stub = {
+      generate: () => ({ catalogueJson: JSON.stringify(custom) })
+    } as unknown as NightfireCatalogue;
+    const declarations = Declarations.of(stub);
+    expect(blankBlock(declarations, "table@2", new Set())).toEqual({
+      type: "table@2",
+      rows: [
+        {
+          id: "row-1",
+          cells: [
+            { id: "cell-1", note: "" },
+            { id: "cell-2", note: "" }
+          ]
+        },
+        {
+          id: "row-2",
+          cells: [
+            { id: "cell-3", note: "" },
+            { id: "cell-4", note: "" }
+          ]
+        }
+      ]
+    });
+  });
+
+  it("lets an app-declared table with zero-minimum cells be given its first cell", async () => {
+    const { loadNightfireWasm } = await import("../../src/wasm");
+    const wasm = await loadNightfireWasm();
+    const custom = {
+      ...demoCatalogue,
+      blocks: {
+        ...demoCatalogue.blocks,
+        "demo.grid": {
+          version: 1,
+          groups: ["flow"],
+          fields: [
+            {
+              name: "rows",
+              required: true,
+              kind: {
+                kind: "parts",
+                min: 1,
+                max: 10,
+                fields: [
+                  {
+                    name: "cells",
+                    required: true,
+                    kind: {
+                      kind: "parts",
+                      min: 0,
+                      max: 10,
+                      fields: [
+                        { name: "text", required: true, kind: { kind: "plain", min: 1, max: 100 } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    };
+    const catalogue = wasm.loadCatalogue(custom);
+    const { render } = await import("../render");
+    const { NightfireEditor } = await import("../../src/editor");
+    const view = render(NightfireEditor, { catalogue, value: lesson() });
+    await settled();
+    await click(view.getByRole("button", { name: "+ Add a block" }));
+    const input = view.getByRole("combobox", { name: "Add a block" });
+    await fireEvent.input(input, { target: { value: "grid" } });
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+    );
+    await settled();
+    await click(view.getByRole("button", { name: "+ Add cell" }));
+    const text = view.getByLabelText("Text");
+    await fireEvent.input(text, { target: { value: "A1" } });
+    await settled();
+    const editor = view.component as unknown as { content(): { body: unknown }; check(): boolean };
+    expect(editor.check()).toBe(true);
+    expect(editor.content().body).toEqual([
+      { type: "demo.grid@1", rows: [{ cells: [{ text: "A1" }] }] }
+    ]);
   });
 });

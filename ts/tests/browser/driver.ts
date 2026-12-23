@@ -190,7 +190,71 @@ export class Driver {
 
   /** Clicks a control by its name. */
   async click(name: string): Promise<void> {
-    await this.#clickOn(name, "button, input, textarea");
+    await this.#clickOn(name, "button, input, textarea, label, [contenteditable='true']");
+  }
+
+  /** Clicks a control inside a named container by its name. */
+  async clickIn(container: string, name: string): Promise<void> {
+    await this.#clickOn(
+      name,
+      "button, input, textarea, label, [contenteditable='true']",
+      container
+    );
+  }
+
+  /** Reaches a `<select>` with Tab and chooses an option via native keyboard type-ahead. */
+  async select(label: string, option: string): Promise<void> {
+    const MAX_TABS = 20;
+    let reached = false;
+    for (let step = 0; step <= MAX_TABS; step += 1) {
+      const current = await this.run((wantedLabel) => {
+        const active = document.activeElement;
+        return active instanceof HTMLSelectElement && active.ariaLabel === wantedLabel;
+      }, label);
+      if (current) {
+        reached = true;
+        break;
+      }
+      if (step < MAX_TABS) {
+        await this.press("Tab");
+      }
+    }
+    if (!reached) {
+      throw new Error(`could not reach select called ${label} with Tab`);
+    }
+    const target = await this.run((wantedOption) => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLSelectElement)) {
+        throw new Error("active element is not a select");
+      }
+      const options = [...active.options].map((opt) => ({
+        value: opt.value,
+        text: opt.textContent.trim()
+      }));
+      const match = options.find((opt) => opt.value === wantedOption || opt.text === wantedOption);
+      if (!match) {
+        throw new Error(
+          `no option ${wantedOption} (${options.map((opt) => `${opt.value}:${opt.text}`).join(", ")})`
+        );
+      }
+      // Type the shortest unique prefix so native type-ahead selects the option in every engine.
+      const lower = match.text.toLowerCase();
+      let prefix = lower.slice(0, 1);
+      for (let len = 1; len <= lower.length; len += 1) {
+        prefix = lower.slice(0, len);
+        if (options.filter((opt) => opt.text.toLowerCase().startsWith(prefix)).length === 1) {
+          break;
+        }
+      }
+      return { value: match.value, prefix };
+    }, option);
+    await this.type(target.prefix);
+    const chosen = await this.run(() =>
+      document.activeElement instanceof HTMLSelectElement ? document.activeElement.value : null
+    );
+    if (chosen !== target.value) {
+      throw new Error(`select ${label} ended on ${chosen}, expected ${target.value}`);
+    }
   }
 
   /** Clicks a block in the insert menu. */
@@ -198,23 +262,36 @@ export class Driver {
     await this.#clickOn(name, "[role=option]");
   }
 
-  async #clickOn(name: string, kind: string): Promise<void> {
+  async #clickOn(name: string, kind: string, container?: string): Promise<void> {
     const point = await this.run(
-      ([wanted, selector]): Point => {
-        const all = [...document.querySelectorAll<HTMLElement>(selector)];
+      ([wanted, selector, scope]): Point => {
+        const root = scope
+          ? [...document.querySelectorAll<HTMLElement>("[aria-label]")].find(
+              (each) =>
+                each.ariaLabel === scope && each.checkVisibility({ visibilityProperty: true })
+            )
+          : document;
+        if (!root) {
+          throw new Error(`no container called ${scope}`);
+        }
+        const all = [...root.querySelectorAll<HTMLElement>(selector)];
         const found = all.find(
           (each) =>
             (each.ariaLabel ?? each.textContent.trim()) === wanted &&
             each.checkVisibility({ visibilityProperty: true })
         );
         if (!found) {
-          throw new Error(`nothing to click called ${wanted}`);
+          throw new Error(
+            scope
+              ? `nothing to click called ${wanted} in ${scope}`
+              : `nothing to click called ${wanted}`
+          );
         }
         found.scrollIntoView({ block: "nearest" });
         const box = found.getBoundingClientRect();
         return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       },
-      [name, kind] as const
+      [name, kind, container ?? null] as const
     );
     await this.#click(point);
   }

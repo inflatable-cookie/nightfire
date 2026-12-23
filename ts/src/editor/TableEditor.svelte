@@ -57,8 +57,21 @@
     enter(layout.at(at, active?.left ?? 0)?.cell);
   }
 
+  $effect(() =>
+    store.places.registerEntry(block, (at) => {
+      const cell = at === "end" ? layout.cells.at(-1)?.cell : layout.cells[0]?.cell;
+      const kind = cell?.field("body")?.kind;
+      if (!cell || kind?.kind !== "children") {
+        return false;
+      }
+      enter(cell);
+      return true;
+    })
+  );
+
   function addColumn(at: number): void {
-    apply(insertColumn(grid, at, isHeader));
+    const base = grid.length === 0 ? insertRow(grid, 0) : grid;
+    apply(insertColumn(base, at, isHeader));
     enter(layout.at(active?.top ?? 0, at)?.cell);
   }
 
@@ -208,6 +221,10 @@
     <Field of={cell} name="valign" label="Vertical" />
     <Field of={cell} name="borders" />
   </div>
+{:else}
+  <div class="nf-table__empty" role="group" aria-label="Table" data-nightfire-table-tools>
+    <Button size="xs" variant="secondary" onClick={() => { addColumn(0); }}>Add column</Button>
+  </div>
 {/if}
 
 <style>
@@ -235,12 +252,18 @@
   }
   .nf-table__tools {
     align-items: center;
-    display: none;
+    display: flex;
     flex-wrap: wrap;
     font-size: var(--_nf-font-size-sm);
     gap: var(--_nf-space-1);
+    visibility: hidden;
   }
   :global([data-nightfire-frame]:focus-within) > :global([data-nightfire-fields]) > .nf-table__tools {
+    visibility: visible;
+  }
+  .nf-table__empty {
+    align-items: center;
     display: flex;
+    gap: var(--_nf-space-1);
   }
 </style>

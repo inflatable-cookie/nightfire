@@ -8,11 +8,62 @@ export function blankBlock(
   ids: Set<string>
 ): Record<string, unknown> {
   const data = declarations.block(type);
+  const fields = data?.fields ?? [];
+  const rowsField = nameOf(type) === "table" ? fields.find((field) => field.name === "rows") : null;
+  const rows = rowsField ? blankTableRows(declarations, rowsField, ids) : undefined;
   return {
     type,
     ...blankId(data?.ids, nameOf(type), ids),
-    ...blankFields(declarations, data?.fields ?? [], ids)
+    ...blankFields(
+      declarations,
+      rows ? fields.filter((field) => field !== rowsField) : fields,
+      ids
+    ),
+    ...(rows && rowsField ? { [rowsField.name]: rows } : {})
   };
+}
+
+/**
+ * Starts a table with two columns, a heading row and one empty row, built from
+ * the block's own declared rows, cells and fields (and clamped to their bounds).
+ */
+function blankTableRows(
+  declarations: Declarations,
+  rowsField: FieldData,
+  ids: Set<string>
+): Array<Record<string, unknown>> | undefined {
+  if (rowsField.kind.kind !== "parts") {
+    return undefined;
+  }
+  const rowsKind = rowsField.kind;
+  const cellsField = rowsKind.fields.find((field) => field.name === "cells");
+  if (cellsField?.kind.kind !== "parts") {
+    return undefined;
+  }
+  const cellsKind = cellsField.kind;
+  const rowCount = Math.min(rowsKind.max, Math.max(rowsKind.min, 2));
+  const colCount = Math.min(cellsKind.max, Math.max(cellsKind.min, 2));
+  const hasColumnHeader = cellsKind.fields.some(
+    (field) =>
+      field.name === "header" && field.kind.kind === "choice" && field.kind.words.includes("column")
+  );
+  const otherRowFields = rowsKind.fields.filter((field) => field !== cellsField);
+  return Array.from({ length: rowCount }, (_, top) => ({
+    ...blankPart(declarations, otherRowFields, rowsKind.ids, singular(rowsField.name), ids),
+    [cellsField.name]: Array.from({ length: colCount }, () => {
+      const cell = blankPart(
+        declarations,
+        cellsKind.fields,
+        cellsKind.ids,
+        singular(cellsField.name),
+        ids
+      );
+      if (top === 0 && rowCount >= 2 && hasColumnHeader) {
+        cell.header = "column";
+      }
+      return cell;
+    })
+  }));
 }
 
 /** The JSON of a new part. */

@@ -76,7 +76,7 @@ async function prove(engine: string, files: ReadonlyArray<string>): Promise<bool
 }
 
 const results = await Promise.all(
-  engines.map((engine) => prove(engine, ["keys", "writing", "onscreen", "access"]))
+  engines.map((engine) => prove(engine, ["keys", "writing", "onscreen", "access", "insert"]))
 );
 // One at a time, so the engines don't slow each other down.
 for (const engine of engines) {

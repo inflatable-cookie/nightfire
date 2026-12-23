@@ -193,16 +193,46 @@
     border: 1px solid var(--_nf-color-border-strong);
     border-radius: var(--_nf-radius-control);
     box-shadow: 0 4px 16px var(--_nf-palette-shadow-color);
+    box-sizing: border-box;
     inset-block-start: var(--nf-tools-top);
     inset-inline-start: 0;
+    max-width: 100%;
     position: absolute;
     transform: translateY(calc(-100% - 0.25rem));
     visibility: hidden;
     width: max-content;
-    z-index: 3;
+    z-index: 5;
   }
   .nf-writing--selecting :global(.poodle-rich-text-editor__toolbar),
-  .nf-writing :global(.poodle-rich-text-editor__toolbar:focus-within) {
+  .nf-writing :global(.poodle-rich-text-editor__toolbar:focus-within),
+  .nf-writing
+    :global(
+      .poodle-rich-text-editor:has(.poodle-rich-text-editor__link-editor)
+        .poodle-rich-text-editor__toolbar
+    ) {
     visibility: visible;
+  }
+  /* While editing a link, keep the toolbar above the address bar so it never covers it. */
+  .nf-writing
+    :global(
+      .poodle-rich-text-editor:has(.poodle-rich-text-editor__link-editor)
+        .poodle-rich-text-editor__toolbar
+    ) {
+    box-shadow: none;
+    margin-block-end: var(--_nf-space-1);
+    position: static;
+    transform: none;
+    width: auto;
+  }
+  .nf-writing :global(.poodle-rich-text-editor__link-editor) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--_nf-space-1);
+    margin-block-end: var(--_nf-space-1);
+    max-width: 100%;
+  }
+  .nf-writing :global(.poodle-rich-text-editor__link-input) {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
   }
 </style>
