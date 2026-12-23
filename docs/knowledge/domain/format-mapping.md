@@ -22,6 +22,10 @@ converter when `1.0.0` ships.
 
 ## Envelope
 
+Legacy input takes ordinary JSON number syntax. Host rules see a number only
+when JavaScript can represent its exact value. An inexact number goes to a
+person with its pointer. The 1.0 output keeps its whole-number rule.
+
 | 0.x | 1.0 |
 | --- | --- |
 | `{ schema, blocks }` | A document `{ schema, body }`, or just the field's value inside a host record |
@@ -43,7 +47,7 @@ converter when `1.0.0` ships.
 | `markdown.text` | `markdown@1.text`, or the field itself where a host stores one markdown value |
 | `rich_text.document` | One block for each top-level node, spliced in where the block stood |
 | `table.caption` | `caption` |
-| `table.rows[].section` | A person. It splits rows into groups that apps can style, and 1.0 has no such groups. No editor writes it |
+| `table.rows[].section` | Dropped and counted as `table.section` when leading `header` rows contain only header cells, all remaining rows are `body` with no header cells, and the automatic header ends at that boundary. A rowspan across the boundary or any other explicit section pattern goes to a person |
 | `table.rows[].cells[].markdown` | The cell's `body`, parsed; left out when empty. A cell that is only one plain string becomes that string |
 | `cells[].is_header` | `header: "column"` when the whole row is headers, otherwise `"row"`. Header cells keep their scope. The 1.0 renderer groups rows as described in the [rendering contract](../contracts/format-interfaces.md#rendering) |
 | `cells[].colspan`, `rowspan` | Same; left out when 1. A row that cells above cover completely keeps `"cells": []` |
@@ -85,11 +89,14 @@ span or code block.
 | `\(…\)`, or `\[…\]` starting and ending its lines | Unchanged: it is maths in both | A person. 0.x shows plain brackets, and 1.0 would show maths |
 | Any other `\(` or `\[` whose backslash isn't itself escaped | A person | A person |
 
-A single `$` is never changed. The report locates TeX warnings in the source
+A single `$` is never changed. The scan skips link and image destinations and
+bare addresses. The report locates TeX warnings in the source
 Markdown, including when a media address changes length during conversion.
 
-Every converted markdown value is then read by both parsers and compared, leaving
-out only the maths this table recognises. Any other difference goes to a person.
+Both parsers read each converted Markdown value for comparison. The comparison
+sets aside the maths this table recognises and collapses runs of browser
+whitespace in ordinary text. It preserves whitespace in code and beside hard
+breaks. A difference in the reading goes to a person.
 
 ### Video addresses
 

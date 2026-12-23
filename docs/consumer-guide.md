@@ -26,12 +26,28 @@ Export the catalogue used by the destination server. The exported description
 contains the field rules. Revalidate with the native catalogue to run custom
 Rust checks and ID predicates before any write.
 
+For a narrow field that accepts `markdown@1`, also allow the blocks that its
+Markdown produces. For example, allow `paragraph@1` if the source has plain
+paragraphs. The catalogue checks the expanded blocks against the destination.
+
 ## Convert in a candidate checkout
 
 Check out the matching Nightfire tag, run `effigy bootstrap:deps`, and keep
 the source files and their reports until conversion is accepted. Across a
 large corpus, give each stored envelope its own input file and run batches
 against the same declarations and mapping rules.
+
+Before the tag exists, agree on one published Nightfire commit and use its
+full SHA. From a Nightfire checkout, run:
+
+```sh
+git fetch origin
+git switch --detach "$NIGHTFIRE_COMMIT"
+effigy bootstrap:deps
+```
+
+Set `NIGHTFIRE_COMMIT` to that SHA. Use the same SHA as the Rust Git
+dependency's `rev` when exporting the destination catalogue.
 
 Write a rules module. A destination is a `{ schema }` for a document, or
 `{ field, shape: "blocks" }` or `{ field, shape: "markdown" }` for a named
@@ -59,8 +75,34 @@ include `review` with a code, JSON Pointer, reason and suggested fix. Source
 mapping pointers refer to the input. Destination refusal pointers refer to the
 new form. `warnings` include TeX positions. `dropped` counts obsolete settings
 and waived tracking parameters per input. Exit status 1 means at least one
-input needs review. Exit status 2 reports incorrect arguments. Nothing
-is written back to the input files.
+input needs review. Exit status 2 reports incorrect arguments. Exit status 3
+reports a rules module that could not be loaded or has an invalid declaration.
+The converter leaves input files alone.
+
+### Markdown files with frontmatter
+
+Save the frontmatter for the host to map. Replace every frontmatter line,
+including both delimiter lines, with its original line ending before wrapping
+the Markdown body in a 0.x envelope. Keeping those blank lines makes the
+converter's Markdown line numbers match the original file. For example, a
+Bun script for files delimited by `---` can write an envelope to standard output:
+
+```ts
+const file = process.argv[2];
+if (!file) throw new Error("Supply a Markdown file.");
+const source = await Bun.file(file).text();
+const frontmatter = /^---\r?\n[\s\S]*?^---(?:\r?\n|$)/m.exec(source);
+if (frontmatter?.index !== 0) throw new Error("Expected frontmatter at the start.");
+const text = frontmatter[0].replace(/[^\r\n]/g, "") + source.slice(frontmatter[0].length);
+console.log(JSON.stringify({
+  schema: "demo:pages/summary",
+  blocks: [{ type: "markdown", version: "initial", data: { text } }]
+}));
+```
+
+Redirect the script's output to `summary.json` and pass it to the converter.
+
+### Host mappings
 
 The [mapping](knowledge/domain/format-mapping.md) covers the starter vocabulary.
 The rules module can supply these host mappings:

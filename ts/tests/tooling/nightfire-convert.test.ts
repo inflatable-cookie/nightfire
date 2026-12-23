@@ -1,7 +1,12 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { convertInput } from "../../scripts/convert";
 import type { ConversionRules } from "../../scripts/convert";
+import { convertMarkdown } from "../../scripts/convert/markdown";
+import { record, Report } from "../../scripts/convert/report";
 import { loadNightfireWasm } from "../../src/wasm";
 import demo from "../fixtures/demo-catalogue.json";
 import type { NightfireCatalogue } from "../../src/wasm";
@@ -25,6 +30,38 @@ beforeAll(async () => {
       ...demo.documents,
       "demo.convert": { fields: [{ ...field, required: false }], version: 1 },
       "demo.empty": { fields: [{ ...field, kind: { ...field.kind, min: 0 } }], version: 1 }
+    }
+  });
+});
+
+describe("converter CLI status", () => {
+  test.each([
+    ["export default { schemas: {}, maths: 'literal' };", 1],
+    ["export default { schemas: {}, maths: 'unknown' };", 3],
+    ["throw new Error('Bad rules import');", 3]
+  ])("distinguishes review from invalid rules in %s", (module, status) => {
+    const directory = mkdtempSync(join(tmpdir(), "nightfire-convert-"));
+    try {
+      const rulesFile = join(directory, "rules.ts");
+      const input = join(directory, "input.json");
+      writeFileSync(rulesFile, module);
+      writeFileSync(input, JSON.stringify({ schema: sourceSchema, blocks: [] }));
+      const result = Bun.spawnSync([
+        process.execPath,
+        join(import.meta.dir, "../../scripts/nightfire-convert.ts"),
+        join(import.meta.dir, "../fixtures/demo-catalogue.json"),
+        rulesFile,
+        input
+      ]);
+      expect(result.exitCode).toBe(status);
+      if (status === 3) {
+        expect(result.stdout.toString()).toBe("");
+        expect(result.stderr.toString()).toContain("Invalid rules module");
+      } else {
+        expect(result.stdout.toString()).toContain("envelope_schema");
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 });
@@ -55,12 +92,12 @@ const video = (
     caption: "At the docks"
   });
 
+function raw(source: string, policy = rules) {
+  return convertInput(new TextEncoder().encode(source), catalogue, policy);
+}
+
 function run(blocks: Array<unknown>, policy = rules) {
-  return convertInput(
-    new TextEncoder().encode(JSON.stringify({ schema: sourceSchema, blocks })),
-    catalogue,
-    policy
-  );
+  return raw(JSON.stringify({ schema: sourceSchema, blocks }), policy);
 }
 
 function body(...values: Array<unknown>) {
@@ -79,12 +116,90 @@ function review(block: unknown, code: string, pointer?: string) {
   );
 }
 
+function compare(source: string, changed: string) {
+  const comparator = {
+    parseMarkdown: () => catalogue.parseMarkdown(changed),
+    checkField: catalogue.checkField.bind(catalogue),
+    tidyField: catalogue.tidyField.bind(catalogue)
+  };
+  const report = new Report();
+  convertMarkdown(comparator, source, "typeset", false, "/text", report, () => undefined);
+  return report.review.map(({ code }) => code);
+}
+
 const wasmRules = (schema: string): ConversionRules => ({
   ...rules,
   schemas: { [sourceSchema]: { schema } }
 });
 
 describe("envelope and declared destination", () => {
+  const legacyNumber = (literal: string) =>
+    '{"schema":"' +
+    sourceSchema +
+    '","blocks":[{"type":"demo.number","version":"initial","data":{"value":' +
+    literal +
+    "}}]}";
+  const decimalRules: ConversionRules = {
+    ...rules,
+    schemas: { [sourceSchema]: { field: "demo.markdown", shape: "markdown" } },
+    block: (block) => [{ type: "markdown@1", text: String(record(block.data)?.value) }]
+  };
+
+  test.each([
+    ["0.5", "0.5"],
+    ["-2.500e-1", "-0.25"],
+    ["9007199254740992", "9007199254740992"]
+  ])("passes exact legacy number %s through the host mapping", (literal, text) => {
+    expect(raw(legacyNumber(literal), decimalRules)).toHaveProperty("output", text);
+  });
+
+  test.each(["12345678901234567890", "0.50000000000000001", "0.1", "1e-999", "1e999"])(
+    "refuses inexact legacy number %s before invoking host rules",
+    (literal) => {
+      const result = raw(legacyNumber(literal), {
+        ...decimalRules,
+        block: () => {
+          throw new Error("The host must never see a rounded value.");
+        }
+      });
+      expect(result).not.toHaveProperty("output");
+      expect(result.review).toEqual([
+        expect.objectContaining({
+          code: "core.json.number_invalid",
+          pointer: "/blocks/0/data/value"
+        })
+      ]);
+    }
+  );
+
+  test("strict legacy admission still checks syntax, Unicode, duplicates and limits", () => {
+    const invalid = [
+      [legacyNumber("1e+"), "syntax_invalid"],
+      [legacyNumber(String.raw`1,"val\u0075e":2`), "duplicate_key"],
+      [legacyNumber(String.raw`"\ud800"`), "syntax_invalid"],
+      [legacyNumber("[".repeat(257) + "0.5" + "]".repeat(257)), "depth_exceeded"],
+      [legacyNumber("0.5") + " ".repeat(8 * 1024 * 1024), "byte_limit_exceeded"]
+    ];
+    for (const [source, code] of invalid) {
+      expect(raw(source ?? "", decimalRules).review).toContainEqual(
+        expect.objectContaining({ code: "core.json." + code })
+      );
+    }
+    const utf8 = convertInput(Uint8Array.of(0xff), catalogue, decimalRules);
+    expect(utf8.review).toContainEqual(expect.objectContaining({ code: "core.json.invalid_utf8" }));
+  });
+
+  test("legacy decimals reaching the 1.0 output still need review", () => {
+    const result = raw(legacyNumber("0.5"), {
+      ...rules,
+      block: (block) => [{ type: "heading@1", level: record(block.data)?.value, text: "Lamp" }]
+    });
+    expect(result).not.toHaveProperty("output");
+    expect(result.review).toContainEqual(
+      expect.objectContaining({ code: "core.json.number_invalid" })
+    );
+  });
+
   test("empty optional, zero-minimum required, and positive-minimum required bodies", () => {
     expect(run([])).toHaveProperty("output", body());
     expect(run([], wasmRules("demo.lesson@1"))).not.toHaveProperty("output");
@@ -229,6 +344,68 @@ describe("starter mappings", () => {
       "output",
       body({ type: "table@1", rows: [{ cells: ["A", {}] }, { cells: ["B", "C"] }] })
     );
+  });
+
+  test("matching row groups preserve multiple header rows and count every section", () => {
+    const block = table(
+      { section: "header", cells: [{ markdown: "A", is_header: true, rowspan: 2 }] },
+      { section: "header", cells: [] },
+      { section: "header", cells: [{ markdown: "B", is_header: true }] },
+      { section: "body", cells: [{ markdown: "C", is_header: false }] }
+    );
+    const result = run([block]);
+    expect(result.review).toEqual([]);
+    expect(result).toHaveProperty("dropped", { "table.section": 4 });
+    expect(result).toHaveProperty(
+      "output",
+      body({
+        type: "table@1",
+        rows: [
+          { cells: [{ body: ["A"], header: "column", rowspan: 2 }] },
+          { cells: [] },
+          { cells: [{ body: ["B"], header: "column" }] },
+          { cells: ["C"] }
+        ]
+      })
+    );
+  });
+
+  test.each([
+    ["a span crosses the boundary", ["header", "body"], [true, false], 2],
+    ["a body row contains a header", ["header", "body"], [true, true], 1],
+    ["a header row contains data", ["header", "body"], [false, false], 1],
+    ["the sections are reordered", ["body", "header"], [false, true], 1],
+    ["a section is missing", ["header", undefined], [true, false], 1],
+    ["the body has another name", ["header", "footer"], [true, false], 1]
+  ])("keeps section review when %s", (_, sections, headers, rowspan) => {
+    const result = run([
+      table(
+        ...sections.map((section, index) => ({
+          section,
+          cells: [
+            { markdown: "Cell", is_header: headers[index], rowspan: index === 0 ? rowspan : 1 }
+          ]
+        }))
+      )
+    ]);
+    expect(result).not.toHaveProperty("output");
+    expect(result).toHaveProperty("dropped", {});
+    expect(result.review).toContainEqual(expect.objectContaining({ code: "table_section" }));
+  });
+
+  test("accepting width padding alone cannot change the header group", () => {
+    const result = run(
+      [
+        table(
+          { section: "header", cells: [{ markdown: "A", is_header: true }] },
+          { section: "body", cells: [{ markdown: "B" }, { markdown: "C" }] }
+        )
+      ],
+      { ...rules, accept: { by: "Casey", codes: ["table_width"] } }
+    );
+    expect(result).not.toHaveProperty("output");
+    expect(result).toHaveProperty("dropped", {});
+    expect(result.review).toContainEqual(expect.objectContaining({ code: "table_section" }));
   });
 
   test("list titles and intro keep their words, variant keeps the ordering, nesting splices", () => {
@@ -485,6 +662,11 @@ describe("Markdown mappings", () => {
       "`$$x$$` and `\\(x\\)`\n\n```text\n$$x$$ and \\[x\\]\n```"
     ],
     ["Pay $5.", "Pay $5."],
+    ["Hello\n world", "Hello\n world"],
+    ["**Hello\n world**", "**Hello\n world**"],
+    ["[Read](https://example.org/$$)", "[Read](https://example.org/$$)"],
+    ["<https://example.org/$$>", "<https://example.org/$$>"],
+    ["https://example.org/$$", "https://example.org/$$"],
     [
       "![Light](media://asset)\n\n[File](media://info)",
       "![Light](media:asset)\n\n[File](media:info)"
@@ -495,6 +677,61 @@ describe("Markdown mappings", () => {
       "output",
       body({ type: "markdown@1", text: after })
     );
+  });
+
+  test("the maths scan ignores image destinations and retains dollar text elsewhere", () => {
+    const result = run([markdown("![Lamp](https://example.org/$$)")]);
+    expect(result.review).toContainEqual(
+      expect.objectContaining({ code: "nightfire.markdown_image" })
+    );
+    expect(result.review).not.toContainEqual(expect.objectContaining({ code: "markdown_math" }));
+    review(markdown("[Read $$](https://example.org/$$)"), "markdown_math");
+    review(markdown("https://example.org/$$ then $$"), "markdown_math");
+    review(markdown("www.$$x$$"), "markdown_math");
+  });
+
+  test("collapses paragraph-edge spaces and repeated whitespace beside bold", () => {
+    expect(compare("Hello **world**", "&#32;Hello  **world**")).toEqual([]);
+    expect(compare("Hello **world**", "Hello**world**")).toEqual(["markdown_reading"]);
+  });
+
+  test.each([
+    ["Hello world", "Helloworld"],
+    ["Hello  \nWorld", "Hello  \n&#32;&#32;World"],
+    ["Hello `a  b`", "Hello `a b`"],
+    ["```text\na  b\n```", "```text\na b\n```"]
+  ])("preserves significant reading differences in %s", (source, changed) => {
+    expect(compare(source, source)).toEqual([]);
+    expect(compare(source, changed)).toEqual(["markdown_reading"]);
+  });
+
+  test("seeded edits to words, order, emphasis, addresses and code all need review", () => {
+    let seed = 0x59_ac_21_35;
+    const random = () => {
+      seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
+      return seed.toString(36);
+    };
+    for (let index = 0; index < 32; index += 1) {
+      const a = "a" + random();
+      const b = "b" + random();
+      const label = "lamp" + random();
+      const address = "https://example.org/" + random();
+      const code = "x" + random();
+      const link = "[" + label + "](" + address + ")";
+      const source = a + " **" + b + "** " + link + " `" + code + "`";
+      expect(compare(source, source)).toEqual([]);
+      expect(compare(source, source.replace(a + " ", a + "\n "))).toEqual([]);
+      const edits = [
+        source.replace(a, a + "z"),
+        link + " " + a + " **" + b + "** `" + code + "`",
+        source.replace("**" + b + "**", "*" + b + "*"),
+        source.replace(address, address + "/other"),
+        source.replace("`" + code + "`", "`" + code + "  y`")
+      ];
+      for (const changed of edits) {
+        expect(compare(source, changed)).toEqual(["markdown_reading"]);
+      }
+    }
   });
 
   test.each(["$$a+b$$", "A $$b$$ C", "$$a\n+b$$", "$$$$ and $$", "Pay $5."])(
