@@ -440,51 +440,166 @@ function legacyBlocks(tokens: ReadonlyArray<Token>): Array<unknown> {
 
 const whitespace = /[ \t\r\n\f]+/g;
 type TextEdge = "trim" | "keep" | "collapse";
+type InlineState = { lineStart: boolean; space: boolean };
 
 function collapseText(text: string, start: TextEdge, end: TextEdge): string {
   return text.replaceAll(whitespace, (space, at: number) => {
     const left = at === 0 ? start : "collapse";
     const right = at + space.length === text.length ? end : "collapse";
+    if (left === "trim" || right === "trim") {
+      return "";
+    }
     if (left === "keep" || right === "keep") {
       return space;
     }
-    return left === "trim" || right === "trim" ? "" : " ";
+    return " ";
   });
 }
 
-function readingInline(value: unknown, left: TextEdge = "trim", right: TextEdge = "trim"): unknown {
+function readingInline(
+  value: unknown,
+  state: InlineState = { lineStart: true, space: false },
+  right: TextEdge = "trim"
+): unknown {
   if (typeof value === "string") {
-    return collapseText(value, left, right);
+    const edge = state.lineStart || state.space ? "trim" : "collapse";
+    const text = collapseText(value, edge, right);
+    if (text) {
+      state.lineStart = false;
+      state.space = /\s$/.test(text);
+    }
+    return text;
   }
   if (!Array.isArray(value)) {
     return value;
   }
   const pieces: ReadonlyArray<unknown> = value;
-  return pieces.map((piece, index) => {
-    const start =
-      index === 0 ? left : record(pieces[index - 1])?.break === true ? "keep" : "collapse";
+  const result: Array<unknown> = [];
+  pieces.forEach((piece, index) => {
+    const next = pieces[index + 1];
     const end =
-      index === pieces.length - 1
-        ? right
-        : record(pieces[index + 1])?.break === true
-          ? "keep"
-          : "collapse";
+      index === pieces.length - 1 ? right : record(next)?.break === true ? "keep" : "collapse";
+    const edge = state.lineStart || state.space ? "trim" : "collapse";
     if (typeof piece === "string") {
-      return collapseText(piece, start, end);
+      const text = collapseText(piece, edge, end);
+      if (!text) {
+        return;
+      }
+      result.push(text);
+      state.lineStart = false;
+      state.space = /\s$/.test(text);
+      return;
     }
     const fields = record(piece);
+    if (fields?.break === true) {
+      result.push(piece);
+      state.lineStart = true;
+      state.space = false;
+      return;
+    }
     if (typeof fields?.link === "string") {
-      return { ...fields, text: readingInline(fields.text, start, end) };
+      result.push({ ...fields, text: readingInline(fields.text, state, end) });
+      return;
     }
     if (
       typeof fields?.text === "string" &&
       Array.isArray(fields.styles) &&
       !fields.styles.includes("code")
     ) {
-      return { ...fields, text: collapseText(fields.text, start, end) };
+      const text = collapseText(fields.text, edge, end);
+      if (!text) {
+        return;
+      }
+      result.push({ ...fields, text });
+      state.lineStart = false;
+      state.space = /\s$/.test(text);
+      return;
     }
-    return piece;
+    result.push(piece);
+    state.lineStart = false;
+    state.space = false;
   });
+  return result;
+}
+
+function emptyInline(value: unknown): boolean {
+  return value === "" || (Array.isArray(value) && value.length === 0);
+}
+
+function emptyCellBody(body: unknown): boolean {
+  if (body === "") {
+    return true;
+  }
+  if (!Array.isArray(body)) {
+    return false;
+  }
+  const items: ReadonlyArray<unknown> = body;
+  if (items.length === 0) {
+    return true;
+  }
+  if (items.length !== 1) {
+    return false;
+  }
+  const [only] = items;
+  if (typeof only === "string") {
+    return only === "";
+  }
+  const paragraph = record(only);
+  return (
+    paragraph?.type === "paragraph@1" &&
+    Object.keys(paragraph).every((key) => key === "type" || key === "text") &&
+    emptyInline(paragraph.text)
+  );
+}
+
+function readingCell(value: unknown): unknown {
+  if (typeof value === "string") {
+    return reading(value);
+  }
+  const cell = record(value);
+  if (!cell) {
+    return reading(value);
+  }
+  const entries: Array<[string, unknown]> = [];
+  for (const [key, child] of Object.entries(cell)) {
+    if (key !== "body") {
+      entries.push([key, child]);
+      continue;
+    }
+    const body = reading(child);
+    if (!emptyCellBody(body)) {
+      entries.push([key, body]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
+function readingRow(value: unknown): unknown {
+  const row = record(value);
+  if (!row) {
+    return reading(value);
+  }
+  const entries: Array<[string, unknown]> = [];
+  for (const [key, child] of Object.entries(row)) {
+    entries.push([
+      key,
+      key === "cells" && Array.isArray(child) ? (child as Array<unknown>).map(readingCell) : child
+    ]);
+  }
+  return Object.fromEntries(entries);
+}
+
+function itemHasParagraph(item: unknown): boolean {
+  if (typeof item === "string") {
+    return true;
+  }
+  const part = record(item);
+  if (!part || !Array.isArray(part.body)) {
+    return false;
+  }
+  return (part.body as Array<unknown>).some(
+    (block) => typeof block === "string" || record(block)?.type === "paragraph@1"
+  );
 }
 
 function reading(value: unknown): unknown {
@@ -501,6 +616,31 @@ function reading(value: unknown): unknown {
   }
   if (block.type === "paragraph@1" || block.type === "heading@1") {
     return { ...block, text: readingInline(block.text) };
+  }
+  if (block.type === "list@1") {
+    const items = Array.isArray(block.items)
+      ? (block.items as Array<unknown>).map(reading)
+      : block.items;
+    const affectsParagraph =
+      Array.isArray(items) && (items as Array<unknown>).some(itemHasParagraph);
+    const entries: Array<[string, unknown]> = [];
+    for (const [key, child] of Object.entries(block)) {
+      if (key === "loose" && !affectsParagraph) {
+        continue;
+      }
+      entries.push([key, key === "items" ? items : child]);
+    }
+    return Object.fromEntries(entries);
+  }
+  if (block.type === "table@1") {
+    const entries: Array<[string, unknown]> = [];
+    for (const [key, child] of Object.entries(block)) {
+      entries.push([
+        key,
+        key === "rows" && Array.isArray(child) ? (child as Array<unknown>).map(readingRow) : child
+      ]);
+    }
+    return Object.fromEntries(entries);
   }
   return Object.fromEntries(
     Object.entries(block).map(([key, child]) => [

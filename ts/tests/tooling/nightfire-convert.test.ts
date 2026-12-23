@@ -117,8 +117,12 @@ function review(block: unknown, code: string, pointer?: string) {
 }
 
 function compare(source: string, changed: string) {
+  return compareParsed(source, catalogue.parseMarkdown(changed));
+}
+
+function compareParsed(source: string, parsed: ReturnType<NightfireCatalogue["parseMarkdown"]>) {
   const comparator = {
-    parseMarkdown: () => catalogue.parseMarkdown(changed),
+    parseMarkdown: () => parsed,
     checkField: catalogue.checkField.bind(catalogue),
     tidyField: catalogue.tidyField.bind(catalogue)
   };
@@ -344,6 +348,18 @@ describe("starter mappings", () => {
       "output",
       body({ type: "table@1", rows: [{ cells: ["A", {}] }, { cells: ["B", "C"] }] })
     );
+  });
+
+  test("a table whose rows are all header rows still needs section review", () => {
+    const result = run([
+      table(
+        { section: "header", cells: [{ markdown: "A", is_header: true }] },
+        { section: "header", cells: [{ markdown: "B", is_header: true }] }
+      )
+    ]);
+    expect(result).not.toHaveProperty("output");
+    expect(result).toHaveProperty("dropped", {});
+    expect(result.review.filter(({ code }) => code === "table_section")).toHaveLength(2);
   });
 
   test("matching row groups preserve multiple header rows and count every section", () => {
@@ -696,8 +712,55 @@ describe("Markdown mappings", () => {
   });
 
   test.each([
+    ["at the start of a paragraph", "Hello", "&#32;Hello"],
+    ["after a hard break", "Hello  \nWorld", "Hello  \n&#32;World"],
+    ["beside bold text", "Hello **world**", "Hello **&#32;world**"],
+    ["before bold text", "**Hello**", "&#32;**Hello**"]
+  ])("ignores a leading space %s", (_, source, changed) => {
+    expect(compare(source, changed)).toEqual([]);
+  });
+
+  test("blank table cells compare equal while filled cells and alignment differ", () => {
+    const source = "| Plan | Fee |\n| --- | ---: |\n| Basic | |";
+    expect(compare(source, source)).toEqual([]);
+    expect(compare(source, source.replace("| Basic | |", "| Basic | 0 |"))).toEqual([
+      "markdown_reading"
+    ]);
+    expect(compare(source, source.replace("| --- | ---: |", "| --- | :---: |"))).toEqual([
+      "markdown_reading"
+    ]);
+    const filled = "| Plan | Fee |\n| --- | ---: |\n| Basic | Full |";
+    expect(compare(filled, filled.replace("Full", ""))).toEqual(["markdown_reading"]);
+    expect(compare(source, "| Plan |\n| --- |\n| Basic |")).toEqual(["markdown_reading"]);
+    const parsed = catalogue.parseMarkdown(source);
+    if (!parsed.ok) {
+      throw new Error("Expected table Markdown to parse.");
+    }
+    const missing = structuredClone(parsed);
+    const rows = record(missing.blocks[0])?.rows;
+    if (!missing.ok || !Array.isArray(rows)) {
+      throw new Error("Expected table rows.");
+    }
+    const row = record(rows[1]);
+    if (!row || !Array.isArray(row.cells)) {
+      throw new Error("Expected a table row with cells.");
+    }
+    row.cells.pop();
+    expect(compareParsed(source, missing)).toEqual(["markdown_reading"]);
+  });
+
+  test("list looseness compares only when an item holds a paragraph", () => {
+    const loose = "- 1. First\n\n- 2. Second";
+    expect(compare(loose, loose)).toEqual([]);
+    expect(compare("- 1. First\n- 2. Second", loose)).toEqual([]);
+    expect(compare("- A\n- B", "- A\n- B")).toEqual([]);
+    expect(compare("- A\n- B", "- A\n\n- B")).toEqual(["markdown_reading"]);
+    expect(compare("- A\n\n- B", "- A\n- B")).toEqual(["markdown_reading"]);
+  });
+
+  test.each([
     ["Hello world", "Helloworld"],
-    ["Hello  \nWorld", "Hello  \n&#32;&#32;World"],
+    ["Hello  \nWorld", "Hello\nWorld"],
     ["Hello `a  b`", "Hello `a b`"],
     ["```text\na  b\n```", "```text\na b\n```"]
   ])("preserves significant reading differences in %s", (source, changed) => {
@@ -705,7 +768,7 @@ describe("Markdown mappings", () => {
     expect(compare(source, changed)).toEqual(["markdown_reading"]);
   });
 
-  test("seeded edits to words, order, emphasis, addresses and code all need review", () => {
+  test("seeded edits to words, order, emphasis, addresses, cells, list spacing and code all need review", () => {
     let seed = 0x59_ac_21_35;
     const random = () => {
       seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
@@ -731,6 +794,38 @@ describe("Markdown mappings", () => {
       for (const changed of edits) {
         expect(compare(source, changed)).toEqual(["markdown_reading"]);
       }
+      const table = [
+        "| " + a + " | " + b + " |",
+        "| --- | ---: |",
+        "| " + code + " | " + label + " |"
+      ].join("\n");
+      const blank = table.replace("| " + label + " |", "| |");
+      expect(compare(table, table)).toEqual([]);
+      expect(compare(blank, blank)).toEqual([]);
+      const tableEdits: Array<[string, string]> = [
+        [
+          table,
+          table.replace("| " + code + " | " + label + " |", "| " + label + " | " + code + " |")
+        ],
+        [table, table.replace("| " + code + " | " + label + " |", "| " + code + " |")],
+        [
+          table,
+          table
+            .replace("| " + a + " | " + b + " |", "| " + a + " | " + b + " | " + label + " |")
+            .replace("| --- | ---: |", "| --- | ---: | --- |")
+            .replace(
+              "| " + code + " | " + label + " |",
+              "| " + code + " | " + label + " | " + a + " |"
+            )
+        ],
+        [blank, blank.replace("| " + code + " | |", "| " + code + " | " + label + " |")],
+        [table, table.replace("| --- | ---: |", "| --- | :---: |")]
+      ];
+      for (const [before, changed] of tableEdits) {
+        expect(compare(before, changed)).toEqual(["markdown_reading"]);
+      }
+      const tight = "- " + a + "\n- " + b;
+      expect(compare(tight, tight.replace("\n", "\n\n"))).toEqual(["markdown_reading"]);
     }
   });
 
