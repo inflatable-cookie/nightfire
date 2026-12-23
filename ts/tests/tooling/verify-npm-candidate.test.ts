@@ -150,6 +150,33 @@ describe("tooling/verify-npm-candidate", () => {
     );
   });
 
+  it("reads the archive directory from NIGHTFIRE_NPM_ARCHIVE_OUT", () => {
+    withFixture((root, archive) => {
+      packTarball(root, archive);
+      writeCandidate(archive);
+      const result = Bun.spawnSync(
+        [
+          process.execPath,
+          join(REPO_ROOT, "ts/scripts/verify-npm-candidate.ts"),
+          "--root",
+          root,
+          "--tag-version",
+          VERSION,
+          "--source-commit",
+          COMMIT
+        ],
+        {
+          cwd: root,
+          env: { ...process.env, NIGHTFIRE_NPM_ARCHIVE_OUT: archive },
+          stdout: "pipe",
+          stderr: "pipe"
+        }
+      );
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout.toString()).toContain(`${NAME}@${VERSION}`);
+    });
+  });
+
   it("fails the verify CLI on a misspelled flag before it reads anything", () => {
     const result = Bun.spawnSync(
       [

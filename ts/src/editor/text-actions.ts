@@ -229,11 +229,12 @@ function join(
   });
 }
 
-type Key = Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
+export type Key = Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
 
-const MEANT: Readonly<Record<string, string>> = {
-  insertParagraph: "Enter",
-  deleteContentBackward: "Backspace"
+const MEANT: Readonly<Record<string, { key: string; shiftKey: boolean }>> = {
+  insertParagraph: { key: "Enter", shiftKey: false },
+  insertLineBreak: { key: "Enter", shiftKey: true },
+  deleteContentBackward: { key: "Backspace", shiftKey: false }
 };
 
 /**
@@ -241,8 +242,18 @@ const MEANT: Readonly<Record<string, string>> = {
  * keys without names, so only the edit says which one it was.
  */
 export function keyBehind(event: InputEvent): Key | null {
-  const key = event.isComposing ? undefined : MEANT[event.inputType];
-  return key ? { key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false } : null;
+  if (event.isComposing) {
+    return null;
+  }
+  const meant = MEANT[event.inputType];
+  const key =
+    meant ??
+    (event.inputType === "insertText" && event.data === "/"
+      ? { key: "/", shiftKey: false }
+      : undefined);
+  return key
+    ? { key: key.key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: key.shiftKey }
+    : null;
 }
 
 /**

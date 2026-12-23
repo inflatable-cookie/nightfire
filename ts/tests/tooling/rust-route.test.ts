@@ -49,6 +49,9 @@ exec cargo "$@"
 
 const CARGO_STUB = `#!/bin/sh
 printf 'cargo %s\\n' "$*" >> "$STUB_LOG"
+if [ "\${STUB_LOG_CARGO_HOME:-0}" = "1" ]; then
+  printf 'cargo-home %s\\n' "$CARGO_HOME" >> "$STUB_LOG"
+fi
 if [ "\${STUB_CARGO_EXIT:-0}" -ne 0 ]; then
   exit "$STUB_CARGO_EXIT"
 fi
@@ -316,10 +319,29 @@ describe("proof script routing", () => {
   it("routes the package proof through oxide exec and cleans up", async () => {
     await withSandbox({}, async (sandbox) => {
       const root = await createProofRoot(sandbox);
-      const result = spawn([process.execPath, PACKAGE_PROOF], sandbox.env(), root);
+      const result = spawn(
+        [process.execPath, PACKAGE_PROOF],
+        sandbox.env({
+          CARGO_HOME: join(sandbox.dir, "shared-cargo"),
+          STUB_LOG_CARGO_HOME: "1"
+        }),
+        root
+      );
       expect(result.stderr).toBe("");
       expect(result.code).toBe(0);
       const calls = await sandbox.calls();
+      const homes = calls
+        .filter((line) => line.startsWith("cargo-home "))
+        .map((line) => line.slice("cargo-home ".length));
+      expect(homes.length).toBeGreaterThan(0);
+      expect(
+        homes.every(
+          (home) =>
+            home.startsWith(join(sandbox.tmp, "nightfire-crate-")) &&
+            home.endsWith("/cargo-home") &&
+            home !== join(sandbox.dir, "shared-cargo")
+        )
+      ).toBe(true);
       const rootManifest = join(root, "Cargo.toml");
       expect(calls).toContain(
         `oxide exec --manifest-path ${rootManifest} -- cargo metadata --no-deps --format-version 1`

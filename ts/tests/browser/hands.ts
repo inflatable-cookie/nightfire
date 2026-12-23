@@ -120,7 +120,8 @@ function tapInPage(key: string): void {
       : key === "Backspace"
         ? ["deleteContentBackward", "delete"]
         : ["insertText", "insertText"];
-  if (send(new InputEvent("beforeinput", { inputType, bubbles: true, cancelable: true }))) {
+  const data = inputType === "insertText" ? key : null;
+  if (send(new InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true }))) {
     document.execCommand(command, false, key);
   }
   send(new KeyboardEvent("keyup", nameless));
@@ -221,6 +222,17 @@ export async function webview(url: string): Promise<Hands> {
       await caughtUp();
     },
     tap: async (key) => {
+      // WebKit cannot perform insertNewline in a single-line input, so give it the
+      // same nameless edit the other engines emit there.
+      if (
+        key === "Enter" &&
+        (await send({ run: "return document.activeElement instanceof HTMLInputElement" }))
+      ) {
+        sent += 1;
+        await send({ run: `await (${tapInPage.toString()})(${JSON.stringify(key)})` });
+        await caughtUp();
+        return;
+      }
       const command = { Enter: "insertNewline:", Backspace: "deleteBackward:" }[key];
       await press({ key: 0, characters: "a", ...(command ? { command } : { insert: key }) });
       await caughtUp();

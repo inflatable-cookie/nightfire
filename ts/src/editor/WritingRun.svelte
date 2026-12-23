@@ -171,7 +171,16 @@
       return;
     }
     const node = blocks[caret.line] ?? null;
-    if (textKey(store, list, node, caret, Math.max(1, blocks.length), key)) {
+    if (key.key === "/" && (node === null || node.pieces("text").length === 0)) {
+      event.preventDefault();
+      event.stopPropagation();
+      host().openMenu({
+        list,
+        after: node,
+        instead: node ?? undefined,
+        anchor: surface?.lineElement(caret.line) ?? null
+      });
+    } else if (textKey(store, list, node, caret, Math.max(1, blocks.length), key)) {
       event.preventDefault();
       event.stopPropagation();
     }

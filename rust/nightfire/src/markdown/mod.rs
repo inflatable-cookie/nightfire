@@ -445,6 +445,9 @@ impl Reader<'_> {
     fn inlines(&mut self, end: Option<TagEnd>, label: bool) -> Result<Vec<Piece>, Issue> {
         let mut pieces = Vec::new();
         let mut styles = Styles::default();
+        // The last character the inline flow showed; block and table delimiters
+        // are not part of it, while emphasis markers still are.
+        let mut before = None;
         while let Some((event, _)) = self.events.peek() {
             if matches!(event, Event::End(tag) if Some(*tag) == end) {
                 self.events.next();
@@ -457,20 +460,47 @@ impl Reader<'_> {
                 break;
             };
             match event {
-                Event::Text(words) => self.words(&mut pieces, &words, span, &styles, label)?,
-                Event::SoftBreak => pieces.push(Piece::SoftBreak(styles)),
-                Event::HardBreak => pieces.push(Piece::Inline(json!({"break":true}))),
+                Event::Text(words) => {
+                    self.words(&mut pieces, &words, span, &styles, label, &mut before)?
+                }
+                Event::SoftBreak => {
+                    pieces.push(Piece::SoftBreak(styles));
+                    before = Some('\n');
+                }
+                Event::HardBreak => {
+                    pieces.push(Piece::Inline(json!({"break":true})));
+                    before = Some('\n');
+                }
                 Event::Code(words) => {
                     let mut code = styles;
                     code[3] += 1;
                     pieces.push(Piece::Inline(styled(&words, &code)));
+                    before = Some('`');
                 }
-                Event::Start(Tag::Strong) => styles[0] += 1,
-                Event::Start(Tag::Emphasis) => styles[1] += 1,
-                Event::Start(Tag::Strikethrough) => styles[2] += 1,
-                Event::End(TagEnd::Strong) => styles[0] -= 1,
-                Event::End(TagEnd::Emphasis) => styles[1] -= 1,
-                Event::End(TagEnd::Strikethrough) => styles[2] -= 1,
+                Event::Start(Tag::Strong) => {
+                    styles[0] += 1;
+                    before = Some('*');
+                }
+                Event::Start(Tag::Emphasis) => {
+                    styles[1] += 1;
+                    before = Some('*');
+                }
+                Event::Start(Tag::Strikethrough) => {
+                    styles[2] += 1;
+                    before = Some('~');
+                }
+                Event::End(TagEnd::Strong) => {
+                    styles[0] -= 1;
+                    before = Some('*');
+                }
+                Event::End(TagEnd::Emphasis) => {
+                    styles[1] -= 1;
+                    before = Some('*');
+                }
+                Event::End(TagEnd::Strikethrough) => {
+                    styles[2] -= 1;
+                    before = Some('~');
+                }
                 Event::Start(Tag::Link {
                     link_type,
                     dest_url,
@@ -491,6 +521,7 @@ impl Reader<'_> {
                     pieces.push(Piece::Inline(
                         json!({"link":address, "text":self.sentence(content)?}),
                     ));
+                    before = Some(')');
                 }
                 Event::Start(Tag::Image {
                     dest_url, title, ..
@@ -507,6 +538,7 @@ impl Reader<'_> {
                         image["title"] = title.into_string().into();
                     }
                     pieces.push(Piece::Block(image, start));
+                    before = Some(')');
                 }
                 Event::Html(_) | Event::InlineHtml(_) => return Err(self.html(span.start)),
                 Event::FootnoteReference(_) => return Err(self.footnote(span.start)),
@@ -523,6 +555,7 @@ impl Reader<'_> {
         span: Range<usize>,
         styles: &Styles,
         label: bool,
+        before: &mut Option<char>,
     ) -> Result<(), Issue> {
         let first = self
             .source
@@ -533,10 +566,13 @@ impl Reader<'_> {
             .iter()
             .take_while(|formula| formula.masked.end <= span.end)
         {
-            let Some((before, after)) = remaining.split_once(&self.source.marker) else {
+            let Some((plain_words, after)) = remaining.split_once(&self.source.marker) else {
                 break;
             };
-            plain(pieces, before, styles, label);
+            plain(pieces, plain_words, styles, label, *before);
+            if let Some(last) = plain_words.chars().next_back() {
+                *before = Some(last);
+            }
             let tex =
                 if self.table_cell {
                     if formula.display || pipes(formula.tex).next().is_some() {
@@ -553,13 +589,18 @@ impl Reader<'_> {
                     json!({"type":"math@1", "tex":tex}),
                     formula.masked.start,
                 ));
+                *before = Some(']');
             } else {
                 pieces.push(Piece::Inline(json!({"math":tex})));
+                *before = Some(')');
             }
             self.maths_seen += 1;
             remaining = after;
         }
-        plain(pieces, remaining, styles, label);
+        plain(pieces, remaining, styles, label, *before);
+        if let Some(last) = remaining.chars().next_back() {
+            *before = Some(last);
+        }
         Ok(())
     }
 
@@ -699,14 +740,14 @@ fn inherit_styles(piece: &mut Piece, enclosing: &Styles) {
     }
 }
 
-fn plain(pieces: &mut Vec<Piece>, words: &str, styles: &Styles, label: bool) {
+fn plain(pieces: &mut Vec<Piece>, words: &str, styles: &Styles, label: bool, before: Option<char>) {
     if words.is_empty() {
         return;
     }
     if label {
         pieces.push(Piece::Inline(styled(words, styles)));
     } else {
-        autolink::split(words, |text, prefix| {
+        autolink::split(words, before, |text, prefix| {
             let words = styled(text, styles);
             let value = match prefix {
                 Some(prefix) => json!({"link":format!("{prefix}{text}"), "text":[words]}),
