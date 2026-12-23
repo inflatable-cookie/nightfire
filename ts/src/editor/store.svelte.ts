@@ -6,6 +6,8 @@ import type { FieldData, KindOf, RootData } from "./declarations";
 import { blankBlock, blankPart, newId, singular } from "./blank";
 import { blocksFrom, clipOf, renameIds } from "./clipboard";
 import type { Clip } from "./clipboard";
+import { pasteBeside } from "./paste";
+import type { ExternalClip } from "./paste";
 import { joined, Loader, toJson, withValues } from "./nodes.svelte";
 import type { EditorNode, FieldValue, NodeState, Piece, Place } from "./nodes.svelte";
 import { Places } from "./places";
@@ -31,8 +33,10 @@ export type FocusTarget =
   | { node: EditorNode; at: "block" }
   /** Its first field, or its last at the very end. */
   | { node: EditorNode; at: "start" | "end" }
+  /** A blank writing surface immediately after a pasted block. */
+  | { node: EditorNode; at: "after" }
   /** A place in a paragraph's text, in characters. */
-  | { node: EditorNode; at: number };
+  | { node: EditorNode; at: number; field?: string };
 
 export type Problem = { cause: Cause; warning: boolean };
 
@@ -78,6 +82,7 @@ export class EditorStore {
   apart: EditorNode | null = $state.raw(null);
   /** What a screen reader is told, and what the editor shows for a refusal. */
   message = $state.raw("");
+  afterPaste: EditorNode | null = $state.raw(null);
   /** The last blocks copied here, for the Paste button. */
   clip: Clip | null = $state.raw(null);
   causes: ReadonlyArray<Cause> = $state.raw([]);
@@ -130,6 +135,7 @@ export class EditorStore {
     this.#undo = [];
     this.#redo = [];
     this.current = null;
+    this.afterPaste = null;
     if (!opened.ok) {
       this.root = null;
       this.causes = opened.refusal.causes;
@@ -338,6 +344,9 @@ export class EditorStore {
     for (const patch of patches) {
       patch.node.adopt();
     }
+    if (this.afterPaste && !this.isHere(this.afterPaste)) {
+      this.afterPaste = null;
+    }
     this.version += 1;
     if (!this.current || !this.isHere(this.current)) {
       this.current = this.first();
@@ -437,7 +446,11 @@ export class EditorStore {
   // ---- What may go where ----
 
   /** Why a block can't go into a field, or null if it can. */
-  refusal(list: List, block: EditorNode, options: { moving?: boolean } = {}): string | null {
+  refusal(
+    list: List,
+    block: EditorNode,
+    options: { moving?: boolean; replacing?: number } = {}
+  ): string | null {
     const { rootData } = this;
     const name = this.label(block);
     if (!rootData || !this.#takes(rootData, list, block)) {
@@ -447,7 +460,7 @@ export class EditorStore {
     const count = Array.isArray(held) ? held.length : 0;
     const same =
       options.moving && block.parent?.node === list.node && block.parent.field === list.field;
-    if (!same && count >= list.kind.max) {
+    if (!same && count - (options.replacing ?? 0) >= list.kind.max) {
       return "This place is full.";
     }
     if (depthOf(list.node) + heightOf(block) > rootData.maxDepth) {
@@ -729,13 +742,15 @@ export class EditorStore {
   }
 
   /** Pastes after a block, or into the document where it is empty. */
-  paste(clip: Partial<Clip>, after: EditorNode | null = this.current): boolean {
+  paste(clip: Partial<Clip> & ExternalClip, after: EditorNode | null = this.current): boolean {
     const list = after ? listOf(after) : this.root && (listsIn(this.root)[0] ?? null);
     if (!list) {
       return false;
     }
     const index = after ? this.items(list).indexOf(after) + 1 : this.items(list).length;
-    return this.#paste(list, index, clip, null);
+    return clip.blocks
+      ? this.#paste(list, index, clip, null)
+      : pasteBeside(this, list, index, clip);
   }
 
   #paste(list: List, index: number, clip: Partial<Clip>, copied: EditorNode | null): boolean {
@@ -792,6 +807,7 @@ export class EditorStore {
   /** Puts the focus somewhere once the page has caught up. */
   focus(target: FocusTarget): void {
     this.select(blockOf(target.node));
+    this.afterPaste = target.at === "after" ? target.node : null;
     void tick().then(() => {
       if (this.isHere(target.node)) {
         this.#focusNow(target);
@@ -805,8 +821,19 @@ export class EditorStore {
     }
   }
 
-  #focusNow({ node, at }: FocusTarget): void {
-    if (at !== "block" && this.places.enter(node, at)) {
+  #focusNow(target: FocusTarget): void {
+    const { node, at } = target;
+    if (at === "after") {
+      const list = listOf(node);
+      if (list && this.afterPaste === node) {
+        this.places.enterEmpty(list);
+      }
+      return;
+    }
+    if (
+      at !== "block" &&
+      this.places.enter(node, at, "field" in target ? target.field : undefined)
+    ) {
       return;
     }
     const block = blockOf(node);

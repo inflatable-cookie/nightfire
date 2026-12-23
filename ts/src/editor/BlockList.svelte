@@ -8,7 +8,8 @@
   import { isText, lineOf, RUN_LIMIT, survives } from "./writing";
   import WritingRun from "./WritingRun.svelte";
 
-  type Segment = { key: string; run: Array<EditorNode> } | { key: string; block: EditorNode };
+  type Segment = { key: string; run: Array<EditorNode> } | { key: string; block: EditorNode }
+    | { key: string; after: EditorNode };
 
   let { list, label }: { list: List; label: string } = $props();
   const store = getEditor();
@@ -32,7 +33,8 @@
   function same(one: Segment, other: Segment): boolean {
     return "run" in one && "run" in other
       ? one.run.length === other.run.length && one.run.every((block, at) => block === other.run[at])
-      : "block" in one && "block" in other && one.block === other.block;
+      : ("block" in one && "block" in other && one.block === other.block) ||
+        ("after" in one && "after" in other && one.after === other.after);
   }
 
   // The last segments. One that didn't change is used again, or a letter typed in one
@@ -45,6 +47,9 @@
     for (const block of blocks) {
       if (!joins(block)) {
         found.push({ key: block.key, block });
+        if (store.afterPaste === block) {
+          found.push({ key: `after ${block.key}`, after: block });
+        }
         continue;
       }
       const last = found.at(-1);
@@ -72,6 +77,8 @@
   {#each segments as segment (segment.key)}
     {#if "run" in segment}
       <WritingRun {list} blocks={segment.run} {label} />
+    {:else if "after" in segment}
+      <WritingRun {list} blocks={[]} {label} afterBlock={segment.after} />
     {:else}
       <BlockFrame node={segment.block} />
     {/if}

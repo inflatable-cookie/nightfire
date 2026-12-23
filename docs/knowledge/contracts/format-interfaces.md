@@ -376,10 +376,23 @@ its name, position and depth.
   the only way.
 - In a table, Tab moves between cells, and adds a row after the last. Escape
   leaves the table.
-- Rich text from another app keeps its headings, bold, italic and links. If it holds a
-  table, the whole paste is plain words instead, with a line for each row.
-- A pasted block keeps its IDs unless the document already uses them, so cut and
-  paste changes nothing. A copy gets new ones, and references and links inside it
+- Rich text from another app keeps headings, lists, quotes, rules, code blocks,
+  tables, and supported inline marks and links. Lists keep nesting and an ordered
+  start number, including Word list paragraphs. Tables keep header cells and spans.
+  Where the field excludes a block, its words stay in reading order. A single
+  pasted paragraph inside a sentence stays inline. Empty paragraphs and trailing
+  breaks are dropped. A no-break space between words stays.
+- Plain-text paste is literal, including Markdown punctuation, so copied words
+  keep their meaning. Nonblank lines become paragraphs where the field has room.
+  Tabs become spaces. A single inline field joins lines with spaces.
+- The editor reads clipboard HTML in an inert template and constructs content
+  from recognised elements. It retains no CSS, scripts or embedded resources.
+  Images, files and unsupported content are left out and announced. A paste above
+  256 Ki UTF-16 code units, 4,096 HTML nodes, 32 HTML levels or 8,192 table slots
+  is refused with a message to copy a smaller section. Field limits still apply.
+  One undo restores the whole paste. Focus follows the inserted content.
+- A block pasted from Nightfire keeps its IDs unless the document already uses
+  them, so cut and paste changes nothing. A copy gets new ones, and references and links inside it
   follow. A block kept as stored keeps its IDs. A
   block the field doesn't accept is refused with a message and stays on the
   clipboard.

@@ -7,7 +7,7 @@ type Entry = (at: "start" | "end" | number) => boolean;
 /** Where each block is on the page, and what in it can take the focus. */
 export class Places {
   readonly #frames = new Map<EditorNode, HTMLElement>();
-  readonly #entries = new Map<EditorNode, Entry>();
+  readonly #entries = new Map<EditorNode, Map<string, Entry>>();
   readonly #empty = new Map<EditorNode, Map<string, () => boolean>>();
 
   /** A block's frame says where it is on the page. Call the result to forget it. */
@@ -21,16 +21,19 @@ export class Places {
   }
 
   /** A field that can take the focus for a block. */
-  registerEntry(node: EditorNode, entry: Entry): () => void {
-    this.#entries.set(node, entry);
+  registerEntry(node: EditorNode, entry: Entry, field = ""): () => void {
+    const fields = this.#entries.get(node) ?? new Map<string, Entry>();
+    this.#entries.set(node, fields.set(field, entry));
     return () => {
-      if (this.#entries.get(node) === entry) {
-        this.#entries.delete(node);
+      if (fields.get(field) === entry) {
+        fields.delete(field);
+        if (fields.size === 0) {
+          this.#entries.delete(node);
+        }
       }
     };
   }
 
-  /** The surface that stands in for an empty child field. */
   registerEmpty(list: List, entry: () => boolean): () => void {
     const fields = this.#empty.get(list.node) ?? new Map<string, () => boolean>();
     this.#empty.set(list.node, fields.set(list.field, entry));
@@ -61,8 +64,8 @@ export class Places {
   }
 
   /** Tries the block's own field, then its first control, then its first child. */
-  enter(node: EditorNode, at: "start" | "end" | number): boolean {
-    if (this.#entries.get(node)?.(at)) {
+  enter(node: EditorNode, at: "start" | "end" | number, field = ""): boolean {
+    if (this.#entries.get(node)?.get(field)?.(at)) {
       return true;
     }
     const frame = this.#frames.get(node);

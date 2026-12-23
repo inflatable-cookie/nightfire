@@ -9,6 +9,7 @@
   import { isComposing } from "./keys";
   import { EditorNode, STYLES, joined, styled, stylesOf, wordsOf } from "./nodes.svelte";
   import type { Piece } from "./nodes.svelte";
+  import { externalClip, pasteInline, pasteRun } from "./paste";
   import { listOf } from "./tree";
   import type { List } from "./tree";
   import { isText, length, plainWords, slice, toggleStyle } from "./writing";
@@ -232,6 +233,25 @@
     act(event, key, box, slot);
   }
 
+  function paste(event: ClipboardEvent, slot: Slot): void {
+    const box = event.currentTarget;
+    if (!(box instanceof HTMLTextAreaElement) || !event.clipboardData) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const clip = externalClip(event.clipboardData);
+    const start = startOf(slot.at);
+    const from = start + box.selectionStart;
+    const to = start + box.selectionEnd;
+    const outer = isText(list.node) ? listOf(list.node) : null;
+    if (outer?.kind.kind === "children") {
+      pasteRun(store, outer, [list.node], { line: 0, endLine: 0, from, to }, clip);
+    } else {
+      pasteInline(store, list, clip, from, to);
+    }
+  }
+
   /** A button leaves the focus where it is. WebKit would give it to the block. */
   function keepFocus(event: MouseEvent): void {
     if (event.target instanceof Element && event.target.closest("button")) {
@@ -265,15 +285,17 @@
     }
   }
 
-  $effect(() =>
+  function enter(at: "start" | "end" | number): boolean {
+    void focusAt(at);
+    return true;
+  }
+
+  $effect(() => {
+    const own = store.places.registerEntry(list.node, enter, list.field);
     // A caption is not the way into its image, but a paragraph is only its words.
-    isText(list.node)
-      ? store.places.registerEntry(list.node, (at) => {
-          void focusAt(at);
-          return true;
-        })
-      : undefined
-  );
+    const block = isText(list.node) ? store.places.registerEntry(list.node, enter) : undefined;
+    return () => { own(); block?.(); };
+  });
 </script>
 
 <div
@@ -307,6 +329,7 @@
           onfocus={({ currentTarget }) => { note(currentTarget); }}
           onkeydown={(event) => { keydown(event, slot); }}
           onbeforeinput={(event) => { beforeinput(event, slot); }}
+          onpaste={(event) => { paste(event, slot); }}
         ></textarea>
       {:else if slot.piece instanceof EditorNode}
         <BlockFrame node={slot.piece} inline />

@@ -4,6 +4,7 @@
   import type { Caret } from "./caret";
   import { getEditor } from "./context";
   import type { EditorNode } from "./nodes.svelte";
+  import { pasteInline } from "./paste";
   import PieceRow from "./PieceRow.svelte";
   import { survives } from "./writing";
   import type { Line } from "./writing";
@@ -32,6 +33,11 @@
     return kind?.kind === "inline" ? { node: of, field: name, kind } : null;
   });
 
+  $effect(() => {
+    const here = surface;
+    return here && store.places.registerEntry(of, (at) => here.focusAt(0, at), name);
+  });
+
   function write(lines: Array<Line>): void {
     store.set(of, name, lines[0]?.pieces ?? [], { merge: true });
   }
@@ -57,6 +63,11 @@
       lines={[line]}
       label={text}
       onLines={write}
+      onPaste={(clip, { from, to }) => {
+        if (list) {
+          pasteInline(store, list, clip, from, to);
+        }
+      }}
       onCaret={follow}
     />
     <button

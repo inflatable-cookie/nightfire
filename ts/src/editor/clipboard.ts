@@ -28,24 +28,15 @@ function words(node: EditorNode): Array<string> {
   });
 }
 
-/** The blocks on a clipboard. Plain words become a paragraph for each line. */
+/** The blocks on Nightfire's own clipboard. */
 export function blocksFrom(store: EditorStore, clip: Partial<Clip>): Array<EditorNode> {
-  if (clip.blocks) {
-    let written: unknown;
-    try {
-      written = JSON.parse(clip.blocks);
-    } catch {
-      return [];
-    }
+  try {
+    const written: unknown = JSON.parse(clip.blocks ?? "");
     const blocks = Array.isArray(written) ? written : [];
     return blocks.filter(isObject).map((block) => store.loader.block(block));
+  } catch {
+    return [];
   }
-  return (clip.words ?? "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== "")
-    .map((line) =>
-      store.loader.block({ type: store.declarations.current("paragraph"), text: line })
-    );
 }
 
 /**
