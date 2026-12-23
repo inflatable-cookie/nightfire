@@ -7,7 +7,6 @@ import type { JsonSchema, SchemaCatalog } from "../../scripts/schema-documents";
 // serialised text, so key order never decides the result.
 
 const catalog: SchemaCatalog = {
-  repoRoot: "/nightfire",
   schemaRoot: "/nightfire/schemas",
   documents: new Map(),
   rawDocuments: new Map()

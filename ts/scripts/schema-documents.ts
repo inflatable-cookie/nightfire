@@ -4,16 +4,10 @@ export type JsonObject = Record<string, unknown>;
 export type JsonSchema = boolean | JsonObject;
 
 export type SchemaCatalog = {
-  repoRoot: string;
   schemaRoot: string;
   documents: Map<string, JsonObject>;
   rawDocuments: Map<string, string>;
 };
-
-const repoRoot = resolve(import.meta.dir, "../..");
-const schemaRoot = resolve(repoRoot, "schemas");
-
-let cached: SchemaCatalog | undefined;
 
 export function fail(message: string): never {
   throw new Error(message);
@@ -207,16 +201,7 @@ export async function loadSchemasFromDir(root: string): Promise<SchemaCatalog> {
     documents.set(path, document);
   }
 
-  return { repoRoot, schemaRoot: dir, documents, rawDocuments };
-}
-
-export async function loadPublishedSchemas(): Promise<SchemaCatalog> {
-  if (cached) {
-    return cached;
-  }
-
-  cached = await loadSchemasFromDir(schemaRoot);
-  return cached;
+  return { schemaRoot: dir, documents, rawDocuments };
 }
 
 export function schemaAt(catalog: SchemaCatalog, path: string): JsonObject {
@@ -224,23 +209,6 @@ export function schemaAt(catalog: SchemaCatalog, path: string): JsonObject {
     catalog.documents.get(resolve(catalog.schemaRoot, path)) ??
     fail(`missing schema document: ${path}`)
   );
-}
-
-export function visit(value: unknown, callback: (object: JsonObject) => void): void {
-  if (Array.isArray(value)) {
-    for (const entry of value) {
-      visit(entry, callback);
-    }
-    return;
-  }
-  const object = asObject(value);
-  if (!object) {
-    return;
-  }
-  callback(object);
-  for (const entry of Object.values(object)) {
-    visit(entry, callback);
-  }
 }
 
 function resolvePointer(document: unknown, fragment: string): unknown {
@@ -473,25 +441,4 @@ export function validate(
   }
 
   return errors;
-}
-
-export function validateDocument(
-  catalog: SchemaCatalog,
-  value: unknown,
-  relativePath: string
-): Array<string> {
-  const absolutePath = resolve(catalog.schemaRoot, relativePath);
-  return validate(catalog, value, schemaAt(catalog, relativePath), absolutePath);
-}
-
-export function payloadDocumentPath(type: string): string {
-  return `blocks/${type}.schema.json`;
-}
-
-export function validatePayload(
-  catalog: SchemaCatalog,
-  type: string,
-  data: unknown
-): Array<string> {
-  return validateDocument(catalog, data, payloadDocumentPath(type));
 }

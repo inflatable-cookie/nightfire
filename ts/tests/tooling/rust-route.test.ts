@@ -65,7 +65,7 @@ case "$1" in
       crate=$stage/$archive
       if [ "$name" = nightfire ]; then
         mkdir -p "$crate/fixtures/wire/v2"
-        for file in accepted upgraded refused tidied markdown; do
+        for file in accepted upgraded opened refused tidied markdown; do
           printf '%s' "$STUB_FIXTURE" > "$crate/fixtures/wire/v2/$file.json"
         done
       else
@@ -301,7 +301,7 @@ async function createProofRoot(sandbox: Sandbox): Promise<string> {
   await mkdir(join(root, "fixtures/wire/v2"), { recursive: true });
   await writeFile(join(root, "package.json"), `{"version":"${VERSION}"}\n`);
   await writeFile(join(root, "Cargo.toml"), '[workspace]\nmembers = ["rust/nightfire"]\n');
-  for (const file of ["accepted", "upgraded", "refused", "tidied", "markdown"]) {
+  for (const file of ["accepted", "upgraded", "opened", "refused", "tidied", "markdown"]) {
     await writeFile(join(root, `fixtures/wire/v2/${file}.json`), FIXTURE);
   }
   const vectors = join(root, "rust/nightfire-json/fixtures/vectors");

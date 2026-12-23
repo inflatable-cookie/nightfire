@@ -11,7 +11,7 @@ to infer one and never blocks for want of a surface that does not exist.
 
 1. **Every change's oracle is an implementation or interaction oracle, verified
    inside this repository:** rendered markup, data attributes, stored-data
-   round-trips, sanitization results, and interaction paths driven by tests.
+   round-trips, and interaction paths driven by tests.
 2. **Rendered inspection is not a review requirement.** A reviewer must not block
    for want of a running surface. It must also not substitute a guess for a check
    it could not run: an unverifiable oracle is a finding about the oracle, not a

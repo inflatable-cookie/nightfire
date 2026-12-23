@@ -67,6 +67,16 @@ if (typeof dom.window.matchMedia !== "function") {
   });
 }
 
+// jsdom lays nothing out. ProseMirror asks where the caret is after every key.
+dom.window.Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+dom.window.Range.prototype.getBoundingClientRect = () => new dom.window.DOMRect();
+
+Object.defineProperty(dom.window.HTMLElement.prototype, "isContentEditable", {
+  get(this: HTMLElement) {
+    return this.closest('[contenteditable="true"]') !== null;
+  }
+});
+
 registerSveltePlugin("client");
 
 afterEach(async () => {

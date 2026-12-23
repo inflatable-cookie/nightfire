@@ -13,8 +13,8 @@ use std::{
 };
 
 use nightfire::{
-    field, markdown, Catalogue, Checked, Generator, HostFieldData, LoadedCatalogue, ReadyField,
-    Refusal,
+    field, markdown, Catalogue, Checked, Generator, HostFieldData, LoadedCatalogue, Opened,
+    ReadyField, Refusal,
 };
 use serde_json::{json, Value};
 
@@ -132,6 +132,17 @@ fn ok_read(checked: &Checked<'_>) -> Value {
         "ok": true,
         "reading": checked.read(),
         "warnings": checked.warnings(),
+    })
+}
+
+fn ok_open(opened: &Opened) -> Value {
+    let refusal = opened.refusal();
+    json!({
+        "ok": true,
+        "current": opened.current(),
+        "causes": refusal.map_or(&[][..], |refusal| &refusal.causes),
+        "truncated": refusal.is_some_and(|refusal| refusal.truncated),
+        "warnings": opened.warnings(),
     })
 }
 
@@ -276,6 +287,26 @@ pub unsafe extern "C" fn nf_read_document(handle: u32, ptr: *const u8, len: usiz
     })
 }
 
+/// Opens a stored document for editing, with what is wrong in it.
+///
+/// # Safety
+///
+/// `ptr..ptr+len` must be a valid readable byte slice.
+#[no_mangle]
+pub unsafe extern "C" fn nf_open_document(handle: u32, ptr: *const u8, len: usize) -> u32 {
+    let bytes = unsafe { input_bytes(ptr, len) };
+    RUNTIME.with(|rt| {
+        let mut rt = rt.borrow_mut();
+        let outcome = rt
+            .get(handle)
+            .map(|loaded| match loaded.catalogue.open(bytes) {
+                Ok(opened) => ok_open(&opened),
+                Err(refusal) => refused(&refusal),
+            });
+        write_outcome(&mut rt, outcome)
+    })
+}
+
 /// Tidies a document JSON into canonical form.
 ///
 /// # Safety
@@ -351,6 +382,37 @@ pub unsafe extern "C" fn nf_read_field(
                 let ready = resolve_field(loaded, spec)?;
                 Ok(match loaded.catalogue.check_field(&ready, bytes) {
                     Ok(checked) => ok_read(&checked),
+                    Err(refusal) => refused(&refusal),
+                })
+            });
+        write_outcome(&mut rt, outcome)
+    })
+}
+
+/// Opens a standalone host field value for editing, with what is wrong in it.
+///
+/// # Safety
+///
+/// Both slices must be valid readable byte slices.
+#[no_mangle]
+pub unsafe extern "C" fn nf_open_field(
+    handle: u32,
+    field_ptr: *const u8,
+    field_len: usize,
+    ptr: *const u8,
+    len: usize,
+) -> u32 {
+    let field_bytes = unsafe { input_bytes(field_ptr, field_len) };
+    let bytes = unsafe { input_bytes(ptr, len) };
+    RUNTIME.with(|rt| {
+        let mut rt = rt.borrow_mut();
+        let outcome = std::str::from_utf8(field_bytes)
+            .map_err(|error| format!("invalid UTF-8 field name: {error}"))
+            .and_then(|spec| {
+                let loaded = rt.get(handle)?;
+                let ready = resolve_field(loaded, spec)?;
+                Ok(match loaded.catalogue.open_field(&ready, bytes) {
+                    Ok(opened) => ok_open(&opened),
                     Err(refusal) => refused(&refusal),
                 })
             });

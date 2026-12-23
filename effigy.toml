@@ -92,7 +92,7 @@ visibility = "internal"
 
 # Static gates. Formatting covers code and its JSON configs only: the docs are
 # hand-wrapped prose owned by docs/knowledge/contracts/writing-style.md, and the
-# wire fixtures and schemas are the committed conformance boundary, so a code
+# wire fixtures are the committed conformance boundary, so a code
 # formatter does not reflow them.
 [tasks."check:lint"]
 run = "cd {repo} && bun x oxlint --type-aware"
@@ -136,10 +136,6 @@ visibility = "internal"
 
 [tasks."check:pack"]
 run = "cd {repo} && bun ts/scripts/check-pack.ts"
-visibility = "internal"
-
-[tasks."check:schemas"]
-run = "cd {repo} && bun ts/scripts/check-schemas.ts"
 visibility = "internal"
 
 [tasks."check:version-sync"]
@@ -190,21 +186,17 @@ group = "Tests"
 visibility = "public"
 
 [tasks."test:components"]
-run = "cd {repo} && NIGHTFIRE_COMPONENT_TESTS=1 bun ts/scripts/run-test-files.ts ts/tests/components ts/tests/patterns"
-description = "Run Svelte component and editor-pattern tests."
+run = "cd {repo} && NIGHTFIRE_COMPONENT_TESTS=1 bun ts/scripts/run-test-files.ts ts/tests/components"
+description = "Run Svelte component and editor tests."
 group = "Tests"
 visibility = "public"
 
-[tasks."test:sanitization"]
-run = "cd {repo} && bun ts/scripts/check-sanitization.ts"
-visibility = "internal"
-
 [tasks."qa:docs:paths"]
-run = "cd {repo} && effigy docs check paths README.md AGENTS.md CLAUDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PROVENANCE.md .agents.local.env.example ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md rust/nightfire-wasm/README.md"
+run = "cd {repo} && effigy docs check paths README.md AGENTS.md CLAUDE.md CHANGELOG.md CONTRIBUTING.md SECURITY.md PROVENANCE.md .agents.local.env.example ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md rust/nightfire-wasm/README.md"
 visibility = "internal"
 
 [tasks."qa:docs:links"]
-run = "cd {repo} && effigy docs check links README.md CONTRIBUTING.md SECURITY.md PROVENANCE.md ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v1/README.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md rust/nightfire-wasm/README.md"
+run = "cd {repo} && effigy docs check links README.md CONTRIBUTING.md SECURITY.md PROVENANCE.md ts/scripts/README.md docs/README.md docs/knowledge/README.md docs/knowledge/vision.md docs/knowledge/architecture.md docs/knowledge/questions.md docs/knowledge/contracts/README.md docs/knowledge/contracts/working-rules.md docs/knowledge/contracts/package-boundary.md docs/knowledge/contracts/format-interfaces.md docs/knowledge/contracts/styling.md docs/knowledge/contracts/review-oracle.md docs/knowledge/contracts/release.md docs/knowledge/contracts/writing-style.md docs/knowledge/domain/README.md docs/knowledge/domain/content-format.md docs/knowledge/domain/format-mapping.md docs/knowledge/domain/vocabulary.md fixtures/wire/v2/README.md rust/nightfire/README.md rust/nightfire-json/README.md rust/nightfire-wasm/README.md"
 visibility = "internal"
 
 [tasks."qa:docs:agent-defaults"]
@@ -245,11 +237,10 @@ visibility = "internal"
 run = [
   { task = "check:exports" },
   { task = "check:boundaries" },
-  { task = "check:schemas" },
   { task = "check:colour-literals" },
   { task = "check:version-sync" }
 ]
-description = "Run export, boundary, schema, style-literal, and version checks."
+description = "Run export, boundary, style-literal, and version checks."
 group = "Checks"
 visibility = "public"
 
@@ -277,7 +268,6 @@ visibility = "public"
 [tasks."qa"]
 run = [
   { task = "validate" },
-  { task = "test:sanitization" },
   { task = "check:pack" },
   { task = "check:renderer-consumer" },
   { task = "check:rust:package" },
@@ -293,8 +283,7 @@ visibility = "public"
 
 [test.suites]
 unit = "bun ts/scripts/run-test-files.ts ts/tests/nightfire ts/tests/wire ts/tests/tooling"
-components = "NIGHTFIRE_COMPONENT_TESTS=1 bun ts/scripts/run-test-files.ts ts/tests/components ts/tests/patterns"
-sanitization = "bun ts/scripts/check-sanitization.ts"
+components = "NIGHTFIRE_COMPONENT_TESTS=1 bun ts/scripts/run-test-files.ts ts/tests/components"
 
 [test.suites.rust]
 run = "sh ts/scripts/oxide-rust-runner.sh run test --workspace --locked"

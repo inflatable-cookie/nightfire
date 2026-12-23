@@ -1,9 +1,8 @@
 # Nightfire
 
 Nightfire is the standalone generic block-content system for Rust and
-TypeScript/Svelte. It owns the durable value envelope, blocks, strategies,
-registries, normalization, validation, block IDs, media locators,
-markdown rendering, and generic editors. Product schemas, product blocks, and
+TypeScript/Svelte. Products declare blocks, which can hold other blocks at any
+depth. Nightfire checks, upgrades, renders and edits them. Product blocks and
 application integrations stay in consumers.
 
 The repository keeps the TypeScript/Svelte implementation under `ts/`, the
@@ -27,9 +26,7 @@ nightfire = { git = "ssh://git@github.com/inflatable-cookie/nightfire.git", tag 
 
 Svelte 5 is a peer dependency. `@inflatable-cookie/poodle-svelte` is an
 optional peer for **editor** entry points only. A renderer-only consumer does
-not install Poodle. The 0.7 editor previews need Bun 1.5.0 or later when
-`isomorphic-dompurify` resolves `jsdom` 31.1.0 or later. An override to
-`jsdom` 31.0.1 also works. [Bun issue 50422](https://github.com/oven-sh/bun/issues/50422).
+not install Poodle.
 
 ### Editor styling
 
@@ -51,12 +48,12 @@ import "@inflatable-cookie/poodle-core/tokens/themes.css";
 
 ```svelte
 <div data-theme="eclipse">
-  <NightfireEditor name="body" schema={schema} bind:value />
+  <NightfireEditor {catalogue} {value} />
 </div>
 ```
 
 Without Poodle theme CSS, Nightfire uses its built-in defaults. To customise
-the editor, set any of the 25 public `--nightfire-*` override properties on
+the editor, set any of the 18 public `--nightfire-*` override properties on
 `:root` or a wrapper. They take precedence regardless of stylesheet order.
 
 ```css
@@ -72,65 +69,57 @@ See the [styling contract](docs/knowledge/contracts/styling.md).
 
 ## Imports
 
-Use the narrowest export for the job:
+Each job has one entry point:
 
-```ts
-import type { NightfireValue } from "@inflatable-cookie/nightfire/types";
-import { prepareNightfireForSave } from "@inflatable-cookie/nightfire/validation";
-import { NightfireRenderer } from "@inflatable-cookie/nightfire/renderer";
-import { renderSafeMarkdownPreview } from "@inflatable-cookie/nightfire/markdown";
-```
+| Import | For |
+| --- | --- |
+| `@inflatable-cookie/nightfire/renderer` | Showing content. Svelte alone |
+| `@inflatable-cookie/nightfire/editor` | Editing content. Needs Poodle and the WASM file |
+| `@inflatable-cookie/nightfire/markdown` | A markdown text box with a preview |
+| `@inflatable-cookie/nightfire/wasm` | The checker, for editors |
+| `@inflatable-cookie/nightfire/format` | Generated types and the starter `catalogue.json` |
+| `@inflatable-cookie/nightfire/styles.css` | Editor defaults, loaded for you |
 
-The export map is the public surface: `.` (Svelte-free aggregate), `core`,
-`types`, `utils`, `block-versions`, `validation`, the editor and validator registries,
-`editor`, `editor-registrations`, `renderer`, `markdown`, `format`, `wasm`, `strategies`, `media-source`,
-`styles.css` and `package.json`. There is no subpath for an internal seam or a
-zero-caller module.
-
-`core`, `validation`, `format`, `wasm` and the root `.` have no Svelte runtime
-edge. Registry modules use Svelte only for type declarations. `strategies`
-imports Svelte stores, so it is a browser-only subpath and is not part of `.`;
-import it directly. Importing `renderer` does not load editors, registration
-side effects, Poodle or WASM. Editor registration remains an explicit opt-in.
+Importing `renderer` loads no editor, Poodle or WASM.
 
 `main` is being rebuilt as [format 1.0](docs/knowledge/domain/content-format.md), and
-can't be released until its last stage. The Rust crate and the `./format` and
-`./wasm` TypeScript entry points implement 1.0 ([README](rust/nightfire/README.md));
-`./renderer` reads 1.0. The editor still uses 0.7. Versioned wire fixtures
-are under `fixtures/wire/`.
+can't be released until its last stage. It no longer reads 0.x content. The
+[Rust crate](rust/nightfire/README.md) declares and checks blocks. Versioned wire
+fixtures are under `fixtures/wire/`.
 
-JSON Schema 2020-12 documents for the generic wire mechanics and every declared
-core block payload ship under `schemas/`. Their stable mechanics identifiers are
-`nightfire.value@1`, `nightfire.block@1`, `nightfire.registry@1`, and
-`nightfire.strategy@1`. References stay relative so consumers can copy and
-validate the tree offline.
+## Editing
 
-The wire shape is:
+Load the product's `catalogue.json` once, and give the editor what Rust's
+`catalogue.open(stored)` returned.
 
-```ts
-interface NightfireValue {
-  schema: string;
-  blocks: Array<{
-    id?: string;
-    type: string;
-    version: string;
-    data: Record<string, unknown>;
-  }>;
-}
+```svelte
+<script lang="ts">
+  import { NightfireEditor } from "@inflatable-cookie/nightfire/editor";
+  import type { NightfireCatalogue } from "@inflatable-cookie/nightfire/wasm";
+
+  let { catalogue, value, save }: {
+    catalogue: NightfireCatalogue;
+    value: unknown;
+    save: (content: unknown) => void;
+  } = $props();
+  let editor: NightfireEditor;
+</script>
+
+<NightfireEditor {catalogue} {value} bind:this={editor} />
+<button onclick={() => save(editor.content())}>Save</button>
 ```
 
-Saving validates versions, drops invalid blocks, and assigns missing `nf_`
-UUIDv7-style block IDs. Unknown versions fail closed. Legacy v1 sibling
-`block` envelopes are rejected rather than silently migrated, and so is a value
-without a schema.
+```ts
+import { loadNightfireWasm } from "@inflatable-cookie/nightfire/wasm";
+import declarations from "./catalogue.json";
 
-Media locators are `<block-id>#<json-pointer>`, with an RFC 6901 pointer
-relative to the block's `data`. TypeScript rejects an empty pointer, a `#`
-in the block id, an array index with a leading zero, and a malformed `~` escape;
-resolution finds a block nested inside another block's data too.
+const catalogue = (await loadNightfireWasm()).loadCatalogue(declarations);
+```
 
-The 0.7 editor previews parse Markdown with `marked` and sanitize the result
-with `isomorphic-dompurify`.
+The server's check is final. Pass what it refused back as `causes`, and the editor
+shows each one beside its block. See the
+[editing contract](docs/knowledge/contracts/format-interfaces.md#editing) for media,
+custom editors, labels and the keyboard.
 
 ## Rendering
 
@@ -167,11 +156,10 @@ evidence lives in [PROVENANCE.md](PROVENANCE.md); contribution rules live in
 
 ## Dependencies
 
-- `@inflatable-cookie/poodle-svelte` (optional peer): generic field, control,
-  markdown, and rich-text **editor** components. Not a renderer dependency.
+- `@inflatable-cookie/poodle-svelte` (optional peer): generic control
+  and rich-text **editor** components. Not a renderer dependency.
 - `svelte` (peer): component runtime supplied by the consumer.
-- `marked`: retained markdown parsing behavior.
-- `isomorphic-dompurify`: sanitizer for legacy editor previews.
+- The npm package has no runtime dependencies of its own.
 - `serde` and `serde_json`: Rust JSON values and refusal serialization.
 - `serde_jcs`, `sha2`, `hex`, and `serde_stacker`: canonical JSON, digest
   bytes, and stack growth during admission in [nightfire-json](rust/nightfire-json/README.md).

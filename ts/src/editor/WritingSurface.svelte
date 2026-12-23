@@ -1,0 +1,183 @@
+<script lang="ts">
+  import { RichTextEditor } from "@inflatable-cookie/poodle-svelte/rich-text";
+  import { onMount } from "svelte";
+  import { readCaret, writeCaret } from "./caret";
+  import type { Caret } from "./caret";
+  import { fromDoc, toDoc } from "./writing";
+  import type { Line } from "./writing";
+
+  type Doc = ReturnType<typeof toDoc>;
+
+  interface Props {
+    lines: ReadonlyArray<Line>;
+    label: string;
+    placeholder?: string;
+    /** One line of text, with no headings. */
+    single?: boolean;
+    onLines: (lines: Array<Line>, before: Caret | null, after: Caret | null) => void;
+    onCaret?: (caret: Caret) => void;
+  }
+
+  let { lines, label, placeholder, single = false, onLines, onCaret }: Props = $props();
+
+  let host: HTMLElement;
+  // What the surface shows. A change made elsewhere replaces it; its own doesn't,
+  // because that would lose the caret.
+  let shown = "";
+  let doc = $state.raw<Doc>(toDoc([]));
+  let last: Caret | null = null;
+  let selecting = $state(false);
+  let toolsTop = $state(0);
+
+  $effect.pre(() => {
+    const next = JSON.stringify(lines);
+    if (next !== shown) {
+      shown = next;
+      doc = toDoc(lines);
+    }
+  });
+
+  // Poodle reads the label once, and an item's changes as it moves.
+  $effect(() => {
+    surface()?.setAttribute("aria-label", label);
+  });
+
+  const surface = (): HTMLElement | null => host.querySelector<HTMLElement>(".ProseMirror");
+
+  export function caret(): Caret | null {
+    const root = surface();
+    return root && readCaret(root);
+  }
+
+  /** The element that holds one line. */
+  export function lineElement(line: number): HTMLElement | null {
+    const element = surface()?.children[line];
+    return element instanceof HTMLElement ? element : null;
+  }
+
+  /** Puts the caret in a line and tells ProseMirror now, before any key. */
+  function say(root: HTMLElement, line: number, at: number): void {
+    writeCaret(root, line, at);
+    document.dispatchEvent(new Event("selectionchange"));
+  }
+
+  export function focusAt(line: number, at: "start" | "end" | number): boolean {
+    const root = surface();
+    const element = root?.children[line];
+    if (!root || !element) {
+      return false;
+    }
+    root.focus();
+    const place = at === "start" ? 0 : at === "end" ? Number.POSITIVE_INFINITY : at;
+    // ProseMirror keeps its own caret, and reads the page's only when that changes. Just
+    // after a focus it also takes the very start for a browser's mistake, once. So go to
+    // the end first, then say the place twice.
+    if (line === 0 && place === 0) {
+      say(root, root.children.length - 1, Number.POSITIVE_INFINITY);
+    }
+    say(root, line, place);
+    say(root, line, place);
+    return true;
+  }
+
+  function changed(next: Doc): void {
+    const after = caret();
+    const read = fromDoc(next);
+    const kept = single
+      ? [{ level: 0, pieces: read.flatMap((line, at) => (at > 0 ? [" ", ...line.pieces] : line.pieces)) }]
+      : read;
+    shown = JSON.stringify(kept);
+    // Anything the surface shows but the content can't hold is shown again without it.
+    if (JSON.stringify(fromDoc(toDoc(kept))) !== JSON.stringify(read)) {
+      doc = toDoc(kept);
+    }
+    onLines(kept, last, after);
+    last = after;
+  }
+
+  function moved(): void {
+    const root = surface();
+    const now = root?.contains(document.activeElement) ? caret() : null;
+    selecting = now !== null && document.getSelection()?.isCollapsed === false;
+    if (!now) {
+      return;
+    }
+    last = now;
+    const line = lineElement(now.line);
+    toolsTop = line ? line.getBoundingClientRect().top - host.getBoundingClientRect().top : 0;
+    onCaret?.(now);
+  }
+
+  onMount(() => {
+    document.addEventListener("selectionchange", moved);
+    return () => {
+      document.removeEventListener("selectionchange", moved);
+    };
+  });
+
+  function keydown(event: KeyboardEvent): void {
+    if (single && event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+</script>
+
+<div
+  class="nf-writing"
+  class:nf-writing--selecting={selecting}
+  style:--nf-tools-top={`${toolsTop}px`}
+  bind:this={host}
+  onkeydowncapture={keydown}
+  role="presentation"
+>
+  <RichTextEditor
+    value={doc}
+    features={single ? ["formatting", "links"] : ["formatting", "headings", "links"]}
+    toolbar={["bold", "italic", "strike", "inline-code", "link"]}
+    ariaLabel={label}
+    {placeholder}
+    onChange={changed}
+  />
+</div>
+
+<style>
+  .nf-writing {
+    position: relative;
+  }
+  .nf-writing :global(.poodle-rich-text-editor) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  .nf-writing :global(.ProseMirror) {
+    min-height: 1.5em;
+    outline: none;
+    padding: 0;
+  }
+  .nf-writing :global(.ProseMirror > *) {
+    margin-block: 0;
+    padding-block: var(--_nf-space-1);
+  }
+  /* The style buttons float over the selection, so nothing moves as they come and go. */
+  .nf-writing :global(.poodle-rich-text-editor__toolbar) {
+    background: var(--_nf-color-surface);
+    border: 1px solid var(--_nf-color-border-strong);
+    border-radius: var(--_nf-radius-control);
+    box-shadow: 0 4px 16px var(--_nf-palette-shadow-color);
+    inset-block-start: var(--nf-tools-top);
+    inset-inline-start: 0;
+    position: absolute;
+    transform: translateY(calc(-100% - 0.25rem));
+    visibility: hidden;
+    width: max-content;
+    z-index: 3;
+  }
+  .nf-writing--selecting :global(.poodle-rich-text-editor__toolbar),
+  .nf-writing :global(.poodle-rich-text-editor__toolbar:focus-within) {
+    visibility: visible;
+  }
+</style>

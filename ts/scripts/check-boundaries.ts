@@ -8,7 +8,11 @@ const forbidden = [
   "bits-ui",
   "lucide-svelte",
   "zod",
-  "smol-toml"
+  "smol-toml",
+  // Content is built from elements, so nothing parses or cleans HTML.
+  "marked",
+  "dompurify",
+  "isomorphic-dompurify"
 ];
 
 type ImportRef = { specifier: string; typeOnly: boolean };
@@ -106,6 +110,13 @@ export function forbiddenPackageImport(path: string, source: string): string | u
   )?.specifier;
 }
 
+/** The first way a source writes a string into the page as HTML, if it has one. */
+export function htmlSink(source: string): string | undefined {
+  return /\{@html\b|\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment)\b/.exec(
+    source
+  )?.[0];
+}
+
 export function runtimePackageClosure(
   rootDependencies: Record<string, unknown>,
   lockedPackages: Record<string, unknown>
@@ -163,9 +174,7 @@ function hasSvelteRuntimeEdge(path: string, source: string): boolean {
 }
 
 function isEditorModule(path: string): boolean {
-  return /(?:^|\/)(?:editor(?:-registrations)?|strategies)\.ts$|\/editor\/|Editor\.svelte$/.test(
-    path
-  );
+  return /(?:^|\/)(?:editor|markdown)\.ts$|\/editor\/|\/markup\/|Editor\.svelte$/.test(path);
 }
 
 async function main(): Promise<void> {
@@ -235,6 +244,10 @@ async function main(): Promise<void> {
     ) {
       throw new Error(`product-specific Nightfire source: ${path}`);
     }
+    const markup = htmlSink(source);
+    if (markup) {
+      throw new Error(`content must be built from elements: ${path} uses ${markup}`);
+    }
   }
 
   const rustFiles = [
@@ -257,17 +270,11 @@ async function main(): Promise<void> {
   // subpath, wherever it sits in the file: a top-level `import`, a side-effect
   // import or a dynamic `import()`. `import type` and `import { type X }` name
   // types only and are erased, so they pass.
-  // The registries describe Svelte component types; they must import Svelte for
-  // the types alone, on whatever line, and never at runtime.
-  for (const path of ["ts/src/editor-registry.ts", "ts/src/render/types.ts"]) {
-    const source = await Bun.file(path).text();
-    const refs = svelteRefs(path, source);
-    if (refs.length === 0) {
-      throw new Error(`registry must import Svelte types: ${path}`);
-    }
-    if (refs.some((ref) => !ref.typeOnly)) {
-      throw new Error(`registry Svelte import must stay type-only: ${path}`);
-    }
+  // The renderer's types describe Svelte components, and may never load Svelte.
+  const renderTypes = "ts/src/render/types.ts";
+  const renderTypeRefs = svelteRefs(renderTypes, await Bun.file(renderTypes).text());
+  if (renderTypeRefs.length === 0 || renderTypeRefs.some((ref) => !ref.typeOnly)) {
+    throw new Error(`${renderTypes} must import Svelte, for its types only`);
   }
 
   function resolveSourceImport(importer: string, specifier: string): string | null {
@@ -338,13 +345,7 @@ async function main(): Promise<void> {
     };
   }
 
-  for (const entrypoint of [
-    "ts/src/core.ts",
-    "ts/src/validation.ts",
-    "ts/src/index.ts",
-    "ts/src/format.ts",
-    "ts/src/wasm.ts"
-  ]) {
+  for (const entrypoint of ["ts/src/format.ts", "ts/src/wasm.ts"]) {
     for (const path of await sourceGraph(entrypoint)) {
       const source = await Bun.file(path).text();
       if (hasSvelteRuntimeEdge(path, source)) {
@@ -353,25 +354,12 @@ async function main(): Promise<void> {
     }
   }
 
-  // Learner-facing renderer entry points and the Svelte-free core/format entry
-  // points must never reach the editor-only WASM loader.
+  // What a reader's page loads must never reach the editor-only WASM loader.
   const wasmModule = normalize("ts/src/wasm.ts");
-  for (const entrypoint of [
-    "ts/src/index.ts",
-    "ts/src/core.ts",
-    "ts/src/validation.ts",
-    "ts/src/format.ts",
-    "ts/src/renderer.ts"
-  ]) {
+  for (const entrypoint of ["ts/src/format.ts", "ts/src/renderer.ts"]) {
     if ((await sourceGraph(entrypoint)).includes(wasmModule)) {
       throw new Error(`${entrypoint} reaches the editor-only WASM loader (${wasmModule})`);
     }
-  }
-
-  // The root export `.` is the Svelte-free barrel. Strategies carry the Svelte
-  // context and store runtime, so they stay on their own `./strategies` subpath.
-  if ((await sourceGraph("ts/src/index.ts")).includes(normalize("ts/src/strategies.ts"))) {
-    throw new Error("root export . reaches ./strategies; keep strategies on their own subpath");
   }
 
   const rendererGraph = await sourceGraph("ts/src/renderer.ts", true);
@@ -380,9 +368,6 @@ async function main(): Promise<void> {
       throw new Error(`renderer source graph contains an editor module: ${path}`);
     }
     const source = await Bun.file(path).text();
-    if (path.endsWith(".svelte") && /\{@html\b/.test(source)) {
-      throw new Error(`renderer must build elements: ${path} uses {@html}`);
-    }
     for (const ref of importedRefs(path, source)) {
       if (
         !ref.typeOnly &&
@@ -395,22 +380,21 @@ async function main(): Promise<void> {
     }
   }
 
-  const core = await bundle("ts/src/core.ts");
-  const validation = await bundle("ts/src/validation.ts");
+  const format = await bundle("ts/src/format.ts");
   const renderer = await bundle("ts/src/renderer.ts", true);
   for (const input of renderer.inputs) {
     if (isEditorModule(input)) {
       throw new Error(`renderer bundle contains an editor module: ${input}`);
     }
   }
-  for (const marker of ["registerBlockEditor(", "nightfire.wasm", "loadNightfireWasm"]) {
+  for (const marker of ["nightfire.wasm", "loadNightfireWasm"]) {
     if (renderer.text.includes(marker)) {
-      throw new Error(`renderer bundle contains editor/registration/WASM marker: ${marker}`);
+      throw new Error(`renderer bundle contains editor or WASM marker: ${marker}`);
     }
   }
 
   console.log(
-    `boundary proof passed: forbidden graph absent; core ${core.size} bytes; validation ${validation.size} bytes; renderer ${renderer.size} bytes/${renderer.inputs.length} inputs, element-only and editor-free`
+    `boundary proof passed: forbidden graph absent; format ${format.size} bytes; renderer ${renderer.size} bytes/${renderer.inputs.length} inputs, element-only and editor-free`
   );
 }
 

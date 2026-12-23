@@ -4,10 +4,9 @@ The public package and its retained dependency graph.
 
 ## Ownership
 
-Nightfire owns generic Rust and TypeScript/Svelte block values, normalization,
-validation, strategies, registries, version coercion, canonical JSON and digests,
-block IDs, media locators, rendering, editing, and markdown behavior. Consumers own product
-schemas, product blocks, registrations, persistence policy, authorization,
+Nightfire owns generic block declarations, checking, upgrades, canonical JSON and
+digests, walking, rendering, editing and markdown. Consumers own product
+documents, product blocks and their components, persistence policy, authorization,
 media traversal integrations, HTTP adaptation, and application services.
 
 `nightfire` owns content format 1.0 and depends on `nightfire-json`, which owns the
@@ -27,31 +26,21 @@ after consumer migration begins.
 
   | Subpath | Job |
   | --- | --- |
-  | `.` | Svelte-free aggregate: block IDs, versions, media locators, types, registries, validation |
-  | `./core` | Svelte-free durable value mechanics |
-  | `./validation` | Save-boundary validation, FormData writer |
-  | `./types`, `./utils`, `./block-versions` | Narrow type and normalisation modules |
-  | `./editor-registry`, `./validator-registry` | Registry mechanics with registration, unregistration and clear seams |
-  | `./editor`, `./editor-registrations` | Editor surfaces and their registration effect |
-  | `./renderer` | 1.0 Svelte renderer, helpers and component types |
-  | `./markdown` | 0.7 markdown editor and safe preview |
-  | `./format` | Svelte- and WASM-free 1.0 generated types and starter `catalogue.json` |
+  | `./editor` | `NightfireEditor`, and the field components and store a product's own editor uses |
+  | `./markdown` | `MarkdownEditorSurface`, a markdown text box with a checked preview |
+  | `./renderer` | Svelte renderer, helpers and component types |
+  | `./format` | Svelte- and WASM-free generated types and starter `catalogue.json` |
   | `./wasm` | Editor-only WASM loader for `dist/nightfire.wasm`; never imported by renderers or learner pages |
-  | `./strategies`, `./media-source`, `./styles.css`, `./package.json` | Strategies loading, media resolution seam, editor appearance, manifest |
+  | `./styles.css`, `./package.json` | Editor appearance, manifest |
 
-- Keep `.` light and Svelte-free. A root import may not reach `./strategies` or
-  a `.svelte` module: `strategies` imports Svelte stores at runtime and is a
-  browser-only subpath.
-- `./markdown` exports the legacy editor and its safe preview. Read 1.0 content
-  through `./renderer`.
-
-- Do not export `block-ids` and `media-locator` as extra subpaths: `./core`,
-  `./validation` and `.` already answer them.
-- Keep `core`, `validation`, `format` and `wasm` free of Svelte runtime imports.
-- Allow registry modules to import Svelte types only.
-- Keep renderer imports free of editor modules, registration effects, runtime
-  Poodle imports, and `./wasm` / `nightfire.wasm`. Type-only Poodle imports pass.
-  The renderer graph also refuses markdown parsers, sanitizers and `{@html}`.
+- There is no root `.` export. Each job has its own entry point.
+- Keep `format` and `wasm` free of Svelte runtime imports.
+- `render/types.ts` imports Svelte for its types only.
+- Keep renderer imports free of editor modules, runtime Poodle imports, and
+  `./wasm` / `nightfire.wasm`. Type-only Poodle imports pass.
+- Nothing in `ts/src` uses `{@html}`, `innerHTML` or the like, and no source or
+  runtime dependency is a markdown parser or sanitizer for HTML. Content is built
+  from elements.
 - Keep `@inflatable-cookie/poodle-svelte` an optional peer of editor entry
   points only. Declare it as a range, not an exact version: below `1.0` a
   Poodle minor is breaking and moves the range in a Nightfire release, while a
@@ -65,53 +54,22 @@ after consumer migration begins.
 - Server-rendering an editor in Svelte dev mode (`vite dev`) needs Poodle
   `0.6.6` or later: earlier versions crash. `check:pack` proves it on the dev
   pin with the packed package.
-- Keep editor registration an explicit consumer opt-in. Pass custom renderers
-  to each renderer root.
-- Every registry exposes `unregister` and `clear` next to its `register`. A
-  process-global registry must be retirable, or tests and hot reloads leak one
-  case's registrations into the next. A schema-scoped registry resolves the
-  schema before the `*` wildcard.
-- Side effects are declared by file shape, not by an enumerated list:
-  `**/editor.ts`, `**/*-registrations.ts` and `**/*.css` are the
-  side-effect modules. Adding a block must not require editing that list.
+- Nothing is registered globally. Pass custom renderers to each renderer root and
+  custom editors to each `NightfireEditor`.
+- Only `**/*.css` has import side effects.
 
 ## Data and trust
 
-- Reject unknown block versions and legacy sibling `block` envelopes, including
-  a hybrid value that carries both `block` and `blocks`.
-- Reject a value with no schema. A block with no schema has no validated home.
-- Published 0.7.x upgrades nothing. From 1.0, blocks upgrade through registered
-  steps ([content format](../domain/content-format.md#versions-and-upgrades)).
-- A non-object is not an empty block. Coercion returns `null` rather than
-  fabricating one, and a block re-typed to the default type drops the data and
-  version that belonged to the type it was not.
-- Assign missing `nf_` block IDs during save preparation.
-- Treat markdown and embedded HTML as untrusted.
-- Sanitize before every Svelte `{@html}` path in browser, SSR, and desktop
-  WebView-shaped execution.
-
-## Media locators
-
-This is the TypeScript 0.x locator. Rust uses the
-[1.0 locator](format-interfaces.md#the-one-walker).
-
-A locator is `<block-id>#<json-pointer>`, with the pointer relative to the
-block's `data`. Its rules:
-
-- The pointer is a non-empty RFC 6901 pointer: slash-prefixed, with every `~`
-  escaping `0` or `1`.
-- A block ID never contains `#`; the separator is the one `#`.
-- An array segment is `0` or a digit string without a leading zero.
-- A segment resolves only an own property, so `#/constructor` resolves nothing.
-- Resolution finds the block by ID among top-level blocks and then inside
-  another block's data, so a nested `item_list` body resolves too. A nested
-  payload is a block only when it carries the id, a string `type` and a `data`
-  member: another `{ id, data }` object in the payload is metadata, and a
-  locator does not address it.
-- Traversal is depth-first and canonical, so two parses of one document select the
-  same block: array items in index order, and object
-  keys in ascending Unicode code-point order. A duplicate id therefore resolves
-  to the same payload everywhere, whatever order the JSON was written in.
+- Refuse unknown blocks and versions, and the 0.x envelope. An editor may open
+  such content, but never save it
+  ([blocks the editor cannot edit](format-interfaces.md#blocks-the-editor-cannot-edit)).
+- Blocks upgrade through registered steps
+  ([content format](../domain/content-format.md#versions-and-upgrades)).
+- Never guess, drop or retype content.
+- Treat text, markdown, addresses and pasted embed code as untrusted. Pasted
+  embed code gives a provider and an ID, and is then thrown away.
+- Media is found through the [walker](format-interfaces.md#the-one-walker) and
+  its locator.
 
 ## Dependencies
 
@@ -129,5 +87,5 @@ graphs must not reach it at runtime.
 
 The package boundary is not established by prose alone. Cargo format/check/
 clippy/test/package, npm export/source-graph/bundle/pack (with `dist/nightfire.wasm`),
-wire, sanitization, component, type, version-sync, and clean Cargo Git-consumer checks
+wire, component, type, version-sync, and clean Cargo Git-consumer checks
 must remain executable through Effigy.

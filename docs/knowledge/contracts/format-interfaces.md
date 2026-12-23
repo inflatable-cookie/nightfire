@@ -3,11 +3,22 @@
 How code declares, checks, reads, renders and edits
 [content format 1.0](../domain/content-format.md). Stages 1a through 2 provide the Rust
 crates, WASM crate and loader, generator, and generated starter types and schemas. Stage 3 provides the
-1.0 renderer. Stage 4 replaces the editor.
+1.0 renderer and stage 4 the editor.
 
 Stage 3 clarification: each variant carries its own reading descriptors so
 its field order survives. A table has one leading header group at most, and a
 rowspan stays inside its row group. These changes affect reading and HTML only.
+
+Stage 4 clarifications, each explained where it applies below:
+
+- Enter and Backspace in a list work on items, not only paragraphs.
+- Alt+Up and Alt+Down on the only block in a list item move the item.
+- Pasting renames an ID only where the document already uses it.
+- A field that holds one empty paragraph and nothing else is saved as `[]`.
+- `open` still refuses content past the size, depth or block limits.
+- In WASM, `open` keeps an older block as stored. Only a server upgrades.
+- The markdown field has its own text box. Poodle's needs `marked`, which this
+  stage removes.
 
 Stage 1a clarification: the copied refusal vector file includes eight reader
 cases. Praxis keeps running those cases because the readers stay there. Its
@@ -263,15 +274,31 @@ product's `catalogue.json`, so a product builds no WASM of its own.
 
 ## Editing
 
-**What is wrong now.** The top level uses Poodle's `BlockEditor`, which excludes
-nesting. `ItemListEditor` is a second, separate block list with its own buttons
-and no slash menu. Focus is found by searching the page for attributes. There is
-no undo outside a rich-text field. A block type missing from the picker's options
-is retyped to the default and loses its data on the next edit.
+```svelte
+<NightfireEditor {catalogue} {value} {media} onChange={() => (dirty = true)} bind:this={editor} />
+```
+
+| Prop | Is |
+| --- | --- |
+| `catalogue` | The product's `catalogue.json`, loaded through `./wasm`. It can't change later |
+| `value` | The editing form. A new one replaces the document and its history |
+| `field` | What `value` is, if it isn't a document: a declared field's name, or a declaration |
+| `media` | The renderer's `resolve`, and `pick({ role })`, which opens the host's library |
+| `maths`, `links` | As for the renderer |
+| `editors` | A product's own editors, by full type such as `"acme.tip@2"` |
+| `labels` | Names for blocks (`acme.tip`) and fields (`acme.tip.tone`) |
+| `causes` | What the server refused, shown until the next change |
+| `label` | The editor's name for a screen reader |
+| `onChange` | Called after each change, with nothing |
+
+The host reads the document when it wants it, so typing never copies the whole
+tree. `content()` gives it in canonical form, finished or not. `check()` says
+whether it could be saved. `undo()`, `redo()` and `focus()` do as they say.
 
 **One list component.** `BlockList` edits any child field: the root's, a list
 item's, a cell's, a product block's. It takes the field's declaration, so it
-offers only what that field accepts and stops at its maximum and at depth 32.
+offers only what that field accepts and stops at its maximum and at the
+document's depth limit.
 Poodle supplies buttons, menus and inputs. Its `BlockEditor` is no longer used.
 
 **One store.** The root editor holds the document. Each block and part gets an
@@ -286,14 +313,18 @@ its own: a row of text boxes, with maths, superscripts and inline blocks as
 movable chips. Nothing is lost while Poodle lacks those features. To fold them
 into the writing surface, Poodle needs superscript and subscript marks and one
 inline placeholder node that a host can draw. That is a request to Poodle, not a
-condition for 1.0.
+condition for 1.0. **More styles** opens the text boxes for a sentence that
+doesn't need them yet. A paragraph with an ID is also edited on its own.
+
+**An empty field** shows an empty line to write on. If a field holds one empty
+paragraph and nothing else, it is saved as `[]`.
 
 **Product blocks** get a form generated from their declaration. A product may
-register its own editor and place `<ChildField>`, `<InlineField>` and the other
-field components inside it.
+register its own editor and place `<ChildField>`, `<InlineField>`, `<Field>` and `<Fields>`
+inside it. It is given `block`, and changes it through `getEditor()`, the store.
 
 **Markdown fields** use `MarkdownEditorSurface`, which stays exported because
-Underlay uses it alone. Its preview is the WASM parser's blocks through
+a host may use it alone. Its preview is the WASM parser's blocks through
 `<Blocks>`, which also replaces `renderSafeMarkdownPreview`.
 
 **Changing a block's type** is offered only between text blocks, where the words
@@ -308,21 +339,31 @@ its name, position and depth.
 | Keys | In a field | On a block |
 | --- | --- | --- |
 | Escape | Select the block | Select the parent block |
-| Enter | New paragraph | Edit its first field |
+| Enter | New paragraph, or the next list item | Edit its first field |
 | Up, Down | Move the cursor | Previous or next block at this level |
 | Left, Right | Move the cursor | Parent block, first child block |
 | Alt+Up, Alt+Down | Move the block | Move the block |
 | Alt+Shift+Up, Alt+Shift+Down | — | Move out of its parent, or into the block beside it, where accepted |
 | `/` on an empty line | Open the insert menu | Open the insert menu |
-| Backspace | At the start, join the paragraph above | Delete the block |
+| Backspace | At the start, join the text above | Delete the block |
 | Ctrl or Cmd with D, C, X, V | Text | Duplicate, copy, cut, paste the block |
 | Ctrl or Cmd with Z, Shift+Z | Undo, redo | Undo, redo |
 
+- In a list item that holds one paragraph, Enter starts the next item. In an empty
+  last item it leaves the list. Backspace at the start joins the item above, and
+  takes the first item out of the list.
+- If a block is alone in its list item, Alt+Up and Alt+Down move the item. The
+  block itself has nowhere to go.
+- At the top level, Escape on a block is left to the host.
 - After a delete, focus goes to the next block, then the previous, then the
   parent. A move keeps focus on the moved block and is announced.
-- Every action also has a button. Dragging is an extra, never the only way.
-- In a table, Tab moves between cells as today. Escape leaves the table.
-- Pasting gives copied blocks new IDs and updates references inside the copy. A
+- Every action also has a button. There is no dragging. It would be an extra, never
+  the only way.
+- In a table, Tab moves between cells, and adds a row after the last. Escape
+  leaves the table.
+- A pasted block keeps its IDs unless the document already uses them, so cut and
+  paste changes nothing. A copy gets new ones, and references and links inside it
+  follow. A block kept as stored keeps its IDs. A
   block the field doesn't accept is refused with a message and stays on the
   clipboard.
 
@@ -334,14 +375,28 @@ its name, position and depth.
 | `opaque` field, no product editor | Shows a read-only summary, keeps the value |
 | Unknown type or newer version | Shows a card with its name. The block is kept exactly, and can be moved, copied or deleted but not edited or retyped. Saving is refused, naming the block, until it goes or the server learns it |
 
-The host opens such a document with `catalogue.open(stored)`, added in stage 4. It
-returns the editing form and the causes instead of a refusal. A block that fails its check
-stays sealed exactly as stored, and the blocks around it still upgrade. Only an
-editor may use it.
+The host opens such a document with `catalogue.open(stored)`, or
+`open_field(&field, stored)` for one field:
+
+```rust
+let opened = catalogue.open(stored)?;
+let editing = opened.current();     // for the editor
+let causes = opened.refusal();      // what stops a save, if anything
+```
+
+It gives the editing form and the causes instead of a refusal. A block that fails
+its check stays sealed exactly as stored, and the blocks around it still upgrade.
+If a step fails, its block goes back to what was stored. Only an editor may use it.
+
+Two things are still refused: bytes that aren't strict JSON, and content past the
+size, depth or block limits. In WASM, `openDocument` and `openField` do the same
+without upgrades, so an older block shows as one the editor can't read. Send
+editors the server's form.
 
 **Saving.** The editor shows causes and warnings beside the block they point to.
 An unfinished block, such as an image without media, stays in the editor and is
-refused on save, never dropped. Unsaved drafts are the host's own record.
+refused on save, never dropped. If the root's own fields don't fit their
+declaration there is nothing to edit, and the editor shows the causes. Unsaved drafts are the host's own record.
 
 ## What moves from Praxis
 

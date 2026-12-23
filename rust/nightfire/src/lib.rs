@@ -21,7 +21,7 @@ mod upgrade;
 mod walk;
 
 pub use build::{CatalogueError, Problem};
-pub use catalogue::{Catalogue, CatalogueBuilder, Checked, ReadyField};
+pub use catalogue::{Catalogue, CatalogueBuilder, Checked, Opened, ReadyField};
 pub use code::{Cause, Code, Refusal};
 pub use declare::{
     block, children, choice, code, document, field, flag, inline, integer, link, markdown, media,

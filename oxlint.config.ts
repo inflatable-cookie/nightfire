@@ -29,23 +29,6 @@ export default defineConfig({
       rules: { "no-console": "off" }
     },
     {
-      // These are the public component and registry boundaries: a host app
-      // passes the block object it already holds (Poodle's block type, an API
-      // payload), which Nightfire normalises rather than owns. `any` there is
-      // the API contract, not an untyped local; narrowing it would break the
-      // renderer/editor registration signatures consumers implement.
-      files: [
-        "ts/src/editor-registry.ts",
-        "ts/src/NightfireEditor.svelte",
-        "ts/src/NightfireBlockEditor.svelte",
-        "ts/src/editor/NightfireFieldBlockShell.svelte",
-        "ts/src/editor/NightfireMultiBlockItem.svelte",
-        "ts/tests/fixtures/BlockEditorHarness.svelte",
-        "ts/tests/components/VideoEditorHarness.svelte"
-      ],
-      rules: { "typescript/no-explicit-any": "off" }
-    },
-    {
       // Test files construct intentionally malformed boundary inputs, test
       // doubles, and JSDOM `querySelector` element casts. `@cloudflare/oxlint-config`
       // already relaxes `no-explicit-any` and `no-unsafe-{assignment,member-access,argument}`

@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 
 import acceptedCases from "../../../fixtures/wire/v2/accepted.json";
 import markdownCases from "../../../fixtures/wire/v2/markdown.json";
+import openedCases from "../../../fixtures/wire/v2/opened.json";
 import refusedCases from "../../../fixtures/wire/v2/refused.json";
 import tidiedCases from "../../../fixtures/wire/v2/tidied.json";
 import demoCatalogue from "../fixtures/demo-catalogue.json";
@@ -31,6 +32,18 @@ const SERVER_ONLY_REFUSED_CASES = new Set([
   "a step nests too deep and a later step removes it",
   "steps that never finish",
   "a step that takes content past its document's depth"
+]);
+
+// Opened cases with a block or document at an older version, for the same reason.
+const SERVER_ONLY_OPENED_CASES = new Set([
+  "a block where it is not accepted",
+  "an unknown block keeps its form while everything around it upgrades",
+  "a retired version is kept",
+  "a step that stops leaves its block as stored",
+  "a failed step inside a block that moves",
+  "a step that drops a block is undone",
+  "a document that upgrades around a broken block",
+  "an outdated document that is wrong itself"
 ]);
 
 const repoRoot = resolve(import.meta.dir, "../../..");
@@ -150,10 +163,33 @@ describe("WASM v2 wire conformance", () => {
             : catalogue.checkField(entry.as, entry.content);
       expect(result.ok, entry.name).toBe(false);
       if (!result.ok) {
-        expect(result.refusal.causes, entry.name).toEqual(entry.causes);
+        expect(result.refusal.causes, entry.name).toEqual(entry.causes ?? []);
         expect(result.refusal.truncated, entry.name).toBe(false);
       }
     }
     expect(checkedCount).toBeGreaterThan(40);
+  });
+
+  test("opened.json matches Rust for every case at current versions", () => {
+    let opened = 0;
+    for (const entry of openedCases) {
+      if (SERVER_ONLY_OPENED_CASES.has(entry.name)) {
+        continue;
+      }
+      opened += 1;
+      const result =
+        entry.as === "document"
+          ? catalogue.openDocument(entry.content)
+          : catalogue.openField(entry.as, entry.content);
+      expect(result.ok, entry.name).toBe("current" in entry);
+      if (result.ok) {
+        expect(result.current, entry.name).toEqual(entry.current);
+        expect(result.causes, entry.name).toEqual(entry.causes ?? []);
+        expect(result.warnings, entry.name).toEqual(entry.warnings ?? []);
+      } else {
+        expect(result.refusal.causes, entry.name).toEqual(entry.causes ?? []);
+      }
+    }
+    expect(opened).toBeGreaterThan(10);
   });
 });
