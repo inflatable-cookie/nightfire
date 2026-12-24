@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button, Select } from "@inflatable-cookie/poodle-svelte";
+  import { onMount } from "svelte";
   import ChildField from "./ChildField.svelte";
   import { getEditor } from "./context";
   import Field from "./Field.svelte";
@@ -35,6 +36,55 @@
     }
   );
   let table: HTMLTableElement;
+  let wrap: HTMLElement;
+  let toolsAbove = $state(false);
+
+  // The tools float below the table, over what follows it — unless an ancestor
+  // scrolls or clips (an enclosing table's .nf-table, for a nested table near
+  // its bottom edge), where the part below the table would not be painted or
+  // clicked. There they float above the table instead, over its caption, and
+  // never over its cells.
+  function measure(): void {
+    const tools = wrap?.querySelector<HTMLElement>(".nf-table__tools");
+    if (!wrap || !tools) {
+      return;
+    }
+    let clip: HTMLElement | null = wrap.parentElement;
+    while (clip) {
+      const overflow = getComputedStyle(clip).overflowY;
+      if (overflow === "auto" || overflow === "scroll" || overflow === "hidden" || overflow === "clip") {
+        break;
+      }
+      clip = clip.parentElement;
+    }
+    toolsAbove = clip
+      ? clip.getBoundingClientRect().bottom - wrap.getBoundingClientRect().bottom <
+        tools.offsetHeight + 8
+      : false;
+  }
+
+  function again(): void {
+    if (wrap?.closest("[data-nightfire-frame]")?.contains(document.activeElement)) {
+      measure();
+    }
+  }
+
+  onMount(() => {
+    window.addEventListener("scroll", again, { capture: true, passive: true });
+    window.addEventListener("resize", again);
+    return () => {
+      window.removeEventListener("scroll", again, { capture: true });
+      window.removeEventListener("resize", again);
+    };
+  });
+
+  // Focus anywhere in this block's frame (caption, cells, tools, ID) can need
+  // a re-measure, not only focus inside the wrap.
+  $effect(() => {
+    if (store.current === block) {
+      measure();
+    }
+  });
 
   const isHeader = (cell: EditorNode): boolean => cell.state.values.header !== undefined;
 
@@ -136,7 +186,15 @@
 
 <Field of={block} name="caption" />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="nf-table-wrap" onfocusin={follow}>
+<div
+  class="nf-table-wrap"
+  class:nf-table-wrap--above={toolsAbove}
+  bind:this={wrap}
+  onfocusin={(event) => {
+    follow(event);
+    measure();
+  }}
+>
   <div class="nf-table">
     <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
       <tbody>
@@ -282,6 +340,12 @@
   .nf-table__tools > * {
     flex: none;
   }
+  .nf-table-wrap--above .nf-table__tools {
+    inset-block-start: auto;
+    inset-block-end: 100%;
+    margin-block-start: 0;
+    margin-block-end: var(--_nf-space-2);
+  }
   .nf-table__tools :global(button),
   .nf-table__tools :global(select),
   .nf-table__tools :global(input),
@@ -293,10 +357,14 @@
     visibility: visible;
   }
   /* Only the innermost table holding focus shows its tools. An enclosing
-     table's panel would paint over the nested one where they overlap. */
+     table's panel would paint over the nested one where they overlap. Focus
+     anywhere in the nested frame counts — caption and ID field included,
+     not only its cells. */
   :global([data-nightfire-frame]:focus-within)
     > :global([data-nightfire-fields])
-    > .nf-table-wrap:has(:global(.nf-table-wrap:focus-within))
+    > .nf-table-wrap:has(
+      :global([data-nightfire-frame][data-nightfire-block="table"]:focus-within)
+    )
     > .nf-table__tools {
     visibility: hidden;
   }

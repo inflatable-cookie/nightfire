@@ -428,6 +428,8 @@ describe(`${engine}, insert menu and round-trip`, () => {
         await ensureRichCss();
         const inner = {
           type: "table@1",
+          id: "t-inner",
+          caption: "Cap",
           rows: [{ cells: ["A1", "B1"] }, { cells: ["A2", "B2"] }]
         };
         await page.open([
@@ -446,6 +448,15 @@ describe(`${engine}, insert menu and round-trip`, () => {
 
         // Focus in the nested table: only the innermost tools show.
         await page.at("A|1");
+        expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
+
+        // Focus in the nested caption or its ID field counts the same.
+        await page.at("Cap|");
+        expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
+        await page.run(() => {
+          document.querySelector<HTMLInputElement>("input[aria-label='ID of Table']")?.focus();
+        });
+        await page.settle();
         expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
         expect((await tablePlace()).rects.editor?.bottom).toBe(editorBefore);
       });
@@ -466,8 +477,9 @@ describe(`${engine}, insert menu and round-trip`, () => {
         await page.at("A|1");
         expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
 
-        // Pointer: the nested panel's button is the hit where it floats,
-        // with no enclosing panel painted over it.
+        // Pointer, with no scrolling first: the nested panel floats above
+        // its table, clear of the outer scroll container that would clip it
+        // below, and its button is the hit where it floats.
         const hit = await page.run(() => {
           const buttons = [
             ...document.querySelectorAll("[data-nightfire-table-tools] button")
@@ -476,7 +488,6 @@ describe(`${engine}, insert menu and round-trip`, () => {
           if (!button) {
             return false;
           }
-          button.scrollIntoView({ block: "nearest", inline: "nearest" });
           const r = button.getBoundingClientRect();
           const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return !!at?.closest("button") && at.textContent.trim() === "Row above";
