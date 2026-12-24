@@ -68,6 +68,17 @@ const MAX_DEPTH = 32;
 const MAX_TABLE_SLOTS = 8192;
 const HTML = "http://www.w3.org/1999/xhtml";
 
+/** `normal`, and any numeric weight from 100 to 500, clear bold. CSS accepts any number from 1 to 1000. */
+function isNotBold(value: string | undefined): boolean {
+  if (value === "normal") {
+    return true;
+  }
+  if (value === undefined || !/^\d+(?:\.\d+)?$/.test(value)) {
+    return false;
+  }
+  return Number(value) >= 100 && Number(value) <= 500;
+}
+
 export class PasteLimit extends Error {}
 
 type Run = { text: string; styles: ReadonlyArray<TextStyle>; link?: string | undefined };
@@ -137,7 +148,7 @@ class Reader {
     // Never apply CSS, resolve its URLs or retain the declaration.
     for (const declaration of css.toLowerCase().split(";")) {
       const [name, value] = declaration.split(":").map((part) => part.trim());
-      if (name === "font-weight" && value === "normal") {
+      if (name === "font-weight" && isNotBold(value)) {
         styles.delete("strong");
       } else if (name === "font-weight" && /^(?:bold|[6-9]00)$/.test(value ?? "")) {
         styles.add("strong");
@@ -267,6 +278,8 @@ class Reader {
             items.push({ body: this.flow(child, mark) });
           }
         }
+        // An item with nothing storable is left out. One holding only a nested list stays.
+        const kept = items.filter((item) => item.body.length > 0);
         const ordered = element.localName === "ol";
         const raw = element.getAttribute("start");
         const start = raw === null ? 1 : Number.parseInt(raw, 10);
@@ -276,12 +289,12 @@ class Reader {
           (!supported ||
             element.hasAttribute("reversed") ||
             [...element.children].some((child) => child.hasAttribute("value")));
-        return items.length === 0
+        return kept.length === 0
           ? []
           : [
               {
                 type: "list@1",
-                items,
+                items: kept,
                 ...(ordered
                   ? { ordered: true, ...(supported && start !== 1 ? { start } : {}) }
                   : {})

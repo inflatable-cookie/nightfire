@@ -175,12 +175,16 @@ function narrow(
       return null;
     }
   } else if (block.type === "list@1") {
-    kept = {
-      ...block,
-      items: block.items.map((item) =>
+    // Narrowing can empty an item whose only content has no place here. Leave that item out.
+    const items = block.items
+      .map((item) =>
         typeof item === "string" ? { body: body([item]) } : { ...item, body: body(item.body ?? []) }
       )
-    };
+      .filter((item) => item.body.length > 0);
+    if (items.length === 0) {
+      return null;
+    }
+    kept = { ...block, items };
   } else if (block.type === "table@1") {
     kept = {
       ...block,
@@ -441,11 +445,13 @@ function fitsBlock(block: EditorNode, states: ReadonlyMap<EditorNode, NodeState>
     if (kind.kind === "inline") {
       return fitsText(value as ReadonlyArray<Piece>, kind.max);
     }
+    // The staged nodes, not the block's current ones, are what the paste will store.
+    const staged = value.filter((item): item is EditorNode => item instanceof EditorNode);
     return (
       !("max" in kind) ||
       (value.length <= kind.max &&
         ((kind.kind !== "children" && kind.kind !== "parts") ||
-          block.nodes(name).every((node) => fitsBlock(node, states))))
+          staged.every((node) => fitsBlock(node, states))))
     );
   });
 }
