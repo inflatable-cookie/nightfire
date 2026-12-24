@@ -79,7 +79,9 @@ and never rebuilds on publish.
   run `51283245765`, publish run `51284369903`). `latest` stays on `0.7.8`.
 - **`1.0.0-rc.2` is a prerelease** under the `next` tag. It changes the editor only, not
   the stored format or the Rust API. The owner approved publishing it on 2026-12-24,
-  provided every check passes at the commit to be tagged.
+  provided every check passes at the commit to be tagged. Published at
+  `80cf5f1d52e1d63f68ecd60ebe142016a93fa9c2` on 2026-12-24 (candidate run
+  `51563309107`, publish run `51563912360`). `latest` stays on `0.7.8`.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
