@@ -292,6 +292,14 @@
     .nf-table__tools {
     visibility: visible;
   }
+  /* Only the innermost table holding focus shows its tools. An enclosing
+     table's panel would paint over the nested one where they overlap. */
+  :global([data-nightfire-frame]:focus-within)
+    > :global([data-nightfire-fields])
+    > .nf-table-wrap:has(:global(.nf-table-wrap:focus-within))
+    > .nf-table__tools {
+    visibility: hidden;
+  }
   .nf-table__empty {
     align-items: center;
     display: flex;

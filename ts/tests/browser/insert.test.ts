@@ -162,6 +162,20 @@ async function tableRowCount(): Promise<number> {
   return saved?.body?.[0]?.rows?.length ?? -1;
 }
 
+/** Rows in the table nested in the outer table's second-row first cell, or -1. */
+async function innerRowCount(): Promise<number> {
+  const saved = (await page.run(() => window.proof.editor?.content())) as
+    | {
+        body?: Array<{
+          rows?: Array<{
+            cells?: Array<{ body?: Array<{ rows?: Array<unknown> }> }>;
+          }>;
+        }>;
+      }
+    | undefined;
+  return saved?.body?.[0]?.rows?.[1]?.cells?.[0]?.body?.[0]?.rows?.length ?? -1;
+}
+
 /** The saved header kind of the table's first cell. */
 async function firstCellHeader(): Promise<unknown> {
   const saved = (await page.run(() => window.proof.editor?.content())) as
@@ -430,9 +444,46 @@ describe(`${engine}, insert menu and round-trip`, () => {
         await page.at("Alp|ha");
         expect(await nestedTools()).toEqual({ inner: "hidden", outer: "visible" });
 
+        // Focus in the nested table: only the innermost tools show.
         await page.at("A|1");
-        expect(await nestedTools()).toEqual({ inner: "visible", outer: "visible" });
+        expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
         expect((await tablePlace()).rects.editor?.bottom).toBe(editorBefore);
+      });
+
+      it(`nested tools in the last row stay clickable at ${width}px`, async () => {
+        await ensureRichCss();
+        const inner = {
+          type: "table@1",
+          rows: [{ cells: ["A1", "B1"] }, { cells: ["A2", "B2"] }]
+        };
+        await page.open([
+          {
+            type: "table@1",
+            rows: [{ cells: ["Alpha", "Beta"] }, { cells: [{ body: [inner] }, "Gamma"] }]
+          }
+        ]);
+        await setWidth(width);
+        await page.at("A|1");
+        expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
+
+        // Pointer: the nested panel's button is the hit where it floats,
+        // with no enclosing panel painted over it.
+        const hit = await page.run(() => {
+          const buttons = [
+            ...document.querySelectorAll("[data-nightfire-table-tools] button")
+          ].filter((each) => each.textContent.trim() === "Row above" && each.checkVisibility());
+          const button = buttons[0];
+          if (!button) {
+            return false;
+          }
+          button.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const r = button.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!at?.closest("button") && at.textContent.trim() === "Row above";
+        });
+        expect(hit).toBe(true);
+        await page.click("Row above");
+        expect(await innerRowCount()).toBe(3);
       });
 
       it(`style buttons open below the first line at ${width}px`, async () => {
