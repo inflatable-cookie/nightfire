@@ -465,6 +465,7 @@ describe(`${engine}, insert menu and round-trip`, () => {
         await ensureRichCss();
         const inner = {
           type: "table@1",
+          caption: "Cap",
           rows: [{ cells: ["A1", "B1"] }, { cells: ["A2", "B2"] }]
         };
         await page.open([
@@ -477,22 +478,66 @@ describe(`${engine}, insert menu and round-trip`, () => {
         await page.at("A|1");
         expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
 
-        // Pointer, with no scrolling first: the nested panel floats above
-        // its table, clear of the outer scroll container that would clip it
-        // below, and its button is the hit where it floats.
-        const hit = await page.run(() => {
-          const buttons = [
-            ...document.querySelectorAll("[data-nightfire-table-tools] button")
-          ].filter((each) => each.textContent.trim() === "Row above" && each.checkVisibility());
-          const button = buttons[0];
-          if (!button) {
-            return false;
+        // Pointer, with no scrolling first: lifted clear of the outer scroll
+        // container, the nested panel's button is the hit where it floats.
+        // The panel covers no enclosing cell (other than its own host cell's
+        // padding) and not its own caption.
+        const probe = await page.run(() => {
+          let innerTools: Element | null = null;
+          let outerTable: Element | null = null;
+          for (const tools of document.querySelectorAll(".nf-table__tools")) {
+            const outer = tools.closest(".nf-table-wrap")?.parentElement?.closest(".nf-table");
+            if (outer && !innerTools) {
+              innerTools = tools;
+              outerTable = outer;
+            }
           }
-          const r = button.getBoundingClientRect();
-          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return !!at?.closest("button") && at.textContent.trim() === "Row above";
+          if (!innerTools || !outerTable) {
+            return { hit: false, overCell: true, overCaption: true };
+          }
+          const panel = innerTools.getBoundingClientRect();
+          const buttons = [...innerTools.querySelectorAll("button")].filter(
+            (each) => each.textContent.trim() === "Row above" && each.checkVisibility()
+          );
+          const button = buttons[0];
+          const r = button?.getBoundingClientRect();
+          const at = r
+            ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            : null;
+          const hit = !!at?.closest("button") && at.textContent.trim() === "Row above";
+          let overCell = false;
+          const hostCell = innerTools.closest("td, th");
+          for (const cell of outerTable.querySelectorAll("td, th")) {
+            if (cell === hostCell) {
+              continue;
+            }
+            const c = cell.getBoundingClientRect();
+            if (
+              !(
+                panel.right <= c.left ||
+                panel.left >= c.right ||
+                panel.bottom <= c.top ||
+                panel.top >= c.bottom
+              )
+            ) {
+              overCell = true;
+            }
+          }
+          const captionEl = innerTools
+            .closest("[data-nightfire-frame]")
+            ?.querySelector("[data-nightfire-fields] > div");
+          const cap = captionEl?.getBoundingClientRect();
+          const overCaption = cap
+            ? !(
+                panel.right <= cap.left ||
+                panel.left >= cap.right ||
+                panel.bottom <= cap.top ||
+                panel.top >= cap.bottom
+              )
+            : true;
+          return { hit, overCell, overCaption };
         });
-        expect(hit).toBe(true);
+        expect(probe).toEqual({ hit: true, overCell: false, overCaption: false });
         await page.click("Row above");
         expect(await innerRowCount()).toBe(3);
       });
