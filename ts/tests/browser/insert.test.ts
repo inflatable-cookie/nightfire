@@ -126,6 +126,63 @@ async function nestedTools() {
   });
 }
 
+/** The nested panel's pointer hit, and whether it covers an enclosing cell or its caption. */
+async function nestedPanelProbe() {
+  return page.run(() => {
+    let innerTools: Element | null = null;
+    let outerTable: Element | null = null;
+    for (const tools of document.querySelectorAll(".nf-table__tools")) {
+      const outer = tools.closest(".nf-table-wrap")?.parentElement?.closest(".nf-table");
+      if (outer && !innerTools) {
+        innerTools = tools;
+        outerTable = outer;
+      }
+    }
+    if (!innerTools || !outerTable) {
+      return { hit: false, overCell: true, overCaption: true };
+    }
+    const panel = innerTools.getBoundingClientRect();
+    const buttons = [...innerTools.querySelectorAll("button")].filter(
+      (each) => each.textContent.trim() === "Row above" && each.checkVisibility()
+    );
+    const button = buttons[0];
+    const r = button?.getBoundingClientRect();
+    const at = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    const hit = !!at?.closest("button") && at.textContent.trim() === "Row above";
+    let overCell = false;
+    const hostCell = innerTools.closest("td, th");
+    for (const cell of outerTable.querySelectorAll("td, th")) {
+      if (cell === hostCell) {
+        continue;
+      }
+      const c = cell.getBoundingClientRect();
+      if (
+        !(
+          panel.right <= c.left ||
+          panel.left >= c.right ||
+          panel.bottom <= c.top ||
+          panel.top >= c.bottom
+        )
+      ) {
+        overCell = true;
+      }
+    }
+    const captionEl = innerTools
+      .closest("[data-nightfire-frame]")
+      ?.querySelector("[data-nightfire-fields] > div");
+    const cap = captionEl?.getBoundingClientRect();
+    const overCaption = cap
+      ? !(
+          panel.right <= cap.left ||
+          panel.left >= cap.right ||
+          panel.bottom <= cap.top ||
+          panel.top >= cap.bottom
+        )
+      : true;
+    return { hit, overCell, overCaption };
+  });
+}
+
 /** Positions of the style toolbar against the selection line and the block bar. */
 async function toolbarPlace(line: number) {
   return page.run((at) => {
@@ -162,8 +219,8 @@ async function tableRowCount(): Promise<number> {
   return saved?.body?.[0]?.rows?.length ?? -1;
 }
 
-/** Rows in the table nested in the outer table's second-row first cell, or -1. */
-async function innerRowCount(): Promise<number> {
+/** Rows in the table nested in the outer table at (row, col), or -1. */
+async function innerRowCount(row = 1, col = 0): Promise<number> {
   const saved = (await page.run(() => window.proof.editor?.content())) as
     | {
         body?: Array<{
@@ -173,7 +230,7 @@ async function innerRowCount(): Promise<number> {
         }>;
       }
     | undefined;
-  return saved?.body?.[0]?.rows?.[1]?.cells?.[0]?.body?.[0]?.rows?.length ?? -1;
+  return saved?.body?.[0]?.rows?.[row]?.cells?.[col]?.body?.[0]?.rows?.length ?? -1;
 }
 
 /** The saved header kind of the table's first cell. */
@@ -478,68 +535,73 @@ describe(`${engine}, insert menu and round-trip`, () => {
         await page.at("A|1");
         expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
 
-        // Pointer, with no scrolling first: lifted clear of the outer scroll
-        // container, the nested panel's button is the hit where it floats.
-        // The panel covers no enclosing cell (other than its own host cell's
-        // padding) and not its own caption.
-        const probe = await page.run(() => {
-          let innerTools: Element | null = null;
-          let outerTable: Element | null = null;
-          for (const tools of document.querySelectorAll(".nf-table__tools")) {
-            const outer = tools.closest(".nf-table-wrap")?.parentElement?.closest(".nf-table");
-            if (outer && !innerTools) {
-              innerTools = tools;
-              outerTable = outer;
-            }
-          }
-          if (!innerTools || !outerTable) {
-            return { hit: false, overCell: true, overCaption: true };
-          }
-          const panel = innerTools.getBoundingClientRect();
-          const buttons = [...innerTools.querySelectorAll("button")].filter(
-            (each) => each.textContent.trim() === "Row above" && each.checkVisibility()
-          );
-          const button = buttons[0];
-          const r = button?.getBoundingClientRect();
-          const at = r
-            ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-            : null;
-          const hit = !!at?.closest("button") && at.textContent.trim() === "Row above";
-          let overCell = false;
-          const hostCell = innerTools.closest("td, th");
-          for (const cell of outerTable.querySelectorAll("td, th")) {
-            if (cell === hostCell) {
-              continue;
-            }
-            const c = cell.getBoundingClientRect();
-            if (
-              !(
-                panel.right <= c.left ||
-                panel.left >= c.right ||
-                panel.bottom <= c.top ||
-                panel.top >= c.bottom
-              )
-            ) {
-              overCell = true;
-            }
-          }
-          const captionEl = innerTools
-            .closest("[data-nightfire-frame]")
-            ?.querySelector("[data-nightfire-fields] > div");
-          const cap = captionEl?.getBoundingClientRect();
-          const overCaption = cap
-            ? !(
-                panel.right <= cap.left ||
-                panel.left >= cap.right ||
-                panel.bottom <= cap.top ||
-                panel.top >= cap.bottom
-              )
-            : true;
-          return { hit, overCell, overCaption };
+        // Pointer, with no scrolling first: in flow inside its cell, the
+        // nested panel's button is the hit where it floats. It covers no
+        // enclosing cell and not its own caption.
+        expect(await nestedPanelProbe()).toEqual({
+          hit: true,
+          overCell: false,
+          overCaption: false
         });
-        expect(probe).toEqual({ hit: true, overCell: false, overCaption: false });
         await page.click("Row above");
         expect(await innerRowCount()).toBe(3);
+      });
+
+      it(`nested tools in a middle row cover no cell at ${width}px`, async () => {
+        await ensureRichCss();
+        const inner = {
+          type: "table@1",
+          caption: "Cap",
+          rows: [{ cells: ["A1", "B1"] }, { cells: ["A2", "B2"] }]
+        };
+        await page.open([
+          {
+            type: "table@1",
+            rows: [{ cells: ["Alpha", { body: [inner] }] }, { cells: ["Cell", "Gamma"] }]
+          }
+        ]);
+        await setWidth(width);
+        await page.at("A|1");
+        expect(await nestedTools()).toEqual({ inner: "visible", outer: "hidden" });
+        expect(await nestedPanelProbe()).toEqual({
+          hit: true,
+          overCell: false,
+          overCaption: false
+        });
+        await page.click("Row above");
+        expect(await innerRowCount(0, 1)).toBe(3);
+      });
+
+      it(`table tools stay under their table in a transformed host at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open([makeTable(false), "After the table paragraph."]);
+        await setWidth(width);
+        try {
+          await page.run(() => {
+            const main = document.querySelector("main");
+            if (main instanceof HTMLElement) {
+              main.style.transform = "translate(60px, 40px)";
+            }
+          });
+          await page.settle();
+          await page.at("Na|me");
+          const placed = await tablePlace();
+          expect(placed.toolsVis).toBe("visible");
+          const dy = (placed.rects.tools?.top ?? 0) - (placed.rects.table?.bottom ?? 0);
+          const dx = (placed.rects.tools?.left ?? 0) - (placed.rects.table?.left ?? 0);
+          expect(dy).toBeGreaterThanOrEqual(6);
+          expect(dy).toBeLessThanOrEqual(10);
+          expect(dx).toBeGreaterThanOrEqual(-2);
+          expect(dx).toBeLessThanOrEqual(2);
+        } finally {
+          await page.run(() => {
+            const main = document.querySelector("main");
+            if (main instanceof HTMLElement) {
+              main.style.transform = "";
+            }
+          });
+          await page.settle();
+        }
       });
 
       it(`style buttons open below the first line at ${width}px`, async () => {
