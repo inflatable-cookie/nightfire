@@ -136,35 +136,36 @@
 
 <Field of={block} name="caption" />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="nf-table" onfocusin={follow}>
-  <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
-    <tbody>
-      {#each rows as row, top (row.key)}
-        <tr>
-          {#each row.nodes("cells") as cell (cell.key)}
-            {@const placed = layout.of(cell)}
-            <svelte:element
-              this={isHeader(cell) ? "th" : "td"}
-              class="nf-table__cell"
-              class:nf-table__cell--active={active?.cell === cell}
-              colspan={placed?.colspan ?? 1}
-              rowspan={placed?.rowspan ?? 1}
-              data-cell={cell.key}
-              style:text-align={cell.text("align") || undefined}
-              style:vertical-align={cell.text("valign") || undefined}
-            >
-              <ChildField
-                of={cell}
-                name="body"
-                label={`Row ${top + 1}, column ${(placed?.left ?? 0) + 1}`}
-              />
-            </svelte:element>
-          {/each}
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+<div class="nf-table-wrap" onfocusin={follow}>
+  <div class="nf-table">
+    <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
+      <tbody>
+        {#each rows as row, top (row.key)}
+          <tr>
+            {#each row.nodes("cells") as cell (cell.key)}
+              {@const placed = layout.of(cell)}
+              <svelte:element
+                this={isHeader(cell) ? "th" : "td"}
+                class="nf-table__cell"
+                class:nf-table__cell--active={active?.cell === cell}
+                colspan={placed?.colspan ?? 1}
+                rowspan={placed?.rowspan ?? 1}
+                data-cell={cell.key}
+                style:text-align={cell.text("align") || undefined}
+                style:vertical-align={cell.text("valign") || undefined}
+              >
+                <ChildField
+                  of={cell}
+                  name="body"
+                  label={`Row ${top + 1}, column ${(placed?.left ?? 0) + 1}`}
+                />
+              </svelte:element>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {#if active?.cell}
   {@const cell = active.cell}
   <!-- A button leaves the focus in the cell. A list needs it. -->
@@ -226,6 +227,7 @@
     <Button size="xs" variant="secondary" onClick={() => { addColumn(0); }}>Add column</Button>
   </div>
 {/if}
+</div>
 
 <style>
   .nf-table {
@@ -250,16 +252,68 @@
   .nf-table__cell--active {
     box-shadow: inset 0 0 0 1px var(--_nf-color-border-strong);
   }
+  /* Out of flow at the top level, so an unfocused table leaves no blank
+     space where the tools will be: the panel floats below the wrap, over
+     what follows the table. One row that scrolls sideways keeps it short at
+     any width, where the wrapped tools took several rows on a narrow
+     screen. The panel itself takes no clicks, so what follows the table can
+     still be clicked between its controls while they show.
+     A nested table's tools stay in flow inside its cell instead: every
+     out-of-flow placement there is clipped by the enclosing .nf-table, or
+     covers the enclosing cells below it, or covers its own caption. */
+  .nf-table-wrap {
+    position: relative;
+  }
   .nf-table__tools {
     align-items: center;
+    background: var(--_nf-color-surface);
+    border: 1px solid var(--_nf-color-border-strong);
+    border-radius: var(--_nf-radius-control);
+    box-shadow: 0 4px 16px var(--_nf-palette-shadow-color);
     display: flex;
-    flex-wrap: wrap;
     font-size: var(--_nf-font-size-sm);
     gap: var(--_nf-space-1);
+    inset-block-start: 100%;
+    inset-inline: 0;
+    margin-block-start: var(--_nf-space-2);
+    overflow-x: auto;
+    padding: var(--_nf-space-1) var(--_nf-space-2);
+    pointer-events: none;
+    position: absolute;
     visibility: hidden;
+    z-index: 6;
   }
-  :global([data-nightfire-frame]:focus-within) > :global([data-nightfire-fields]) > .nf-table__tools {
+  :global(.nf-table) .nf-table__tools {
+    inset-block-start: auto;
+    inset-inline: auto;
+    margin-block-start: var(--_nf-space-2);
+    position: static;
+    width: auto;
+  }
+  .nf-table__tools > * {
+    flex: none;
+  }
+  .nf-table__tools :global(button),
+  .nf-table__tools :global(select),
+  .nf-table__tools :global(input),
+  .nf-table__tools :global(label) {
+    pointer-events: auto;
+  }
+  :global([data-nightfire-frame]:focus-within) > :global([data-nightfire-fields]) > .nf-table-wrap >
+    .nf-table__tools {
     visibility: visible;
+  }
+  /* Only the innermost table holding focus shows its tools. An enclosing
+     table's panel would paint over the nested one where they overlap. Focus
+     anywhere in the nested frame counts — caption and ID field included,
+     not only its cells. */
+  :global([data-nightfire-frame]:focus-within)
+    > :global([data-nightfire-fields])
+    > .nf-table-wrap:has(
+      :global([data-nightfire-frame][data-nightfire-block="table"]:focus-within)
+    )
+    > .nf-table__tools {
+    visibility: hidden;
   }
   .nf-table__empty {
     align-items: center;
