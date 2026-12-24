@@ -136,7 +136,8 @@
 
 <Field of={block} name="caption" />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="nf-table" onfocusin={follow}>
+<div class="nf-table-wrap" onfocusin={follow}>
+  <div class="nf-table">
   <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
     <tbody>
       {#each rows as row, top (row.key)}
@@ -226,6 +227,7 @@
     <Button size="xs" variant="secondary" onClick={() => { addColumn(0); }}>Add column</Button>
   </div>
 {/if}
+</div>
 
 <style>
   .nf-table {
@@ -250,15 +252,45 @@
   .nf-table__cell--active {
     box-shadow: inset 0 0 0 1px var(--_nf-color-border-strong);
   }
+  /* Out of flow, so an unfocused table leaves no blank space where the tools
+     will be. One row that scrolls sideways keeps the panel short at any
+     width, where the wrapped tools took several rows on a narrow screen.
+     The panel itself takes no clicks, so what follows the table can still be
+     clicked between its controls while they show. */
+  .nf-table-wrap {
+    position: relative;
+  }
   .nf-table__tools {
     align-items: center;
+    background: var(--_nf-color-surface);
+    border: 1px solid var(--_nf-color-border-strong);
+    border-radius: var(--_nf-radius-control);
+    box-shadow: 0 4px 16px var(--_nf-palette-shadow-color);
     display: flex;
-    flex-wrap: wrap;
     font-size: var(--_nf-font-size-sm);
     gap: var(--_nf-space-1);
+    inset-block-start: 100%;
+    inset-inline: 0;
+    margin-block-start: var(--_nf-space-2);
+    overflow-x: auto;
+    padding: var(--_nf-space-1) var(--_nf-space-2);
+    pointer-events: none;
+    position: absolute;
     visibility: hidden;
+    z-index: 6;
   }
-  :global([data-nightfire-frame]:focus-within) > :global([data-nightfire-fields]) > .nf-table__tools {
+  .nf-table__tools > * {
+    flex: none;
+  }
+  .nf-table__tools :global(button),
+  .nf-table__tools :global(select),
+  .nf-table__tools :global(input),
+  .nf-table__tools :global(label) {
+    pointer-events: auto;
+  }
+  :global([data-nightfire-frame]:focus-within)
+    :global([data-nightfire-fields])
+    .nf-table__tools {
     visibility: visible;
   }
   .nf-table__empty {

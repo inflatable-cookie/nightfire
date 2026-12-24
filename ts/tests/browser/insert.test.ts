@@ -38,6 +38,121 @@ async function saveAndReload(expectValid = true): Promise<Record<string, unknown
   return saved;
 }
 
+type Rect = { top: number; bottom: number; left: number; right: number };
+
+function overlaps(a: Rect | null | undefined, b: Rect | null | undefined): boolean {
+  return (
+    !!a &&
+    !!b &&
+    !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)
+  );
+}
+
+const makeTable = (withId = true) => ({
+  type: "table@1",
+  ...(withId ? { id: "t1" } : {}),
+  rows: [
+    {
+      cells: [
+        { body: ["Name"], header: "column" },
+        { body: ["Value"], header: "column" }
+      ]
+    },
+    { cells: ["Alpha", "One"] }
+  ]
+});
+
+async function ensureRichCss(): Promise<void> {
+  await page.run((css) => {
+    if (!document.getElementById("poodle-rich-text-proof")) {
+      const style = document.createElement("style");
+      style.id = "poodle-rich-text-proof";
+      style.textContent = css;
+      document.head.append(style);
+    }
+  }, richTextCss);
+}
+
+async function setWidth(width: number): Promise<void> {
+  await page.run((w) => {
+    const main = document.querySelector("main");
+    if (main) {
+      main.style.width = `${w}px`;
+    }
+    window.scrollTo(0, 0);
+  }, width);
+  await page.settle();
+}
+
+/** Positions of the table tools against the table, the next block and the editor. */
+async function tablePlace() {
+  return page.run(() => {
+    const frames = [...document.querySelectorAll("[data-nightfire-frame]")];
+    const named: Record<string, Element | null> = {
+      table: document.querySelector("table"),
+      tools: document.querySelector(".nf-table__tools"),
+      frame: frames.find((f) => f.getAttribute("aria-label")?.startsWith("Table")) ?? null,
+      next:
+        frames.find((f) => f.getAttribute("aria-label")?.startsWith("Paragraph, 2 of 2")) ?? null,
+      editor: document.querySelector("[data-nightfire-editor]")
+    };
+    const rects: Record<string, Rect | null> = {};
+    for (const [name, el] of Object.entries(named)) {
+      const r = el?.getBoundingClientRect();
+      rects[name] = r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+    }
+    return {
+      rects,
+      toolsVis: named.tools ? getComputedStyle(named.tools).visibility : null,
+      viewportBottom: window.innerHeight
+    };
+  });
+}
+
+/** Positions of the style toolbar against the selection line and the block bar. */
+async function toolbarPlace(line: number) {
+  return page.run((at) => {
+    const named: Record<string, Element | null> = {
+      tb: document.querySelector(".poodle-rich-text-editor__toolbar"),
+      bar: document.querySelector(".nf-bar"),
+      where: document.querySelector(".nf-bar__where"),
+      line: document.querySelectorAll(".ProseMirror > *")[at] ?? null
+    };
+    const rects: Record<string, (Rect & { height: number }) | null> = {};
+    for (const [name, el] of Object.entries(named)) {
+      const r = el?.getBoundingClientRect();
+      rects[name] = r
+        ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }
+        : null;
+    }
+    const btn = named.tb?.querySelector("button")?.getBoundingClientRect();
+    const hit = btn
+      ? document.elementFromPoint(btn.left + btn.width / 2, btn.top + btn.height / 2)
+      : null;
+    return {
+      rects,
+      tbVis: named.tb ? getComputedStyle(named.tb).visibility : null,
+      hitInToolbar: !!hit?.closest(".poodle-rich-text-editor__toolbar")
+    };
+  }, line);
+}
+
+/** How many rows the saved table has, or -1 when there is no table. */
+async function tableRowCount(): Promise<number> {
+  const saved = (await page.run(() => window.proof.editor?.content())) as
+    | { body?: Array<{ rows?: Array<unknown> }> }
+    | undefined;
+  return saved?.body?.[0]?.rows?.length ?? -1;
+}
+
+/** The saved header kind of the table's first cell. */
+async function firstCellHeader(): Promise<unknown> {
+  const saved = (await page.run(() => window.proof.editor?.content())) as
+    | { body?: Array<{ rows?: Array<{ cells?: Array<{ header?: unknown }> }> }> }
+    | undefined;
+  return saved?.body?.[0]?.rows?.[0]?.cells?.[0]?.header;
+}
+
 describe(`${engine}, insert menu and round-trip`, () => {
   describe("tables", () => {
     it("starts a new table with two columns, a heading row and an empty row, focused in the first cell", async () => {
@@ -182,6 +297,184 @@ describe(`${engine}, insert menu and round-trip`, () => {
         "Second line here"
       ]);
     });
+  });
+
+  describe("floating controls", () => {
+    for (const width of [1280, 390]) {
+      it(`table tools float at ${width}px, cover no cell, and move nothing`, async () => {
+        await ensureRichCss();
+        await page.open([makeTable(false), "After the table paragraph."]);
+        await setWidth(width);
+        const before = await tablePlace();
+        expect(before.toolsVis).toBe("hidden");
+        // No blank space is kept for the hidden tools inside the table frame.
+        expect((before.rects.frame?.bottom ?? 0) - (before.rects.table?.bottom ?? 0)).toBeLessThan(
+          20
+        );
+
+        await page.at("Na|me");
+        const focused = await tablePlace();
+        expect(focused.toolsVis).toBe("visible");
+        expect(overlaps(focused.rects.tools, focused.rects.table)).toBe(false);
+        expect(focused.rects.next?.top).toBe(before.rects.next?.top);
+        expect(focused.rects.editor?.bottom).toBe(before.rects.editor?.bottom);
+        expect(focused.rects.table).toEqual(before.rects.table);
+
+        // Pointer: a tools button can be clicked where it floats, and acts.
+        const hit = await page.run(() => {
+          const button = [...document.querySelectorAll("[data-nightfire-table-tools] button")].find(
+            (each) => each.textContent.trim() === "Row below"
+          );
+          if (!button) {
+            return false;
+          }
+          button.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const r = button.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!at?.closest("button") && at.textContent.trim() === "Row below";
+        });
+        expect(hit).toBe(true);
+        await page.click("Row below");
+        expect(await tableRowCount()).toBe(3);
+      });
+
+      it(`table tools are reached by keyboard at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open([makeTable(), "After the table paragraph."]);
+        await setWidth(width);
+        await page.at("Na|me");
+        // Keyboard cell movement still works while the tools show.
+        await page.press("Tab");
+        expect(await page.focused()).toBe("Row 1, column 2");
+        await page.press("Shift+Tab");
+        expect(await page.focused()).toBe("Row 1, column 1");
+
+        // Backward Tab from the ID field walks the tools controls to their
+        // Cell heading select, in every engine. Buttons are not tab stops in
+        // WebKit engines, so the select is the keyboard proof there too.
+        await page.run(() => {
+          document.querySelector<HTMLInputElement>("input[aria-label='ID of Table']")?.focus();
+        });
+        await page.settle();
+        let reached = false;
+        for (let step = 0; step < 24 && !reached; step += 1) {
+          await page.press("Shift+Tab");
+          reached = await page.run(() => {
+            const active = document.activeElement;
+            return (
+              !!active?.closest("[data-nightfire-table-tools]") &&
+              active.getAttribute("aria-label") === "Cell heading"
+            );
+          });
+        }
+        expect(reached).toBe(true);
+        // Native type-ahead chooses by keyboard in every engine.
+        await page.type("Heads its row");
+        expect(await firstCellHeader()).toBe("row");
+      });
+
+      it(`table tools stay reachable in the last block at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open([makeTable()]);
+        await setWidth(width);
+        const before = await tablePlace();
+        await page.at("Na|me");
+        const focused = await tablePlace();
+        expect(focused.toolsVis).toBe("visible");
+        expect(overlaps(focused.rects.tools, focused.rects.table)).toBe(false);
+        // Below the table, never over its cells or its caption, and inside
+        // the window even where the editor ends above it.
+        expect(focused.rects.tools?.top ?? -1).toBeGreaterThanOrEqual(
+          (focused.rects.table?.bottom ?? 0) - 1
+        );
+        expect(focused.rects.editor?.bottom).toBe(before.rects.editor?.bottom);
+        expect(focused.rects.tools?.bottom ?? Infinity).toBeLessThanOrEqual(focused.viewportBottom);
+        await page.click("Row below");
+        expect(await tableRowCount()).toBe(3);
+      });
+
+      it(`style buttons open below the first line at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open(["First line here", "Second line here"]);
+        await setWidth(width);
+        const editorBefore = (await tablePlace()).rects.editor?.bottom;
+        await page.at("[First] line here");
+        const place = await toolbarPlace(0);
+        expect(place.tbVis).toBe("visible");
+        expect(overlaps(place.rects.tb, place.rects.bar)).toBe(false);
+        expect(overlaps(place.rects.tb, place.rects.where)).toBe(false);
+        // Below the selection, with the bar immediately above it.
+        expect(place.rects.tb?.top ?? 0).toBeGreaterThanOrEqual(
+          (place.rects.line?.bottom ?? 0) - 1
+        );
+        expect(place.hitInToolbar).toBe(true);
+
+        // Keyboard: backward Tab from the selection reaches the buttons.
+        // WebKit engines do not tab to buttons by default, so that reach is
+        // only checked where the platform tabs to them.
+        if (engine !== "webkit" && engine !== "webview") {
+          let reached = false;
+          for (let step = 0; step < 12 && !reached; step += 1) {
+            await page.press("Shift+Tab");
+            reached = await page.run(
+              () => !!document.activeElement?.closest(".poodle-rich-text-editor__toolbar")
+            );
+          }
+          expect(reached).toBe(true);
+        }
+
+        // Collapsing the selection hides them and moves nothing.
+        await page.at("First line here|");
+        await page.settle();
+        expect((await toolbarPlace(0)).tbVis).toBe("hidden");
+        expect((await tablePlace()).rects.editor?.bottom).toBe(editorBefore);
+      });
+
+      it(`style buttons sit above a line with room at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open([
+          "One is here",
+          "Two is here",
+          "Three is here",
+          "Four is here",
+          "Five is here",
+          "Six is here"
+        ]);
+        await setWidth(width);
+        await page.at("[Four] is here");
+        const place = await toolbarPlace(3);
+        expect(place.tbVis).toBe("visible");
+        expect(overlaps(place.rects.tb, place.rects.bar)).toBe(false);
+        expect(overlaps(place.rects.tb, place.rects.where)).toBe(false);
+        expect(place.rects.tb?.bottom ?? Infinity).toBeLessThanOrEqual(
+          (place.rects.line?.top ?? 0) + 1
+        );
+      });
+
+      it(`style buttons avoid the stuck bar at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open(Array.from({ length: 80 }, (_, i) => `${i + 1} is here`));
+        await setWidth(width);
+        // Scroll a late line up to just under the sticky bar, then select in it.
+        await page.run(() => {
+          const bar = document.querySelector(".nf-bar")?.getBoundingClientRect();
+          const line = document.querySelectorAll(".ProseMirror > *")[30] as HTMLElement | undefined;
+          if (bar && line) {
+            window.scrollBy(0, line.getBoundingClientRect().top - bar.bottom - 8);
+          }
+        });
+        await page.settle();
+        await page.at("[31] is here");
+        const place = await toolbarPlace(30);
+        expect(place.rects.bar?.top ?? Infinity).toBeLessThan(5);
+        expect(place.tbVis).toBe("visible");
+        expect(overlaps(place.rects.tb, place.rects.bar)).toBe(false);
+        expect(overlaps(place.rects.tb, place.rects.where)).toBe(false);
+        expect(place.rects.tb?.top ?? 0).toBeGreaterThanOrEqual(
+          (place.rects.line?.bottom ?? 0) - 1
+        );
+      });
+    }
   });
 
   describe("every starter block from an empty document", () => {

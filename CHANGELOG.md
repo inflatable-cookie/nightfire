@@ -6,6 +6,14 @@ immutable.
 
 ## [Unreleased]
 
+### Fixed
+
+- A table no longer leaves blank space below it while it is not focused. Its
+  tools float below it while it has focus, in one sideways-scrolling row.
+- The floating style buttons open below the selection when the block bar
+  leaves no room above it, so they no longer cover the bar's bottom row in
+  the first block.
+
 ## [1.0.0-rc.2] - 2026-12-24
 
 A second test release of 1.0, on npm under the `next` tag. Only the editor changed.
