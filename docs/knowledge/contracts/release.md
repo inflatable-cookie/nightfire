@@ -77,6 +77,9 @@ and never rebuilds on publish.
   publishing it on 2026-12-23, provided every check passes at the commit to be tagged.
   Published at `9d1295ffac6b8d55422a3a7160836a51456a157a` on 2026-12-23 (candidate
   run `51283245765`, publish run `51284369903`). `latest` stays on `0.7.8`.
+- **`1.0.0-rc.2` is a prerelease** under the `next` tag. It changes the editor only, not
+  the stored format or the Rust API. The owner approved publishing it on 2026-12-24,
+  provided every check passes at the commit to be tagged.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
@@ -105,7 +108,7 @@ and never rebuilds on publish.
 
 ## 1.0 candidate
 
-The candidate is `1.0.0-rc.1`. The packaged `publishConfig.tag` is `next`.
+The candidate is `1.0.0-rc.2`. The packaged `publishConfig.tag` is `next`.
 The pinned npm CLI reads that setting from the certified tarball. Admission
 and verification require it for a prerelease. npm 12.0.2 still prints "with tag
 latest" when it publishes the tarball. That line shows the CLI default, not the

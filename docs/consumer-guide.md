@@ -5,12 +5,12 @@ under `next`. Use the exact version for repeatable conversion runs, and pin
 Rust to the same Git tag. The runtime reads format 1.0.
 
 ```sh
-bun add --exact @inflatable-cookie/nightfire@1.0.0-rc.1
+bun add --exact @inflatable-cookie/nightfire@1.0.0-rc.2
 ```
 
 ```toml
 [dependencies]
-nightfire = { git = "https://github.com/inflatable-cookie/nightfire.git", tag = "v1.0.0-rc.1" }
+nightfire = { git = "https://github.com/inflatable-cookie/nightfire.git", tag = "v1.0.0-rc.2" }
 ```
 
 ## Declare the destination
