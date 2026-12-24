@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import type { Component } from "svelte";
   import { BLOCKS_TYPE } from "./editor/clipboard";
+  import { externalClip } from "./editor/paste";
   import { setHost } from "./editor/context";
   import type { BlockEditorProps, EditorMedia, MenuPlace } from "./editor/context";
   import EditorBar from "./editor/EditorBar.svelte";
@@ -191,12 +192,12 @@
 
   function paste(event: ClipboardEvent): void {
     const block = framed();
-    if (block && event.clipboardData) {
+    if (block && event.clipboardData && !event.defaultPrevented) {
       event.preventDefault();
       store.paste(
         {
           blocks: event.clipboardData.getData(BLOCKS_TYPE),
-          words: event.clipboardData.getData("text/plain")
+          ...externalClip(event.clipboardData)
         },
         block
       );

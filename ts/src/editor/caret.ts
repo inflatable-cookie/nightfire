@@ -1,6 +1,8 @@
 /** A selection in a writing surface: a line, and places in its text. */
 export type Caret = { line: number; from: number; to: number };
 
+export type TextRange = Caret & { endLine: number };
+
 const isBreak = (node: Node): boolean =>
   node instanceof HTMLBRElement && !node.classList.contains("ProseMirror-trailingBreak");
 
@@ -39,6 +41,28 @@ function measure(line: Node, container: Node, offset: number): number {
   };
   visit(line);
   return total;
+}
+
+/** Where both ends of a selection are, even across lines. */
+export function readTextRange(root: HTMLElement): TextRange | null {
+  const selection = root.ownerDocument.getSelection();
+  if (!selection || selection.rangeCount === 0) {
+    return null;
+  }
+  const range = selection.getRangeAt(0);
+  const lines = [...root.children];
+  const line = lines.findIndex((element) => element.contains(range.startContainer));
+  const endLine = lines.findIndex((element) => element.contains(range.endContainer));
+  const first = lines[line];
+  const last = lines[endLine];
+  return first && last
+    ? {
+        line,
+        endLine,
+        from: measure(first, range.startContainer, range.startOffset),
+        to: measure(last, range.endContainer, range.endOffset)
+      }
+    : null;
 }
 
 /** Where the selection is inside `root`, whose children are its lines. */

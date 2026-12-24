@@ -38,9 +38,10 @@ after consumer migration begins.
 - `render/types.ts` imports Svelte for its types only.
 - Keep renderer imports free of editor modules, runtime Poodle imports, and
   `./wasm` / `nightfire.wasm`. Type-only Poodle imports pass.
-- Nothing in `ts/src` uses `{@html}`, `innerHTML` or the like, and no source or
-  runtime dependency is a markdown parser or sanitizer for HTML. Content is built
-  from elements.
+- Build displayed content from elements. The boundary check forbids `{@html}`,
+  `innerHTML` and similar APIs, with one exception for parsing clipboard input
+  into a template in an inert document. Clipboard nodes never enter the page.
+  HTML sanitizers and Markdown parser dependencies stay outside the runtime graph.
 - Keep `@inflatable-cookie/poodle-svelte` an optional peer of editor entry
   points only. Declare it as a range, not an exact version: below `1.0` a
   Poodle minor is breaking and moves the range in a Nightfire release, while a

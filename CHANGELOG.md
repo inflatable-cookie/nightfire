@@ -6,6 +6,10 @@ immutable.
 
 ## [Unreleased]
 
+- Paste from web pages, Word and Google Docs keeps lists, quotes, code, rules
+  and tables where the field accepts them. Plain-text paste keeps Markdown
+  punctuation as written.
+
 ## [1.0.0-rc.1] - 2026-12-23
 
 A test release of Nightfire 1.0, on npm under the `next` tag. It replaces the 0.x

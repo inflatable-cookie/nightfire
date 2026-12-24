@@ -5,6 +5,7 @@
   import { getHost } from "./context";
   import { EditorNode, withValues } from "./nodes.svelte";
   import type { NodeState } from "./nodes.svelte";
+  import { pasteRun } from "./paste";
   import { isComposing } from "./keys";
   import Problems from "./Problems.svelte";
   import type { FocusTarget } from "./store.svelte";
@@ -15,11 +16,12 @@
   import { blockOf } from "./tree";
   import type { List } from "./tree";
 
-  let { list, blocks, label }: {
+  let { list, blocks, label, afterBlock }: {
     list: List;
     /** The run's blocks, or none where the field is empty. */
     blocks: ReadonlyArray<EditorNode>;
     label: string;
+    afterBlock?: EditorNode;
   } = $props();
 
   const host = getHost();
@@ -48,7 +50,7 @@
   function write(next: Array<Line>, before: Caret | null, after: Caret | null): void {
     const now = blocks.map(lineOf);
     const items = store.items(list);
-    const start = blocks[0] ? items.indexOf(blocks[0]) : 0;
+    const start = blocks[0] ? items.indexOf(blocks[0]) : afterBlock ? items.indexOf(afterBlock) + 1 : 0;
     const alone = blocks.length === items.length;
     // One empty paragraph is how an empty field looks.
     if (alone && next.length === 1 && next[0]?.level === 0 && next[0].pieces.length === 0) {
@@ -82,17 +84,19 @@
     // The first letter in an empty field makes its paragraph, and is still typing.
     const [made] = blocks.length === 0 && kept.length === 1 ? kept : [];
     const merge = moved ? made : states.size === 1 ? typed : undefined;
+    const at = target(kept, after);
     store.change(states, {
-      from: target(blocks, before),
-      typed: true,
+      from: afterBlock ? { node: afterBlock, at: "after" } : target(blocks, before),
+      ...(afterBlock && at ? { focus: at } : {}),
+      typed: !afterBlock,
       ...(merge ? { merge: `${merge.key}.text` } : {})
     });
-    store.settle(target(kept, after));
+    store.settle(at);
   }
 
   function follow(caret: Caret): void {
     store.caret = caret;
-    store.select(blocks[caret.line] ?? blockOf(list.node));
+    store.select(blocks[caret.line] ?? afterBlock ?? blockOf(list.node));
   }
 
   $effect(() => {
@@ -154,7 +158,7 @@
       event.stopPropagation();
       host().openMenu({
         list,
-        after: node,
+        after: node ?? afterBlock ?? null,
         instead: node ?? undefined,
         anchor: surface?.lineElement(caret.line) ?? null
       });
@@ -176,13 +180,24 @@
       event.stopPropagation();
       host().openMenu({
         list,
-        after: node,
+        after: node ?? afterBlock ?? null,
         instead: node ?? undefined,
         anchor: surface?.lineElement(caret.line) ?? null
       });
     } else if (textKey(store, list, node, caret, Math.max(1, blocks.length), key)) {
       event.preventDefault();
       event.stopPropagation();
+    }
+  }
+
+  function left(event: FocusEvent): void {
+    const block = afterBlock;
+    if (block && !(event.relatedTarget instanceof Node && wrapper.contains(event.relatedTarget))) {
+      setTimeout(() => {
+        if (store.afterPaste === block && !wrapper?.contains(document.activeElement)) {
+          store.afterPaste = null;
+        }
+      });
     }
   }
 
@@ -195,6 +210,7 @@
   class="nf-run"
   bind:this={wrapper}
   role="presentation"
+  onfocusout={left}
   onkeydowncapture={keydown}
   onbeforeinputcapture={beforeinput}
 >
@@ -204,6 +220,7 @@
     {label}
     placeholder={blocks.length === 0 ? "Write, or press / to add a block" : undefined}
     onLines={write}
+    onPaste={(clip, range) => { pasteRun(store, list, blocks, range, clip, afterBlock); }}
     onCaret={follow}
   />
   {#each blocks as node, line (node.key)}

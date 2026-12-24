@@ -1,8 +1,10 @@
 <script lang="ts">
   import { RichTextEditor } from "@inflatable-cookie/poodle-svelte/rich-text";
   import { onMount } from "svelte";
-  import { readCaret, writeCaret } from "./caret";
-  import type { Caret } from "./caret";
+  import { readCaret, readTextRange, writeCaret } from "./caret";
+  import type { Caret, TextRange } from "./caret";
+  import { externalClip } from "./paste";
+  import type { ExternalClip } from "./paste";
   import { isComposing } from "./keys";
   import { fromDoc, toDoc } from "./writing";
   import type { Line } from "./writing";
@@ -16,10 +18,11 @@
     /** One line of text, with no headings. */
     single?: boolean;
     onLines: (lines: Array<Line>, before: Caret | null, after: Caret | null) => void;
+    onPaste: (clip: ExternalClip, range: TextRange) => void;
     onCaret?: (caret: Caret) => void;
   }
 
-  let { lines, label, placeholder, single = false, onLines, onCaret }: Props = $props();
+  let { lines, label, placeholder, single = false, onLines, onPaste, onCaret }: Props = $props();
 
   let host: HTMLElement;
   // What the surface shows. A change made elsewhere replaces it; its own doesn't,
@@ -127,22 +130,17 @@
     }
   }
 
-  /**
-   * The surface has no tables, and would run the words of one together. The same
-   * clipboard's plain words keep a line for each row, so it gets only those.
-   */
   function paste(event: ClipboardEvent): void {
-    const board = event.clipboardData;
-    if (!board?.getData("text/plain") || !/<t[dh]\b/i.test(board.getData("text/html"))) {
+    const root = surface();
+    if (!root?.contains(event.target as Node) || !event.clipboardData) {
       return;
     }
-    // A new event can't carry this in Firefox, so the real one answers with it.
-    Object.defineProperty(event, "clipboardData", {
-      value: {
-        files: board.files,
-        getData: (type: string) => (type === "text/html" ? "" : board.getData(type))
-      }
-    });
+    event.preventDefault();
+    event.stopPropagation();
+    const range = readTextRange(root);
+    if (range) {
+      onPaste(externalClip(event.clipboardData), range);
+    }
   }
 </script>
 

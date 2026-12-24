@@ -129,7 +129,7 @@ for (const { place, open, holds } of places(page)) {
         await holds("One", EMPTY, "End");
       });
 
-      it("keeps every word of a list and a table", async () => {
+      it("keeps nested lists and tables", async () => {
         await open("One", rule);
         await page.at("One|");
         await page.hold(
@@ -138,7 +138,12 @@ for (const { place, open, holds } of places(page)) {
           "Apple\nPear\nGreen\nA\tB\nC\tD"
         );
         await page.press("Enter", "Mod+v");
-        await holds("One", "Apple", "Pear", "Green", "A B", "C D", rule);
+        await holds(
+          "One",
+          list("Apple", { body: ["Pear", list("Green")] }),
+          table(["A", { body: [styled(strong("B"))] }], ["C", "D"]),
+          rule
+        );
         await page.press("Mod+z");
         await holds("One", EMPTY, rule);
       });
@@ -157,7 +162,7 @@ for (const { place, open, holds } of places(page)) {
         await page.hold("<p>Two</p><p><b>Three</b></p>", "Two\n\nThree");
         await page.frame("Rule");
         await page.press("Mod+v");
-        await holds(rule, "Two", "Three", "End");
+        await holds(rule, "Two", styled(strong("Three")), "End");
       });
     });
 

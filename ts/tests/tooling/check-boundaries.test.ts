@@ -49,6 +49,15 @@ describe("tooling/check-boundaries", () => {
     expect(htmlSink("node.textContent = body;")).toBeUndefined();
   });
 
+  it("allows the single inert clipboard parser and still checks the rest of its file", () => {
+    const path = "ts/src/editor/paste-html.ts";
+    const parser =
+      'const template = document.implementation.createHTMLDocument().createElement("template");\n  template.innerHTML = html;';
+    expect(htmlSink(parser, path)).toBeUndefined();
+    expect(htmlSink(parser, "ts/src/render/Inline.svelte")).toBe("innerHTML");
+    expect(htmlSink(`${parser}\nnode.innerHTML = html;`, path)).toBe("innerHTML");
+  });
+
   it("follows nested non-hoisted Bun lock package keys", () => {
     const runtimePackages = runtimePackageClosure(
       { wrapper: "1.0.0" },
