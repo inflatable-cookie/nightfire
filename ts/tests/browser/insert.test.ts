@@ -183,6 +183,67 @@ async function nestedPanelProbe() {
   });
 }
 
+/** Rects of a nested table, its in-flow tools, its host cell and the editor. */
+async function nestedGap() {
+  return page.run(() => {
+    let toolsEl: Element | null = null;
+    for (const tools of document.querySelectorAll(".nf-table__tools")) {
+      if (tools.closest(".nf-table-wrap")?.parentElement?.closest(".nf-table")) {
+        toolsEl = tools;
+        break;
+      }
+    }
+    const wrap = toolsEl?.closest(".nf-table-wrap");
+    const named: Record<string, Element | null> = {
+      tools: toolsEl,
+      table: wrap?.querySelector("table") ?? null,
+      cell: toolsEl?.closest("td, th") ?? null,
+      editor: document.querySelector("[data-nightfire-editor]")
+    };
+    const rects: Record<string, Rect | null> = {};
+    for (const [name, el] of Object.entries(named)) {
+      const r = el?.getBoundingClientRect();
+      rects[name] = r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+    }
+    return {
+      rects,
+      toolsVis: toolsEl ? getComputedStyle(toolsEl).visibility : null
+    };
+  });
+}
+
+/** A table's rects and the top of the text after it, wherever it sits. */
+async function tableAndAfter() {
+  return page.run(() => {
+    const named: Record<string, Element | null> = {
+      table: document.querySelector("table"),
+      tools: document.querySelector(".nf-table__tools"),
+      editor: document.querySelector("[data-nightfire-editor]")
+    };
+    const rects: Record<string, Rect | null> = {};
+    for (const [name, el] of Object.entries(named)) {
+      const r = el?.getBoundingClientRect();
+      rects[name] = r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+    }
+    let afterTop: number | null = null;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n instanceof Text && n.data === "After the table paragraph.") {
+        const range = document.createRange();
+        range.setStart(n, 0);
+        range.setEnd(n, n.data.length);
+        afterTop = range.getBoundingClientRect().top;
+        break;
+      }
+    }
+    return {
+      rects,
+      afterTop,
+      toolsVis: named.tools ? getComputedStyle(named.tools).visibility : null
+    };
+  });
+}
+
 /** Positions of the style toolbar against the selection line and the block bar. */
 async function toolbarPlace(line: number) {
   return page.run((at) => {
@@ -602,6 +663,79 @@ describe(`${engine}, insert menu and round-trip`, () => {
           });
           await page.settle();
         }
+      });
+
+      it(`nested table gap stays bounded at ${width}px`, async () => {
+        await ensureRichCss();
+        const inner = {
+          type: "table@1",
+          rows: [{ cells: ["A1", "B1"] }, { cells: ["A2", "B2"] }]
+        };
+        await page.open([
+          {
+            type: "table@1",
+            rows: [{ cells: ["Alpha", { body: [inner] }] }, { cells: ["Beta", "Gamma"] }]
+          }
+        ]);
+        await setWidth(width);
+
+        // Nested tools stay in flow by ruling: the space they reserve under
+        // the nested table is their own height plus the margin, no more.
+        const before = await nestedGap();
+        expect(before.toolsVis).toBe("hidden");
+        const toolsHeight = (before.rects.tools?.bottom ?? 0) - (before.rects.tools?.top ?? 0);
+        const reserved = (before.rects.tools?.bottom ?? 0) - (before.rects.table?.bottom ?? 0);
+        expect(reserved).toBeGreaterThanOrEqual(toolsHeight);
+        expect(reserved).toBeLessThanOrEqual(toolsHeight + 10);
+
+        // Focusing moves neither the nested table nor what follows it.
+        await page.at("A|1");
+        const focused = await nestedGap();
+        expect(focused.toolsVis).toBe("visible");
+        expect(focused.rects.table).toEqual(before.rects.table);
+        expect(focused.rects.cell).toEqual(before.rects.cell);
+        expect(focused.rects.editor?.bottom).toBe(before.rects.editor?.bottom);
+      });
+
+      it(`a table in a list item reserves no space at ${width}px`, async () => {
+        await ensureRichCss();
+        await page.open([
+          {
+            type: "list@1",
+            items: [{ body: [makeTable(false), "After the table paragraph."] }]
+          }
+        ]);
+        await setWidth(width);
+        const before = await tableAndAfter();
+        expect(before.toolsVis).toBe("hidden");
+        // No reserved tools height: only the ordinary gap follows the table.
+        expect((before.afterTop ?? 0) - (before.rects.table?.bottom ?? 0)).toBeLessThan(25);
+
+        await page.at("Na|me");
+        const focused = await tableAndAfter();
+        expect(focused.toolsVis).toBe("visible");
+        expect(focused.rects.table).toEqual(before.rects.table);
+        expect(focused.afterTop).toBe(before.afterTop);
+        expect(focused.rects.editor?.bottom).toBe(before.rects.editor?.bottom);
+
+        // Pointer: the floating panel's button is hit where it floats.
+        const hit = await page.run(() => {
+          const button = [...document.querySelectorAll("[data-nightfire-table-tools] button")].find(
+            (each) => each.textContent.trim() === "Row below" && each.checkVisibility()
+          );
+          if (!button) {
+            return false;
+          }
+          const r = button.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!at?.closest("button") && at.textContent.trim() === "Row below";
+        });
+        expect(hit).toBe(true);
+        await page.click("Row below");
+        const saved = (await page.run(() => window.proof.editor?.content())) as
+          | { body?: Array<{ items?: Array<{ body?: Array<{ rows?: Array<unknown> }> }> }> }
+          | undefined;
+        expect(saved?.body?.[0]?.items?.[0]?.body?.[0]?.rows?.length).toBe(3);
       });
 
       it(`style buttons open below the first line at ${width}px`, async () => {
