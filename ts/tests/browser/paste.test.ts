@@ -109,6 +109,58 @@ describe(`${engine}, external paste`, () => {
     await page.holds(["Before", list("One")]);
   });
 
+  it("matches Word list keys and bullet formats in any letter case", async () => {
+    await page.open(["Before"]);
+    await page.at("Before|");
+    await rawPaste(
+      "<style>@list L0:level1 {mso-level-number-format:decimal;mso-level-start-at:3;} @list L1:level1 {mso-level-number-format:Bullet;}</style>" +
+        "<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;</span></span><![endif]>One</p>" +
+        "<p class=MsoListParagraph style='mso-list:L1 level1 lfo2'><![if !supportLists]><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;</span></span><![endif]>Two</p>"
+    );
+    await page.holds(["Before", ordered(3, "One"), list("Two")]);
+    await saves();
+  });
+
+  it("clears bold for font weights from 100 to 500 inside bold text", async () => {
+    await page.open([]);
+    await page.click("Body");
+    await paste(
+      '<p><b>Keep <span style="font-weight: 400">light</span> <span style="font-weight: 500">medium</span> <span style="font-weight: 700">heavy</span></b></p>'
+    );
+    await page.holds([
+      styled(
+        { text: "Keep ", styles: ["strong"] },
+        "light",
+        { text: " ", styles: ["strong"] },
+        "medium",
+        { text: " ", styles: ["strong"] },
+        { text: "heavy", styles: ["strong"] }
+      )
+    ]);
+    await saves();
+  });
+
+  it("leaves out HTML list items with nothing storable and a list with no items left", async () => {
+    await page.open([]);
+    await page.click("Body");
+    await paste(
+      "<ul><li></li><li><button>Pick</button></li><li>Kept</li><li><ul><li>Deep</li></ul></li></ul><ul><li> </li></ul>"
+    );
+    await page.holds([list("Kept", { body: [list("Deep")] })]);
+    await saves();
+  });
+
+  it("leaves out empty Word list paragraphs", async () => {
+    await page.open(["Before"]);
+    await page.at("Before|");
+    await rawPaste(
+      "<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;</span></span><![endif]></p>" +
+        "<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;</span></span><![endif]>One</p>"
+    );
+    await page.holds(["Before", list("One")]);
+    await saves();
+  });
+
   it("reads all plain lines literally", async () => {
     await page.open(["Before"]);
     await page.at("Before|");

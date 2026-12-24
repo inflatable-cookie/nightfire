@@ -9,6 +9,9 @@ immutable.
 - Paste from web pages, Word and Google Docs keeps lists, quotes, code, rules
   and tables where the field accepts them. Plain-text paste keeps Markdown
   punctuation as written.
+- New tables start with cells, and the cursor goes in the first one.
+- A table with no cells can be repaired. It shows an Add column button.
+- The formatting toolbar no longer covers the link address while you edit a link.
 
 ## [1.0.0-rc.1] - 2026-12-23
 

@@ -137,7 +137,7 @@ class Reader {
     // Never apply CSS, resolve its URLs or retain the declaration.
     for (const declaration of css.toLowerCase().split(";")) {
       const [name, value] = declaration.split(":").map((part) => part.trim());
-      if (name === "font-weight" && value === "normal") {
+      if (name === "font-weight" && /^(?:normal|[1-5]00)$/.test(value ?? "")) {
         styles.delete("strong");
       } else if (name === "font-weight" && /^(?:bold|[6-9]00)$/.test(value ?? "")) {
         styles.add("strong");
@@ -267,6 +267,8 @@ class Reader {
             items.push({ body: this.flow(child, mark) });
           }
         }
+        // An item with nothing storable is left out. One holding only a nested list stays.
+        const kept = items.filter((item) => item.body.length > 0);
         const ordered = element.localName === "ol";
         const raw = element.getAttribute("start");
         const start = raw === null ? 1 : Number.parseInt(raw, 10);
@@ -276,12 +278,12 @@ class Reader {
           (!supported ||
             element.hasAttribute("reversed") ||
             [...element.children].some((child) => child.hasAttribute("value")));
-        return items.length === 0
+        return kept.length === 0
           ? []
           : [
               {
                 type: "list@1",
-                items,
+                items: kept,
                 ...(ordered
                   ? { ordered: true, ...(supported && start !== 1 ? { start } : {}) }
                   : {})

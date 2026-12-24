@@ -16,8 +16,9 @@ export function wordItem(element: Element, numbers: ReadonlyMap<string, number |
   if (element.localName !== "p") {
     return;
   }
+  // Word's case is not fixed, so match the lower-case keys that wordNumbering stores.
   const match = /(?:^|;)\s*mso-list\s*:\s*(l\d+)\s+level([1-9])\s+(lfo\d+)\b/i.exec(
-    element.getAttribute("style") ?? ""
+    (element.getAttribute("style") ?? "").toLowerCase()
   );
   if (!match) {
     return;
@@ -47,9 +48,9 @@ export function wordNumbering(root: DocumentFragment): Map<string, number | null
       if (!key || rules === undefined) {
         continue;
       }
-      const format = /mso-level-number-format\s*:\s*([\w-]+)/i.exec(rules)?.[1];
+      const format = /mso-level-number-format\s*:\s*([\w-]+)/i.exec(rules)?.[1]?.toLowerCase();
       const start = /mso-level-start-at\s*:\s*(\d{1,9})(?!\d)/i.exec(rules)?.[1];
-      numbers.set(key, format === "bullet" ? null : Number(start ?? 1));
+      numbers.set(key.toLowerCase(), format === "bullet" ? null : Number(start ?? 1));
     }
   }
   return numbers;
@@ -65,6 +66,10 @@ export function wordLists(items: ReadonlyArray<WordItem>): Array<StoredListBlock
     if (key !== item.key) {
       key = item.key;
       open.length = 0;
+    }
+    // A paragraph with nothing storable would leave a blank item. Skip it, and keep the open levels.
+    if (item.body.length === 0) {
+      continue;
     }
     while ((open.at(-1)?.level ?? 0) > item.level) {
       open.pop();
