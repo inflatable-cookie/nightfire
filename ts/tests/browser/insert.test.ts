@@ -109,6 +109,23 @@ async function tablePlace() {
   });
 }
 
+/** Visibility of each table's tools in a table nested inside another table's cell. */
+async function nestedTools() {
+  return page.run(() => {
+    const found: Record<string, string | null> = {};
+    for (const tools of document.querySelectorAll(".nf-table__tools")) {
+      let depth = 0;
+      let frame: Element | null = tools.closest("[data-nightfire-frame]");
+      while (frame) {
+        depth += 1;
+        frame = frame.parentElement?.closest("[data-nightfire-frame]") ?? null;
+      }
+      found[depth > 1 ? "inner" : "outer"] = getComputedStyle(tools).visibility;
+    }
+    return found;
+  });
+}
+
 /** Positions of the style toolbar against the selection line and the block bar. */
 async function toolbarPlace(line: number) {
   return page.run((at) => {
@@ -391,6 +408,31 @@ describe(`${engine}, insert menu and round-trip`, () => {
         expect(focused.rects.tools?.bottom ?? Infinity).toBeLessThanOrEqual(focused.viewportBottom);
         await page.click("Row below");
         expect(await tableRowCount()).toBe(3);
+      });
+
+      it(`nested table tools show only for their own table at ${width}px`, async () => {
+        await ensureRichCss();
+        const inner = {
+          type: "table@1",
+          rows: [{ cells: ["A1", "B1"] }, { cells: ["A2", "B2"] }]
+        };
+        await page.open([
+          {
+            type: "table@1",
+            rows: [{ cells: ["Alpha", { body: [inner] }] }, { cells: ["Beta", "Gamma"] }]
+          }
+        ]);
+        await setWidth(width);
+        const editorBefore = (await tablePlace()).rects.editor?.bottom;
+
+        // Focus in the outer table's first cell: only the outer tools show.
+        // The inner table's stay hidden, over no cell of the outer table.
+        await page.at("Alp|ha");
+        expect(await nestedTools()).toEqual({ inner: "hidden", outer: "visible" });
+
+        await page.at("A|1");
+        expect(await nestedTools()).toEqual({ inner: "visible", outer: "visible" });
+        expect((await tablePlace()).rects.editor?.bottom).toBe(editorBefore);
       });
 
       it(`style buttons open below the first line at ${width}px`, async () => {

@@ -138,34 +138,34 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="nf-table-wrap" onfocusin={follow}>
   <div class="nf-table">
-  <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
-    <tbody>
-      {#each rows as row, top (row.key)}
-        <tr>
-          {#each row.nodes("cells") as cell (cell.key)}
-            {@const placed = layout.of(cell)}
-            <svelte:element
-              this={isHeader(cell) ? "th" : "td"}
-              class="nf-table__cell"
-              class:nf-table__cell--active={active?.cell === cell}
-              colspan={placed?.colspan ?? 1}
-              rowspan={placed?.rowspan ?? 1}
-              data-cell={cell.key}
-              style:text-align={cell.text("align") || undefined}
-              style:vertical-align={cell.text("valign") || undefined}
-            >
-              <ChildField
-                of={cell}
-                name="body"
-                label={`Row ${top + 1}, column ${(placed?.left ?? 0) + 1}`}
-              />
-            </svelte:element>
-          {/each}
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+    <table bind:this={table} aria-label={store.label(block)} onkeydown={keydown}>
+      <tbody>
+        {#each rows as row, top (row.key)}
+          <tr>
+            {#each row.nodes("cells") as cell (cell.key)}
+              {@const placed = layout.of(cell)}
+              <svelte:element
+                this={isHeader(cell) ? "th" : "td"}
+                class="nf-table__cell"
+                class:nf-table__cell--active={active?.cell === cell}
+                colspan={placed?.colspan ?? 1}
+                rowspan={placed?.rowspan ?? 1}
+                data-cell={cell.key}
+                style:text-align={cell.text("align") || undefined}
+                style:vertical-align={cell.text("valign") || undefined}
+              >
+                <ChildField
+                  of={cell}
+                  name="body"
+                  label={`Row ${top + 1}, column ${(placed?.left ?? 0) + 1}`}
+                />
+              </svelte:element>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {#if active?.cell}
   {@const cell = active.cell}
   <!-- A button leaves the focus in the cell. A list needs it. -->
@@ -288,8 +288,7 @@
   .nf-table__tools :global(label) {
     pointer-events: auto;
   }
-  :global([data-nightfire-frame]:focus-within)
-    :global([data-nightfire-fields])
+  :global([data-nightfire-frame]:focus-within) > :global([data-nightfire-fields]) > .nf-table-wrap >
     .nf-table__tools {
     visibility: visible;
   }
