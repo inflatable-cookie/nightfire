@@ -8,8 +8,10 @@ immutable.
 
 ### Fixed
 
-- A table no longer leaves blank space below it while it is not focused. Its
-  tools float below it while it has focus, in one sideways-scrolling row.
+- A table no longer leaves blank space below it while it is not focused. A
+  table nested in another table's cell keeps its tools in flow, so it still
+  reserves their height. Its tools float below a table while it has focus, in
+  one sideways-scrolling row.
 - The floating style buttons open below the selection when the block bar
   leaves no room above it, so they no longer cover the bar's bottom row in
   the first block.
