@@ -12,6 +12,9 @@ immutable.
 - New tables start with cells, and the cursor goes in the first one.
 - A table with no cells can be repaired. It shows an Add column button.
 - The formatting toolbar no longer covers the link address while you edit a link.
+- A new Markdown, Image or Video block puts the cursor in its first field.
+- The Add a block control no longer moves under the pointer after you edit rich text or a
+  table.
 
 ## [1.0.0-rc.1] - 2026-12-23
 

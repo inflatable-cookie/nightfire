@@ -125,12 +125,14 @@ describe(`${engine}, external paste`, () => {
     await page.open([]);
     await page.click("Body");
     await paste(
-      '<p><b>Keep <span style="font-weight: 400">light</span> <span style="font-weight: 500">medium</span> <span style="font-weight: 700">heavy</span></b></p>'
+      '<p><b>Keep <span style="font-weight: 400">light</span> <span style="font-weight: 450">between</span> <span style="font-weight: 500">medium</span> <span style="font-weight: 700">heavy</span></b></p>'
     );
     await page.holds([
       styled(
         { text: "Keep ", styles: ["strong"] },
         "light",
+        { text: " ", styles: ["strong"] },
+        "between",
         { text: " ", styles: ["strong"] },
         "medium",
         { text: " ", styles: ["strong"] },
@@ -205,6 +207,24 @@ describe(`${engine}, external paste`, () => {
       "Code"
     ]);
     expect(await page.said()).toContain("Some structure did not fit");
+    await saves();
+  });
+
+  it("leaves out list items and lists that the destination's schema empties", async () => {
+    await page.run(async () => {
+      await window.proof.open(["Before"], { field: "demo.answer" });
+    });
+    await page.at("Before|");
+    // demo.answer allows no rules, so a rule-only item narrows to nothing. Its list and an
+    // all-empty list go, but an item holding only a nested list stays.
+    await paste(
+      "<ol><li><hr></li><li>Kept</li><li><hr></li></ol><ul><li><hr></li></ul><ol><li><ul><li>Deep</li></ul></li></ol>"
+    );
+    expect(await page.run(() => window.proof.editor?.content())).toEqual([
+      "Before",
+      { type: "list@1", ordered: true, items: ["Kept"] },
+      { type: "list@1", ordered: true, items: ["Deep"] }
+    ]);
     await saves();
   });
 
