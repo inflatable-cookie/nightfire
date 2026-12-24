@@ -6,15 +6,38 @@ immutable.
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-24
+
+A second test release of 1.0, on npm under the `next` tag. Only the editor changed.
+The stored format and the Rust API are the same as in rc.1, so to move from rc.1 you
+only change the version, in npm and in Cargo.
+
+### Changed
+
 - Paste from web pages, Word and Google Docs keeps lists, quotes, code, rules
   and tables where the field accepts them. Plain-text paste keeps Markdown
   punctuation as written.
+- Paste leaves out images and other unsupported content, and says so. It refuses a very
+  large paste and asks for a smaller section.
 - New tables start with cells, and the cursor goes in the first one.
+- A new Markdown, Image or Video block puts the cursor in its first field.
+
+### Fixed
+
 - A table with no cells can be repaired. It shows an Add column button.
 - The formatting toolbar no longer covers the link address while you edit a link.
-- A new Markdown, Image or Video block puts the cursor in its first field.
 - The Add a block control no longer moves under the pointer after you edit rich text or a
   table.
+
+### Known limits
+
+The same as rc.1:
+
+- Typing from on-screen keyboards was tested with imitated keys in desktop browser
+  engines. It has not been tried on a real phone.
+- No screen reader has been tried. The tests check names and roles only.
+- No real input method, such as one for Japanese or Chinese, has been tried. The tests
+  script composed typing.
 
 ## [1.0.0-rc.1] - 2026-12-23
 

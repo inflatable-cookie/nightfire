@@ -17,13 +17,13 @@ integration.
 TypeScript consumers install from npm:
 
 ```sh
-bun add --exact @inflatable-cookie/nightfire@1.0.0-rc.1
+bun add --exact @inflatable-cookie/nightfire@1.0.0-rc.2
 ```
 
 Rust consumers use the matching repository tag:
 
 ```toml
-nightfire = { git = "ssh://git@github.com/inflatable-cookie/nightfire.git", tag = "v1.0.0-rc.1" }
+nightfire = { git = "ssh://git@github.com/inflatable-cookie/nightfire.git", tag = "v1.0.0-rc.2" }
 ```
 
 Svelte 5 is a peer dependency. `@inflatable-cookie/poodle-svelte` is an
