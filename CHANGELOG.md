@@ -6,8 +6,77 @@ immutable.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+The first stable Nightfire 1.0 release, on npm under `latest` and tagged
+`v1.0.0`. It replaces the 0.x content format, editor, renderer and Rust API.
+Nothing in 1.0 reads 0.x content, so convert stored content and switch every
+reader and writer together. The
+[consumer guide](https://github.com/inflatable-cookie/nightfire/blob/v1.0.0/docs/consumer-guide.md)
+has the steps.
+
+### Breaking
+
+- **Content format.** Blocks nest at any depth and carry their version in
+  `type`, such as `heading@1`. Unknown types, newer versions and the 0.x
+  envelope are refused.
+- **Rust.** `nightfire` is rewritten around a `Catalogue`, which declares,
+  checks, upgrades, tidies and walks content. `NightfireValue`, `BlockData`, the
+  registries, strategies, `NightfireMediaLocator` and `compute_block_hash` are
+  gone.
+- **npm imports.** Removed `.`, `./core`, `./types`, `./utils`,
+  `./block-versions`, `./validation`, `./validator-registry`,
+  `./editor-registry`, `./editor-registrations`, `./render-registry`,
+  `./render-registrations`, `./rich-text`, `./strategies`, `./media-source` and
+  the hand-written `schemas/`. What remains is `./editor`, `./renderer`,
+  `./markdown`, `./format`, `./wasm` and `./styles.css`.
+- **Editor.** `NightfireEditor` takes a `catalogue` and a 1.0 `value`.
+  `MarkdownEditorSurface` takes a `catalogue` for its preview, and
+  `renderSafeMarkdownPreview` is gone.
+- **Renderer.** `NightfireRenderer`, `Blocks` and `Inline` render the reading
+  form that Rust's `Checked::read` returns.
+- **Markdown.** Raw HTML, indented code, tables without a heading row, link and
+  footnote definitions, and link titles are refused.
+- **Editor tokens.** Removed eight unused tokens: `--nightfire-radius-md`,
+  `-radius-pill`, `-density-gap`, `-font-scale-xxs`, `-font-scale-xs`,
+  `-font-scale-sm`, `-button-chip-padding-block` and
+  `-button-chip-padding-inline`.
+- **Installing.** Install the npm package from npm. Installing it from Git no
+  longer works, because the WASM file is built when the package is packed. The
+  Rust crates still come from the Git tag.
+
+### Added
+
+- The editor edits nested blocks in place with one undo history, and keeps
+  content it can't read exactly as stored. `ChildField`, `InlineField`, `Field`,
+  `Fields` and `getEditor` build custom block editors. Opaque fields are read
+  with `block.opaque(name)` and written with `store.setOpaque(block, name, json)`,
+  with the `Opaque` wrapper exported from `./editor`.
+- Rust and the editor run the same checks. `./wasm` loads the checker for
+  editors, `./format` has the generated starter types and `catalogue.json`, and
+  `nightfire-generate` writes TypeScript types and JSON Schemas from a
+  catalogue.
+- `nightfire-json` reads JSON strictly and gives canonical bytes and SHA-256
+  digests.
+- Maths in text and Markdown, with warnings for unescaped dollar signs.
+- `--nightfire-bar-top` sets where the editor toolbar sticks.
+- The npm package has no runtime dependencies.
+
+### Changed
+
+- Paste from web pages, Word and Google Docs keeps lists, quotes, code, rules
+  and tables where the field accepts them. Plain-text paste keeps Markdown
+  punctuation as written. Paste leaves out images and other unsupported content,
+  and says so. It refuses a very large paste and asks for a smaller section.
+- New tables start with cells, and the cursor goes in the first one. A new
+  Markdown, Image or Video block puts the cursor in its first field.
+
 ### Fixed
 
+- A table with no cells can be repaired. It shows an Add column button.
+- The formatting toolbar no longer covers the link address while you edit a link.
+- The Add a block control no longer moves under the pointer after you edit rich
+  text or a table.
 - A table no longer leaves blank space below it while it is not focused. A
   table nested in another table's cell keeps its tools in flow, so it still
   reserves their height. Its tools float below a table while it has focus, in
@@ -15,6 +84,14 @@ immutable.
 - The floating style buttons open below the selection when the block bar
   leaves no room above it, so they no longer cover the bar's bottom row in
   the first block.
+
+### Known limits
+
+- Typing from on-screen keyboards was tested with imitated keys in desktop
+  browser engines. It has not been tried on a real phone.
+- No screen reader has been tried. The tests check names and roles only.
+- No real input method, such as one for Japanese or Chinese, has been tried. The
+  tests script composed typing.
 
 ## [1.0.0-rc.2] - 2026-12-24
 

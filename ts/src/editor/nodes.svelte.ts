@@ -19,7 +19,7 @@ export type Piece = string | StyledText | InlineLink | InlineBreak | InlineMath 
 export type FieldValue = EditorNode | ReadonlyArray<Piece> | string | number | boolean | Opaque;
 
 /** JSON another format owns. It is never read as nodes. */
-class Opaque {
+export class Opaque {
   readonly json: unknown;
 
   constructor(json: unknown) {
@@ -100,6 +100,12 @@ export class EditorNode {
   pieces(name: string): ReadonlyArray<Piece> {
     const value = this.state.values[name];
     return Array.isArray(value) ? (value as ReadonlyArray<Piece>) : [];
+  }
+
+  /** The JSON an opaque field holds, or undefined where it is not set. */
+  opaque(name: string): unknown {
+    const value = this.state.values[name];
+    return value instanceof Opaque ? value.json : undefined;
   }
 }
 

@@ -8,7 +8,7 @@ import { blocksFrom, clipOf, renameIds } from "./clipboard";
 import type { Clip } from "./clipboard";
 import { pasteBeside } from "./paste";
 import type { ExternalClip } from "./paste";
-import { joined, Loader, toJson, withValues } from "./nodes.svelte";
+import { joined, Loader, Opaque, toJson, withValues } from "./nodes.svelte";
 import type { EditorNode, FieldValue, NodeState, Piece, Place } from "./nodes.svelte";
 import { Places } from "./places";
 import {
@@ -57,6 +57,8 @@ export type StoreOptions = {
   labels?: Readonly<Record<string, string>> | undefined;
   onChange?: (() => void) | undefined;
 };
+
+type SetOptions = { merge?: boolean; focus?: FocusTarget };
 
 const MERGE_MS = 1000;
 const HISTORY = 500;
@@ -367,13 +369,18 @@ export class EditorStore {
     node: EditorNode,
     field: string,
     value: FieldValue | undefined,
-    options: { merge?: boolean; focus?: FocusTarget } = {}
+    options: SetOptions = {}
   ): void {
     const { merge = false, ...rest } = options;
     this.change(
       new Map([[node, withValues(node.state, { [field]: value })]]),
       merge ? { ...rest, merge: `${node.key}.${field}` } : rest
     );
+  }
+
+  /** Sets an opaque field to raw JSON, or removes it with `undefined`. */
+  setOpaque(node: EditorNode, field: string, json: unknown, options: SetOptions = {}): void {
+    this.set(node, field, json === undefined ? undefined : new Opaque(json), options);
   }
 
   setId(node: EditorNode, id: string | undefined): void {

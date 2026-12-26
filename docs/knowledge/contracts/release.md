@@ -82,6 +82,8 @@ and never rebuilds on publish.
   provided every check passes at the commit to be tagged. Published at
   `80cf5f1d52e1d63f68ecd60ebe142016a93fa9c2` on 2026-12-24 (candidate run
   `51563309107`, publish run `51563912360`). `latest` stays on `0.7.8`.
+- **`1.0.0` is the stable release** under the `latest` tag. Tom approved it on
+  2026-12-26. Tagging and publication wait on milestone QA at the release commit.
 - **Set the version explicitly.** Effigy plans the bump from commit and changelog
   markers, and nothing here carries a breaking marker, so `effigy release
   simulate` proposes a patch for a breaking release. Under `0.x` the minor is the
@@ -91,9 +93,9 @@ and never rebuilds on publish.
   section), so the artifact says why the minor moved.
 - **Changelog headings use a hyphen:** `## [0.2.0] - YYYY-MM-DD`. An em dash
   passes docs QA and breaks `effigy release`.
-- **A landed change writes a changelog fragment**, `changelog.d/<task>-<slug>.md`,
-  instead of editing `[Unreleased]`. Release preparation folds the fragments
-  into `CHANGELOG.md`.
+- **A landed change writes directly to `[Unreleased]` in `CHANGELOG.md`**, under
+  the matching heading. There is no fragment directory. Release preparation
+  promotes the `[Unreleased]` entries into the dated version heading.
 - **Never re-cut a published version.** A tag may move only while nothing has
   been published under it, and only to avoid burning a version on a release
   nobody received. The tag message records the move.
@@ -108,16 +110,17 @@ and never rebuilds on publish.
 - The npm trusted publisher names `.github/workflows/release.yml`. That is
   configured outside the repository; no local check sees it.
 
-## 1.0 candidate
+## 1.0 release
 
-The candidate is `1.0.0-rc.2`. The packaged `publishConfig.tag` is `next`.
-The pinned npm CLI reads that setting from the certified tarball. Admission
-and verification require it for a prerelease. npm 12.0.2 still prints "with tag
-latest" when it publishes the tarball. That line shows the CLI default, not the
-tag it sends, so check `npm view` instead. The stable release removes the setting
-and uses `latest`.
+The stable release is `1.0.0`, using `latest`; its `package.json` omits
+`publishConfig.tag`. The last candidate was `1.0.0-rc.2`, which carried
+`publishConfig.tag: next`. The pinned npm CLI reads that setting from the
+certified tarball. Admission and verification required it for a prerelease.
+npm 12.0.2 still printed "with tag latest" when it published a prerelease
+tarball. That line shows the CLI default, not the tag it sends, so check
+`npm view` instead.
 
-The planner certifies and publishes the candidate after operator approval.
+The planner certifies and publishes the release once the gates pass.
 Consumers must convert and validate their content against a candidate before
 the planner releases `1.0.0`. Remove `nightfire-convert`, its fixtures, its
 dependencies and the 0.x mapping when preparing stable. Until the candidate
@@ -127,9 +130,9 @@ stage lands, cut 0.7.x fixes from `v0.7.8`.
 
 1. Set the version in `package.json` and the root `Cargo.toml`, both for the
    workspace and for its `nightfire-json` pin (`check:version-sync` enforces
-   agreement), fold the `changelog.d/` fragments
-   into `[Unreleased]` and promote it into the dated heading, commit, and push.
-   `release:npm-admission` refuses a dirty tree.
+   agreement), promote `[Unreleased]` in `CHANGELOG.md` into the dated heading,
+   leave `[Unreleased]` empty, commit, and push. Remove `publishConfig.tag` for a
+   stable release. `release:npm-admission` refuses a dirty tree.
 2. Run milestone QA as an ordinary report-only task pinned to that commit
    on `main`. Its stages run `effigy bootstrap:deps` before full
    `effigy qa` in a clean checkout, so Bun uses the pinned local

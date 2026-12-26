@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Clip } from "../../src/editor/clipboard";
+import { Opaque } from "../../src/editor";
 import { joined } from "../../src/editor/nodes.svelte";
 import type { EditorNode } from "../../src/editor/nodes.svelte";
 import { addPart, movePart, removePart } from "../../src/editor/parts";
@@ -214,5 +215,37 @@ describe("any run of changes", () => {
   it("makes every kind of change", () => {
     const made = new Set(seeds.flatMap((seed) => [...run(seed)]));
     expect([...made].sort()).toEqual(["id", "join", "merge", "nothing", "part", "split", "type"]);
+  });
+});
+
+describe("opaque fields", () => {
+  it("reads and writes raw JSON through typed helpers", () => {
+    const sheet = { type: "demo.sheet@1", workbook: { sheets: [{ name: "Tides" }] } };
+    const store = new EditorStore({ catalogue });
+    store.open(lesson(sheet));
+    const block = store.root ? everyBlock(store.root)[0] : undefined;
+    if (!block) {
+      throw new Error("the sheet block is missing");
+    }
+    expect(block.state.values.workbook).toBeInstanceOf(Opaque);
+    expect(block.opaque("workbook")).toEqual({ sheets: [{ name: "Tides" }] });
+    expect(block.opaque("body")).toBeUndefined();
+
+    store.setOpaque(block, "workbook", { sheets: [{ name: "Waves" }] }, { merge: true });
+    expect(block.opaque("workbook")).toEqual({ sheets: [{ name: "Waves" }] });
+    expect(store.content()).toEqual({
+      schema: "demo.lesson@1",
+      body: [{ type: "demo.sheet@1", workbook: { sheets: [{ name: "Waves" }] } }]
+    });
+    expect(store.check()).toBe(true);
+
+    store.setOpaque(block, "workbook", undefined);
+    expect(block.opaque("workbook")).toBeUndefined();
+    expect(store.content()).toEqual({
+      schema: "demo.lesson@1",
+      body: [{ type: "demo.sheet@1" }]
+    });
+    expect(store.check()).toBe(false);
+    store.close();
   });
 });
