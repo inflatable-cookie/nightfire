@@ -6,8 +6,7 @@
   const store = getEditor();
 
   function sheetName(): string {
-    const raw = block.state.values.workbook;
-    const json = raw && typeof raw === "object" && "json" in raw ? raw.json : undefined;
+    const json = block.opaque("workbook");
     if (!json || typeof json !== "object" || !("sheets" in json) || !Array.isArray(json.sheets)) {
       return "";
     }
@@ -18,14 +17,10 @@
   }
 
   function write(next: string): void {
-    const field = block.field("workbook");
-    if (field?.kind.kind !== "opaque") {
-      return;
-    }
-    store.set(
+    store.setOpaque(
       block,
       "workbook",
-      next === "" ? undefined : store.loader.value(field.kind, { sheets: [{ name: next }] }),
+      next === "" ? undefined : { sheets: [{ name: next }] },
       { merge: true }
     );
   }
