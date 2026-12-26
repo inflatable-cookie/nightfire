@@ -4,6 +4,7 @@ import { Declarations } from "../../src/editor/declarations";
 import { edit, lesson, settled } from "../editor";
 import demoCatalogue from "../fixtures/demo-catalogue.json";
 import { fireEvent, within } from "../render";
+import SheetEditor from "../fixtures/SheetEditor.svelte";
 import TipEditor from "../fixtures/TipEditor.svelte";
 import type { NightfireCatalogue } from "../../src/wasm";
 
@@ -84,6 +85,18 @@ describe("product blocks", () => {
     const sheet = { type: "demo.sheet@1", workbook: { sheets: [{ name: "Tides" }] } };
     const page = await edit(lesson(sheet));
     expect(page.body()).toEqual([sheet]);
+  });
+
+  it("let a host editor read and write an opaque field", async () => {
+    const sheet = { type: "demo.sheet@1", workbook: { sheets: [{ name: "Tides" }] } };
+    const page = await edit(lesson(sheet), { editors: { "demo.sheet@1": SheetEditor } });
+    const input = page.getByLabelText("Workbook sheet name");
+    expect((input as HTMLInputElement).value).toBe("Tides");
+    await fireEvent.input(input, { target: { value: "Waves" } });
+    expect(page.body()).toEqual([
+      { type: "demo.sheet@1", workbook: { sheets: [{ name: "Waves" }] } }
+    ]);
+    expect(page.editor.check()).toBe(true);
   });
 });
 

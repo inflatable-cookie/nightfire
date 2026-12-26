@@ -1,6 +1,6 @@
 {
   "name": "@inflatable-cookie/nightfire",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -8,8 +8,7 @@
     "url": "git+https://github.com/inflatable-cookie/nightfire.git"
   },
   "publishConfig": {
-    "access": "public",
-    "tag": "next"
+    "access": "public"
   },
   "packageManager": "bun@1.5.0",
   "files": [

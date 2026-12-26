@@ -5,5 +5,6 @@ export { default as Fields } from "./editor/Fields.svelte";
 export { default as InlineField } from "./editor/InlineField.svelte";
 export { getEditor } from "./editor/context";
 export type { BlockEditorProps, EditorMedia } from "./editor/context";
+export { Opaque } from "./editor/nodes.svelte";
 export type { EditorNode } from "./editor/nodes.svelte";
 export type { EditorStore } from "./editor/store.svelte";

@@ -331,6 +331,8 @@ paragraph and nothing else, it is saved as `[]`.
 **Product blocks** get a form generated from their declaration. A product may
 register its own editor and place `<ChildField>`, `<InlineField>`, `<Field>` and `<Fields>`
 inside it. It is given `block`, and changes it through `getEditor()`, the store.
+An opaque field is read as raw JSON with `block.opaque(name)` and written with
+`store.setOpaque(block, name, json)`, or wrapped in the exported `Opaque`.
 
 **Markdown fields** use `MarkdownEditorSurface`, which stays exported because
 a host may use it alone. Its preview is the WASM parser's blocks through
